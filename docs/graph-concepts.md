@@ -33,6 +33,10 @@ Most functions have one method. When a function accepts different input types in
 | `outline` | Structured pseudo-code steps (see [Outlines](#outlines)). |
 | `status` | `""` (not started), `"implemented"`, or `"tested"`. |
 
+In the editor, a card with more than one method can be collapsed from the arrow in its header; with four or more it starts collapsed. Collapsing is only a view: it is kept in your browser, not in the graph.
+Box membership of such a function is decided by its collapsed size, so showing or hiding methods never moves it between boxes.
+**Close gaps** (project panel, default view) moves cards up into the space collapsing freed. Undo puts them back.
+
 ### Parameters
 
 Each entry in `inputs`:

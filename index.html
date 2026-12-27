@@ -77,6 +77,9 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .port::before{content:"";position:absolute;inset:-2px;left:-14px;right:-14px}
 .port.fn{right:-10px;top:5px;--t:var(--ink)}.port.fn i::after,.port.calls i::after{border-radius:3px;transform:rotate(45deg) scale(.85)}.port.calls{--t:var(--ink);max-width:90%;color:var(--mute)}
 .wiring .port.no{opacity:.22}.port.from i,.port.aim i{box-shadow:0 0 0 3px var(--hot)}
+.node .fold{position:absolute;left:4px;top:5px;width:24px;height:24px;min-height:0;padding:0;font-size:20px;line-height:22px;color:var(--mute)}.node.can h3{padding-left:32px}.node.raised{z-index:1}
+.node .folded{position:absolute;left:0;right:0;height:24px;min-height:0;border-radius:0;padding:0 12px;text-align:left;background:var(--bg);font:12px/24px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.node .fold:hover,.node .folded:hover{color:var(--hotink);background:color-mix(in srgb,var(--hot) 12%,var(--bg))}
 .node .open{position:absolute;right:4px;height:24px;min-height:0;padding:0 8px;font-size:12.5px;color:var(--hotink)}.node .open::before{content:"";position:absolute;inset:-8px -4px}
 #ghost{position:absolute;border:2px dashed var(--hot);border-radius:10px;pointer-events:none}
 #tools{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;max-width:calc(100% - 20px)}

@@ -86,6 +86,7 @@ const CG = (() => {
 
   // ================= graph helpers =================
   const HEAD = 34, ROW = 24, NODE_W = 290, TYPE_W = 250;
+  const MANY = 4;                          // this many methods, and a card starts folded
   const PYKW = 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self np'.split(' ');
   const JLKW = 'baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module quote return struct true try using while mutable abstract primitive type where in isa'.split(' ');
   const PYEXC = 'Exception ValueError TypeError KeyError IndexError RuntimeError OSError IOError FileNotFoundError TimeoutError ConnectionError NotImplementedError ZeroDivisionError ArithmeticError OverflowError PermissionError LookupError AttributeError AssertionError StopIteration ImportError'.split(' ');
@@ -124,9 +125,12 @@ const CG = (() => {
   }
   const sigText = (g, n, m) => inputsOf(g, n, m).filter(p => !p.kw).map(p => p.star + (canon(p.type) || 'Any')).join(', ');
   const methodLabel = (g, n, m) => n.methods.length > 1 ? `${n.name}(${sigText(g, n, m)})` : (classOf(g, n) ? classOf(g, n).name + '.' : '') + n.name;
-  function card(g, n, ms = n.methods) {    // geometry of a function card, shared by drawing and box membership
+  function card(g, n, ms = n.methods, folded = false) {   // geometry of a function card, shared by drawing and box membership
     const rows = [], port = new Map(); let y = HEAD;
-    for (const m of ms) {
+    if (folded) {                          // one row for all methods: every port is still there, at that row
+      for (const m of ms) { const at = x => p => port.set(p.id, { x, y: HEAD + 14 }); inputsOf(g, n, m).forEach(at(0)); m.outputs.forEach(at(NODE_W)); port.set('calls:' + m.id, { x: 0, y: HEAD + 14 }); }
+      rows.push({ kind: 'folded', ms, y }); y += ROW;
+    } else for (const m of ms) {
       if (n.methods.length > 1) { rows.push({ kind: 'method', m, y }); y += 24; }
       const i = inputsOf(g, n, m), o = m.outputs, k = Math.max(i.length, o.length);
       i.forEach((p, q) => port.set(p.id, { x: 0, y: y + q * ROW + 14 })); o.forEach((p, q) => port.set(p.id, { x: NODE_W, y: y + q * ROW + 14 }));
@@ -134,16 +138,18 @@ const CG = (() => {
       port.set('calls:' + m.id, { x: 0, y: y + 14 }); rows.push({ kind: 'calls', m, y }); y += ROW;
     }
     port.set('fn', { x: NODE_W, y: HEAD / 2 });
-    return { rows, port, desc: y + 4, h: y + (n.description ? 46 : 8) };
+    return { rows, port, desc: y + 4, h: y + (n.description ? 46 : 8), ...(folded && { folded }) };
   }
   const typeH = t => HEAD + Math.min(7, Math.max(1, t.kind === 'enum' ? t.values.length : t.kind === 'alias' || t.kind === 'abstract' ? 1 : t.fields.length)) * 20 + 10;
   const sizeOf = (g, i) => i.kind === 'function' ? { w: NODE_W, h: card(g, i).h } : i.w ? { w: i.w, h: i.h } : { w: TYPE_W, h: typeH(i) };
+  const anchorOf = (g, i) => i.kind === 'function' && i.methods.length > 1 ? { w: NODE_W, h: card(g, i, i.methods, true).h } : sizeOf(g, i);   // decides the owning box, so folding never moves a function between boxes
+  const shownH = (g, n) => card(g, n, n.methods, n.methods.length >= MANY).h;   // height as first drawn
   const isType = i => ['record', 'abstract', 'enum', 'alias'].includes(i?.kind);
 
   function reparent(g) {                   // smallest box around an item's centre owns it
     const area = b => b.w * b.h, at = (x, y, min, self) => g.boxes.filter(b => b !== self && area(b) > min && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => area(a) - area(b))[0]?.id || null;
     for (const b of g.boxes) b.parent = at(b.x + b.w / 2, b.y + b.h / 2, area(b), b);
-    for (const n of g.nodes) { const s = sizeOf(g, n); n.parent = at(n.x + s.w / 2, n.y + s.h / 2, 0); }
+    for (const n of g.nodes) { const s = anchorOf(g, n); n.parent = at(n.x + s.w / 2, n.y + s.h / 2, 0); }
     prune(g);
   }
   function prune(g) {                      // drop arrows, calls and placed calls whose ends are gone
@@ -333,7 +339,7 @@ const CG = (() => {
     const { proposals, baseline, ...rest } = g; return { ...thin(rest), nodes: thin(g.nodes), ...(proposals.length ? { proposals } : {}), ...(baseline ? { baseline: { name: baseline.name, at: baseline.at, graph: pack(baseline.graph) } } : {}) };
   }
   function placeTypes(g) {                 // types without a position go in a row under everything else
-    const un = g.types.filter(t => t.x === null || t.y === null); if (!un.length) return; const all = [...g.boxes.map(b => ({ x: b.x, b: b.y + b.h })), ...g.nodes.map(n => ({ x: n.x, b: n.y + sizeOf(g, n).h })), ...g.types.filter(t => t.x !== null).map(t => ({ x: t.x, b: t.y + typeH(t) }))];
+    const un = g.types.filter(t => t.x === null || t.y === null); if (!un.length) return; const all = [...g.boxes.map(b => ({ x: b.x, b: b.y + b.h })), ...g.nodes.map(n => ({ x: n.x, b: n.y + shownH(g, n) })), ...g.types.filter(t => t.x !== null).map(t => ({ x: t.x, b: t.y + typeH(t) }))];
     let x0 = all.length ? Math.min(...all.map(i => i.x)) : 0, y = all.length ? Math.max(...all.map(i => i.b)) + 50 : 0, x = x0, h = 0; for (const t of un) { if (x > x0 + 1300) { x = x0; y += h + 24; h = 0; } t.x = x; t.y = y; x += TYPE_W + 24; h = Math.max(h, typeH(t)); }
   }
 
@@ -396,6 +402,6 @@ const CG = (() => {
         { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
       edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
   }
-  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, NODE_W, TYPE_W, PRIM, CONTAINER, JLABS, PYKW, JLKW, PYEXC, JLEXC, EXT, snake, pascal, uid, clone, other, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, includeOrder, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, JLABS, PYKW, JLKW, PYEXC, JLEXC, EXT, snake, pascal, uid, clone, other, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, includeOrder, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
 })();
 if (typeof module !== 'undefined') module.exports = CG;

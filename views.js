@@ -3,7 +3,8 @@
   const { nodeOf, classOf, langOf, fileOf, typeFile, chain, card, typeH, sizeOf, inputsOf, findPort, units, NODE_W, TYPE_W, clone, methodLabel, languages, allTypes, tryType, names, envOf, fits, deps, cycles, sigText, canon } = CG;
   const MINI = 220, MH = 48;
   const typeCard = (g, t, x = t.x, y = t.y) => ({ key: t.id, id: t.id, kind: 'type', t, x, y, w: TYPE_W, h: t.kind === 'class' ? 64 : typeH(t) });
-  const fnCard = (g, n, x = n.x, y = n.y, ms = n.methods, part) => { const c = card(g, n, ms); return { key: n.id + (part ? '@' + part : ''), id: n.id, kind: 'fn', n, ms, geo: c, x, y, w: NODE_W, h: c.h }; };
+  const foldedIn = (o, n, ms) => !!o?.folds && ms.length > 1 && (o.folds.get(n.id) ?? ms.length >= CG.MANY);   // no `folds`: nothing folds
+  const fnCard = (g, n, x = n.x, y = n.y, ms = n.methods, part, o) => { const c = card(g, n, ms, foldedIn(o, n, ms)); return { key: n.id + (part ? '@' + part : ''), id: n.id, kind: 'fn', n, ms, geo: c, x, y, w: NODE_W, h: c.h, ...(o?.folds && ms.length > 1 && { can: true }) }; };
   const mini = (g, n, x = 0, y = 0) => ({ key: n.id, id: n.id, kind: 'mini', n, title: (classOf(g, n) ? classOf(g, n).name + '.' : '') + n.name, sub: n.methods.length > 1 ? n.methods.length + ' methods' : fileOf(g, n), x, y, w: MINI, h: MH });
   const side = (c, right) => ({ x: c.x + (right ? c.w : 0), y: c.y + (c.kind === 'fn' ? CG.HEAD / 2 : c.h / 2) });
   const cross = (g, a, b) => { const x = langOf(g, a), y = langOf(g, b); return x === y ? null : [x, y]; };
@@ -21,16 +22,16 @@
   const callPairs = g => units(g).flatMap(({ n, m }) => m.calls.map(c => ({ from: n, m, to: nodeOf(g, c.node), uncertain: c.uncertain }))).filter(c => c.to);
 
   function wiresFor(g, at) {               // data, call and subtype wires between full cards; `at(id, method)` finds the card
-    const W = [], seen = new Set();
+    const W = [], seen = new Set(), joined = new Map();
     for (const e of g.edges) { const a = findPort(g, e.from), b = findPort(g, e.to); if (!a || !b) continue; const A = at(a.n.id, a.m), B = at(b.n.id, b.m); if (!A || !B || A === B && !A.geo) continue; const p = A.geo?.port.get(e.from.port), q = B.geo?.port.get(e.to.port), k = p && q ? e.id : A.key + '>' + B.key; if (seen.has(k)) continue; seen.add(k); W.push({ key: k, id: e.id, kind: 'data', a: p ? { x: A.x + p.x, y: A.y + p.y } : side(A, true), b: q ? { x: B.x + q.x, y: B.y + q.y } : side(B, false), type: a.p.type, e, cross: cross(g, a.n, b.n), ends: [a.n.id, b.n.id] }); }
-    for (const c of callPairs(g)) { const A = at(c.to.id, c.to.methods[0]), B = at(c.from.id, c.m); if (!A || !B || A === B) continue; const q = B.geo?.port.get('calls:' + c.m.id), k = 'c' + A.key + '>' + B.key + (q ? c.m.id : ''); if (seen.has(k)) continue; seen.add(k); W.push({ key: k, id: 'call:' + c.from.id + ':' + c.m.id + ':' + c.to.id, kind: 'call', a: side(A, true), b: q ? { x: B.x, y: B.y + q.y } : side(B, false), uncertain: c.uncertain, cross: cross(g, c.to, c.from), ends: [c.to.id, c.from.id] }); }
+    for (const c of callPairs(g)) { const A = at(c.to.id, c.to.methods[0]), B = at(c.from.id, c.m); if (!A || !B || A === B) continue; const q = B.geo?.port.get('calls:' + c.m.id), one = B.geo?.folded, k = 'c' + A.key + '>' + B.key + (q && !one ? c.m.id : ''); if (seen.has(k)) { const w = one && joined.get(k); if (w) { w.id = null; w.uncertain = w.uncertain && c.uncertain; } continue; } seen.add(k); W.push({ key: k, id: 'call:' + c.from.id + ':' + c.m.id + ':' + c.to.id, kind: 'call', a: side(A, true), b: q ? { x: B.x, y: B.y + q.y } : side(B, false), uncertain: c.uncertain, cross: cross(g, c.to, c.from), ends: [c.to.id, c.from.id] }); joined.set(k, W.at(-1)); }
     return W;
   }
   const typeRef = g => { const m = new Map([...g.types, ...g.boxes.filter(b => b.kind === 'class')].map(t => [t.name, t])); return t => String(t.super || '').split(/,(?![^\[{]*[\]}])/).map(s => m.get(tryType(s)?.n)).filter(Boolean); };
 
   const V = {
-    default(g) {
-      const cards = [...g.nodes.map(n => fnCard(g, n)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
+    default(g, o) {
+      const cards = [...g.nodes.map(n => fnCard(g, n, n.x, n.y, n.methods, '', o)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
       for (const t of g.types) for (const s of up(t)) { const A = by.get(t.id), B = by.get(s.id) || bb.get(s.id); if (B) wires.push({ key: 's' + t.id + s.id, id: null, kind: 'sub', a: { x: A.x, y: A.y + 17 }, b: { x: B.x + B.w, y: B.y + 17 }, ends: [t.id, s.id] }); } return { boxes, cards, wires, edit: true };
     },
     file(g, o) {
@@ -38,7 +39,7 @@
       units(g).forEach(({ n, m }) => { const l = langOf(g, n), tag = CG.tagOf(g, n, m), f = at(l, tag ? fileOf(g, n, m) : ''); f.fns.set(n.id, [...(f.fns.get(n.id) || []), m]); }); for (const l of languages(g)) allTypes(g, l).forEach(t => at(l, t.kind === 'class' ? (t.file ? fileOf(g, t) : '') : t.file ? typeFile(g, t, l) : typeFile(g, t, l)).types.push(t));
       const many = units(g).length > 40, boxes = [], cards = [], home = new Map(), open = f => o.toggled?.has(f.key) ? many : !many;
       const fileItem = f => { const count = f.fns.size, name = f.file.split('/').at(-1) || 'Unassigned'; if (!open(f)) { const c = { key: f.key, id: null, file: f, kind: 'file', title: name, sub: `${count} function${count === 1 ? '' : 's'}${f.types.length ? `, ${f.types.length} type${f.types.length === 1 ? '' : 's'}` : ''}`, x: 0, y: 0, w: 220, h: 58, lang: f.lang }; f.fns.forEach((ms, id) => ms.forEach(m => home.set(id + '/' + m.id, c))); return { w: c.w, h: c.h, set: (x, y) => { c.x = x; c.y = y; cards.push(c); } }; }
-        const inner = [...f.types.map(t => typeCard(g, t, 0, 0)), ...[...f.fns].map(([id, ms]) => { const n = nodeOf(g, id), c = fnCard(g, n, 0, 0, ms, f.key); ms.forEach(m => home.set(id + '/' + m.id, c)); return c; })], s = pack(inner, inner.length > 4 ? 1000 : 660, 20), b = { key: 'f' + f.key, id: null, file: f, kind: 'file', title: name, x: 0, y: 0, w: Math.max(260, s.w + 40), h: Math.max(70, s.h + 64), lang: f.lang }; return { w: b.w, h: b.h, set: (x, y) => { b.x = x; b.y = y; boxes.push(b); inner.forEach(c => { c.x += x + 20; c.y += y + 44; cards.push(c); }); } }; };
+        const inner = [...f.types.map(t => typeCard(g, t, 0, 0)), ...[...f.fns].map(([id, ms]) => { const n = nodeOf(g, id), c = fnCard(g, n, 0, 0, ms, f.key, o); ms.forEach(m => home.set(id + '/' + m.id, c)); return c; })], s = pack(inner, inner.length > 4 ? 1000 : 660, 20), b = { key: 'f' + f.key, id: null, file: f, kind: 'file', title: name, x: 0, y: 0, w: Math.max(260, s.w + 40), h: Math.max(70, s.h + 64), lang: f.lang }; return { w: b.w, h: b.h, set: (x, y) => { b.x = x; b.y = y; boxes.push(b); inner.forEach(c => { c.x += x + 20; c.y += y + 44; cards.push(c); }); } }; };
       const folder = (l, path, list) => { const here = list.filter(f => !f.file.slice(path.length).includes('/')), subs = [...new Set(list.filter(f => !here.includes(f)).map(f => f.file.slice(path.length).split('/')[0]))], items = [...here.map(fileItem), ...subs.map(s => { const p = path + s + '/', c = folder(l, p, list.filter(f => f.file.startsWith(p))), b = { key: 'd' + l + p, id: null, kind: 'folder', title: s + '/', x: 0, y: 0, w: c.w + 50, h: c.h + 80, lang: l }; return { w: b.w, h: b.h, set: (x, y) => { b.x = x; b.y = y; boxes.unshift(b); c.set(x + 25, y + 50); } }; })], area = items.reduce((a, i) => a + (i.w + 30) * (i.h + 30), 0), s = pack(items, Math.max(700, Math.sqrt(area) * 1.35), 30); return { ...s, set: (x, y) => items.forEach(i => i.set(i.x + x, i.y + y)) }; };
       let y = 0; for (const l of languages(g)) { const list = [...F.values()].filter(f => f.lang === l).sort((a, b) => a.file < b.file ? -1 : 1); if (!list.length) continue; const c = folder(l, '', list), b = { key: 'root' + l, id: null, kind: 'folder', title: l === 'julia' ? 'src/  (Julia)' : (CG.pkgOf ? CG.pkgOf(g) || '.' : '') + '/  (Python)', x: 0, y, w: c.w + 50, h: c.h + 80, lang: l }; boxes.unshift(b); c.set(25, y + 50); y += b.h + 50; }
       return { boxes, cards, wires: wiresFor(g, (id, m) => home.get(id + '/' + m.id)), files: true };
@@ -61,12 +62,12 @@
     },
     focus(g, o) {
       const n = nodeOf(g, o.focus) || g.nodes[0]; if (!n) return { boxes: [], cards: [], wires: [] }; const P = callPairs(g), L = new Set(), R = new Set(); P.forEach(c => { if (c.from === n && c.to !== n) L.add(c.to.id); if (c.to === n && c.from !== n) R.add(c.from.id); }); g.edges.forEach(e => { if (e.to.node === n.id) { L.add(e.from.node); } if (e.from.node === n.id) R.add(e.to.node); }); R.forEach(i => L.has(i) && R.delete(i)); L.delete(n.id);
-      const C = fnCard(g, n, 0, 0), col = (ids, x) => { const c = ids.map(i => mini(g, nodeOf(g, i))), h = c.length * (MH + 16); let y = C.h / 2 - Math.min(h, 1400) / 2, x1 = x; c.forEach((k, i) => { k.x = x1; k.y = y; y += MH + 16; if (y > C.h / 2 + 700) { x1 += (x < 0 ? -1 : 1) * (MINI + 20); y = C.h / 2 - 700; } }); return c; };
+      const C = fnCard(g, n, 0, 0, n.methods, '', o), col = (ids, x) => { const c = ids.map(i => mini(g, nodeOf(g, i))), h = c.length * (MH + 16); let y = C.h / 2 - Math.min(h, 1400) / 2, x1 = x; c.forEach((k, i) => { k.x = x1; k.y = y; y += MH + 16; if (y > C.h / 2 + 700) { x1 += (x < 0 ? -1 : 1) * (MINI + 20); y = C.h / 2 - 700; } }); return c; };
       const cards = [C, ...col([...L], -MINI - 150), ...col([...R], NODE_W + 150)], by = new Map(cards.map(c => [c.id, c])), T = new Set(); n.methods.forEach(m => [...inputsOf(g, n, m), ...m.outputs].forEach(p => { const t = tryType(p.type); if (t) names(t, T); })); const ty = [...g.types, ...g.boxes.filter(b => b.kind === 'class')].filter(t => T.has(t.name)).map(t => typeCard(g, t, 0, 0)); pack(ty, 900, 20); const w = Math.max(0, ...ty.map(t => t.x + t.w)); ty.forEach(t => { t.x += NODE_W / 2 - w / 2; t.y += Math.max(C.h, ...cards.map(c => c.y + c.h)) + 60; cards.push(t); });
       return { boxes: [], cards, wires: wiresFor(g, id => by.get(id)).filter(w => w.ends.includes(n.id)), center: n.id };
     },
-    flow(g) {
-      const E = CG.unitEdges(g), used = new Set(g.edges.flatMap(e => [e.from.node, e.to.node])), ns = g.nodes.filter(n => used.has(n.id)), cb = new Map(ns.map(n => [n.id, fnCard(g, n, 0, 0)])), pos = layers(ns.map(n => n.id), g.edges.map(e => [e.from.node, e.to.node]), id => cb.get(id), 130, 40); cb.forEach((c, id) => Object.assign(c, pos.get(id))); return { boxes: [], cards: [...cb.values()], wires: wiresFor(g, id => cb.get(id)).filter(w => w.kind === 'data') };
+    flow(g, o) {
+      const E = CG.unitEdges(g), used = new Set(g.edges.flatMap(e => [e.from.node, e.to.node])), ns = g.nodes.filter(n => used.has(n.id)), cb = new Map(ns.map(n => [n.id, fnCard(g, n, 0, 0, n.methods, '', o)])), pos = layers(ns.map(n => n.id), g.edges.map(e => [e.from.node, e.to.node]), id => cb.get(id), 130, 40); cb.forEach((c, id) => Object.assign(c, pos.get(id))); return { boxes: [], cards: [...cb.values()], wires: wiresFor(g, id => cb.get(id)).filter(w => w.kind === 'data') };
     },
     compare(g, o) {
       const U = o.union || g, K = o.marks; if (K && U.nodes.length > 60) {      // large graph: only what changed, plus its neighbours
@@ -89,6 +90,32 @@
     const line = (g, x) => `- ${x.kind} \`${x.name}\`${x.what.length ? ': ' + x.what.join(', ') : ''}${x.kind === 'function' ? `\n    ${sig(g, x.id)}${nodeOf(g, x.id)?.description ? '\n    ' + nodeOf(g, x.id).description.replace(/\s+/g, ' ') : ''}` : ''}`;
     return `# Refactoring plan: ${b.name}\n\nChange the structure of the code to match the new design without changing its behaviour.\n\n1. Run the existing tests and note the result.\n2. Make the changes below, in small steps, running the tests after each.\n3. Finish with the same test results as in step 1. If a test has to change, stop and ask.\n\n${[['Add', 'added', b], ['Change', 'changed', b], ['Remove', 'removed', a]].map(([t, m, g]) => L(m).length ? `## ${t}\n\n${L(m).map(x => line(g, x)).join('\n')}\n` : '').filter(Boolean).join('\n') || 'No differences.\n'}`;
   }
+  // ---------- closing gaps ----------
+  function closeGaps(g, folds) {           // true if anything moved; repeats until still, as one pass can bring further gaps within reach
+    let n = 0; while (n < 10 && closePass(g, folds)) n++; return n > 0;
+  }
+  function closePass(g, folds) {           // moves things in the default view up into the space folding freed
+    const o = { folds }, item = (i, w, full, now, move, group) => ({ i, w, full, now, move, group, y: i.y, to: i.y });
+    const fns = g.nodes.map(n => { const h = sizeOf(g, n).h; return item(n, NODE_W, h, foldedIn(o, n, n.methods) ? card(g, n, n.methods, true).h : h, true, n.parent || null); });
+    const I = [...fns, ...g.types.map(t => item(t, TYPE_W, typeH(t), typeH(t), true, null)), ...g.boxes.map(b => item(b, b.w, b.h, b.h, false, b.parent || null))];
+    const S = [...I].sort((a, b) => a.y - b.y), wide = (a, b) => a.i.x < b.i.x + b.w && b.i.x < a.i.x + a.w;
+    fns.forEach(a => { if (a.now < a.full && I.some(b => b !== a && b.move && wide(a, b) && b.y > a.y && b.y < a.y + a.full)) a.full = a.now; });   // something already sits inside its full height: that space is closed
+    S.forEach((a, k) => {                  // columns: a card follows the one it sat just under; boxes stay and are only in the way
+      if (!a.move) return; const up = S.slice(0, k).filter(b => wide(a, b) && (b.group === a.group || b.move && b.y + b.now <= a.y)); let p = null;
+      for (const b of up) { const d = a.y - b.y - b.full; if (b.move && b.group === a.group && d >= 0 && d <= 30 && (!p || b.y + b.full > p.y + p.full)) p = b; }
+      if (p) a.to = Math.min(a.y, Math.max(p.to + p.now + a.y - p.y - p.full, ...up.map(b => b.to + b.now + Math.min(16, a.y - b.y - b.now))));
+    });
+    const merge = l => l.sort((a, b) => a[0] - b[0]).reduce((m, [a, b]) => { const t = m.at(-1); if (t && a <= t[1]) t[1] = Math.max(t[1], b); else m.push([a, b]); return m; }, []);
+    const solid = merge(I.flatMap(a => a.move ? [[a.to, a.to + a.now]] : [[a.y, a.y + 44], [a.y + a.now - 26, a.y + a.now]])), was = merge(fns.map(a => [a.y, a.y + a.full])), cuts = [];
+    for (let k = 1; k < solid.length; k++) {   // bands: empty strips across the canvas lose what the full cards used to cover
+      const a = solid[k - 1][1], b = solid[k][0], len = b - a; if (len <= 40) continue;
+      const freed = was.reduce((s, [c, d]) => s + Math.max(0, Math.min(b, d) - Math.max(a, c)), 0), cut = len - Math.max(40, len - freed); if (cut > 0) cuts.push([b, cut]);
+    }
+    const lift = v => cuts.reduce((r, [b, cut]) => b <= v ? r - cut : r, v); let moved = false;
+    for (const a of I) { const y = lift(a.to), h = a.move ? 0 : lift(a.y + a.now) - y; if (y !== a.y) { a.i.y = Math.round(y); moved = true; } if (!a.move && h !== a.now) { a.i.h = Math.round(h); moved = true; } }
+    return moved;
+  }
+
   // ---------- wire geometry ----------
   const curvePts = (a, b) => { const d = Math.max(50, Math.abs(b.x - a.x) / 2); return [a, { x: a.x + d, y: a.y }, { x: b.x - d, y: b.y }, b]; };
   const curveBox = pts => ({ x0: Math.min(...pts.map(p => p.x)), y0: Math.min(...pts.map(p => p.y)), x1: Math.max(...pts.map(p => p.x)), y1: Math.max(...pts.map(p => p.y)) });
@@ -102,6 +129,6 @@
     return best;
   }
 
-  Object.assign(CG, { curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers });
+  Object.assign(CG, { curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');
