@@ -1,5 +1,6 @@
 // Wire geometry: what the canvas draws and what a click hits.
 const test = require('node:test'), assert = require('node:assert');
+require('../languages/index.js');
 const CG = require('../views.js');
 
 const at = ([a, b, c, d], t) => { const u = 1 - t, f = k => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]; return { x: f('x'), y: f('y') }; };

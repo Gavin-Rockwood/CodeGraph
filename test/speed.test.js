@@ -1,6 +1,6 @@
 // The model's shortcuts (memoised parsing, heap-ordered topo, one pass per method) must not change any result.
 const test = require('node:test'), assert = require('node:assert');
-const CG = require('../core.js');
+const CG = require('../languages/index.js');
 
 // ---- generator ----
 function generate(seed = 1, count = 150) {   // a Julia graph with every kind of thing validate complains about

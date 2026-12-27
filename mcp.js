@@ -172,7 +172,7 @@ function fileTag(root, g, given, language) {
   // A path the graph already uses means what it says, such as a real demo/demo/ folder.
   if (!absolute) {
     const tags = new Set([...g.nodes.flatMap(n => [n.file, ...n.methods.map(m => m.file)]), ...g.types.map(t => t.file), ...g.boxes.map(b => b.file)].filter(Boolean));
-    if (tags.has(file) || tags.has(file + CG.EXT[lang])) return file;
+    if (tags.has(file) || tags.has(file + CG.lang(lang).ext)) return file;
   }
   const pkg = CG.pkgOf(g), pydir = g.packages?.pydir ?? pkg;
   // With the package in src/, its import name is as likely to be given as its folder.

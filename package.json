@@ -27,6 +27,7 @@
     "project.js",
     "core.js",
     "gen.js",
+    "languages/",
     "views.js",
     "app.js",
     "index.html",

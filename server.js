@@ -7,14 +7,17 @@ const { buildServer, createState } = require('./mcp.js');
 const { createChat, probe, DEFAULT_PORT, EXTRA_PORTS } = require('./chat.js');
 const { version } = require('./package.json');
 
-const FILES = {
-  '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'],
-  '/core.js': ['core.js', 'text/javascript'], '/gen.js': ['gen.js', 'text/javascript'],
-  '/views.js': ['views.js', 'text/javascript'], '/app.js': ['app.js', 'text/javascript']
-};
+// What may be served: the page and the scripts it names, so a new language needs no change here.
+function pageFiles(base) {
+  const page = fs.readFileSync(path.join(base, 'index.html'), 'utf8');
+  const files = { '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'] };
+  for (const [, src] of page.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) files['/' + src] = [src, 'text/javascript'];
+  return files;
+}
 
 function createEditor(store) {
   const base = fs.existsSync(path.join(__dirname, 'index.html')) ? __dirname : path.join(__dirname, '..');
+  const FILES = pageFiles(base);
   const now = () => {
     const text = fs.readFileSync(store.file, 'utf8');
     return { rev: crypto.createHash('sha1').update(text).digest('hex').slice(0, 12), graph: JSON.parse(text) };

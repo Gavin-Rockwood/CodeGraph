@@ -4,9 +4,10 @@ const CG = (() => {
   // ================= types =================
   // One neutral syntax. Python and Julia spellings are both accepted and normalised.
   const ALIAS = { Float64: 'float', Int: 'int', Int64: 'int', String: 'str', Bool: 'bool', Nothing: 'None', ComplexF64: 'complex', Dict: 'dict', List: 'list', Tuple: 'tuple', Set: 'set', Array: 'array', any: 'Any', 'np.ndarray': 'array', 'numpy.ndarray': 'array', ndarray: 'array', object: 'Any', 'typing.Any': 'Any' };
-  const PRIM = { float: 'Float64', int: 'Int', index: 'Int', str: 'String', bool: 'Bool', None: 'Nothing', complex: 'ComplexF64', bytes: 'Vector{UInt8}', Any: 'Any', Callable: 'Function' };
+  const set = s => Object.fromEntries(s.split(' ').map(n => [n, 1]));   // plain objects, used as membership tests
+  const PRIM = set('float int index str bool None complex bytes Any Callable');
   const CONTAINER = { list: [1, 1], set: [1, 1], dict: [2, 2], tuple: [1, 99], array: [1, 2] };
-  const JLABS = { Number: 'complex', Real: 'float', Integer: 'int', AbstractFloat: 'float', AbstractString: 'str', AbstractVector: 'list', AbstractMatrix: 'np.ndarray', AbstractArray: 'np.ndarray', AbstractDict: 'dict', AbstractSet: 'set', Symbol: 'str', Function: 'Callable', Char: 'str', Float32: 'float', Int32: 'int', UInt8: 'int', UInt: 'int', Type: 'type', IO: 'Any', Exception: 'Exception', Rational: 'float', Complex: 'complex' };
+  const ABSTRACT = set('Number Real Integer AbstractFloat AbstractString AbstractVector AbstractMatrix AbstractArray AbstractDict AbstractSet Symbol Function Char Float32 Int32 UInt8 UInt Type IO Exception Rational Complex');
   const SUPER = { int: 'Integer', index: 'Integer', Int32: 'Integer', UInt8: 'Integer', UInt: 'Integer', bool: 'Integer', Integer: 'Real', float: 'AbstractFloat', Float32: 'AbstractFloat', AbstractFloat: 'Real', Rational: 'Real', Real: 'Number', complex: 'Number', Complex: 'Number', str: 'AbstractString', list: 'AbstractVector', AbstractVector: 'AbstractArray', AbstractMatrix: 'AbstractArray', dict: 'AbstractDict', set: 'AbstractSet', Callable: 'Function' };
   const T0 = (n, a = []) => ({ n, a });
 
@@ -94,19 +95,79 @@ const CG = (() => {
     return x.n === y.n && x.a.length === y.a.length && x.a.length > 0 && x.a.every((q, i) => arg(q, y.a[i], env, d));
   }
 
+  // ================= languages =================
+  // Everything about one language lives in languages/<id>/. This is what a definition has to hold.
+  const LANGS = new Map(), IDS = [], CLEAN = new Map(), BRIDGES = [], DIRECTIONS = new Map();
+  const KINDS = ['function', 'class', 'record', 'abstract', 'enum', 'alias', 'module'];
+  const FIELDS = {                         // a trailing ? marks an optional field
+    id: 'string', label: 'string', tag: 'string', ext: 'string', color: 'object', 'color.light': 'string', 'color.dark': 'string', nodes: 'object',
+    words: 'object', 'words.decorators': 'string', 'words.decoratorExample': 'string', 'words.methodDecoratorExample': 'string', 'words.imports': 'string', 'words.importExample': 'string', 'words.methodAdded': 'string', 'words.file': 'string',
+    names: 'object', 'names.keywords': 'array', 'names.exceptions': 'array', 'names.valid': 'function',
+    rules: 'object', 'rules.methods': 'dispatch|overloads|none', 'rules.classes': 'scope|argument', 'rules.exportList': 'boolean?', 'rules.functionMayShareTypeName': 'boolean?', 'rules.untypedKwargs': 'boolean?', 'rules.reservedEverywhere': 'boolean?',
+    unbound: 'function?', folder: 'function', title: 'function', type: 'function', header: 'function', fn: 'function', typeDef: 'function', call: 'function', blockEnd: 'string', project: 'function', typePath: 'function', outPath: 'function', generatedOnly: 'function', scaffold: 'function', checks: 'function', gap: 'number', wiringNames: 'function?',
+    check: 'object?', 'check.type': 'function?', 'check.function': 'function?', 'check.project': 'function?', converted: 'function?', internals: 'object?'
+  };
+  const NODE_FIELDS = { label: 'string', as: 'string', tool: 'boolean', help: 'string?' };
+  const BRIDGE_FIELDS = { between: 'array', notes: 'function?', from: 'object' };
+  const DIRECTION_FIELDS = { module: 'string', dependencies: 'array', nameOf: 'function', files: 'function', write: 'function' };
+  const KIND_OF = { string: 'a string', function: 'a function', object: 'an object', array: 'an array of strings', boolean: 'true or false', number: 'a number' };
+  const isA = (v, kind) => kind === 'array' ? Array.isArray(v) && v.every(x => typeof x === 'string') : kind === 'object' ? !!v && typeof v === 'object' && !Array.isArray(v) : kind.includes('|') ? kind.split('|').includes(v) : typeof v === kind;
+  function checkFields(obj, fields, fail, at = '') {
+    if (!isA(obj, 'object')) fail(`"${at.slice(0, -1) || 'the definition'}" should be an object`);
+    for (const [path, spec] of Object.entries(fields)) {
+      const optional = spec.endsWith('?'), kind = spec.replace('?', ''), keys = path.split('.');
+      let v = obj; for (const k of keys) v = v?.[k];
+      const want = KIND_OF[kind] || 'one of ' + kind.split('|').map(x => `'${x}'`).join(', ');
+      if (v === undefined) { if (!optional && (keys.length === 1 || obj[keys[0]] !== undefined)) fail(`missing "${at}${path}" (${want})`); }
+      else if (!isA(v, kind)) fail(`"${at}${path}" should be ${want}`);
+    }
+    // nothing may be there that the table doesn't name; `internals` and `nodes` are checked elsewhere
+    const known = (o, prefix) => Object.keys(o).forEach(k => {
+      if (!(prefix + k in fields)) fail(`unknown field "${at}${prefix + k}"`);
+      if (k !== 'internals' && Object.keys(fields).some(f => f.startsWith(prefix + k + '.'))) known(o[k], prefix + k + '.');
+    });
+    known(obj, '');
+  }
+  function addLanguage(def) {
+    const fail = why => { throw new Error(`Language "${def?.id || '?'}": ${why}`); };
+    checkFields(def, FIELDS, fail);
+    if (!/^[a-z][\w-]*$/.test(def.id)) fail('"id" should be lower-case letters, digits, _ or -');
+    if (!/^\.\w+$/.test(def.ext)) fail('"ext" should start with a dot, like ".py"');
+    for (const [kind, node] of Object.entries(def.nodes)) { if (!KINDS.includes(kind)) fail(`unknown field "nodes.${kind}" (the kinds are ${KINDS.join(', ')})`); checkFields(node, NODE_FIELDS, fail, `nodes.${kind}.`); }
+    if (LANGS.has(def.id)) fail('that id is already registered');
+    for (const d of LANGS.values()) for (const k of ['ext', 'tag']) if (d[k] === def[k]) fail(`"${k}" ${def[k]} is already used by ${d.label}`);
+    LANGS.set(def.id, def); IDS.push(def.id); CLEAN.set(def.id, new Map()); return def;
+  }
+  function getLang(id) { const d = LANGS.get(id); if (!d) throw new Error(`The language “${id}” isn’t installed`); return d; }
+  const langIds = () => IDS.slice();
+  const langOfFile = name => IDS.find(l => String(name || '').endsWith(LANGS.get(l).ext)) || '';
+  const moduleLang = () => IDS.find(l => LANGS.get(l).nodes.module) || '';
+  function addBridge(def) {
+    const fail = why => { throw new Error(`Bridge "${def?.between?.join('-') || '?'}": ${why}`); };
+    checkFields(def, { ...BRIDGE_FIELDS, ...Object.fromEntries(Object.keys(def?.from || {}).map(k => ['from.' + k, 'object'])) }, fail);
+    if (def.between.length !== 2 || def.between[0] === def.between[1]) fail('"between" should name two languages');
+    def.between.forEach(l => { if (!LANGS.has(l)) fail(`the language “${l}” isn’t installed`); });
+    for (const [a, dir] of Object.entries(def.from)) {
+      const b = def.between.find(l => l !== a); if (!def.between.includes(a)) fail(`unknown field "from.${a}"`);
+      checkFields(dir, DIRECTION_FIELDS, fail, `from.${a}.`);
+      if (DIRECTIONS.has(a + '>' + b)) fail(`there is already a bridge from ${a} to ${b}`);
+    }
+    for (const [a, dir] of Object.entries(def.from)) DIRECTIONS.set(a + '>' + def.between.find(l => l !== a), dir);
+    BRIDGES.push(def); return def;
+  }
+  const bridge = (from, to) => DIRECTIONS.get(from + '>' + to) || null;
+  const bridges = () => BRIDGES.slice();
+  const noBridge = (a, b, from, to) => `${a} calls ${b}, but ${getLang(from).label} can’t call ${getLang(to).label} yet: there is no bridge between them`;
+  // An arrow from `a` to `b` needs that bridge, and the wiring (in the project's language) has to reach both ends.
+  const arrowGap = (g, a, b) => a !== b && !bridge(a, b) ? [a, b] : a !== g.language && !bridge(g.language, a) ? [g.language, a] : b !== g.language && !bridge(g.language, b) ? [g.language, b] : null;
+
   // ================= graph helpers =================
   const HEAD = 34, ROW = 24, NODE_W = 290, TYPE_W = 250;
   const MANY = 4;                          // this many methods, and a card starts folded
-  const PYKW = 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self np'.split(' ');
-  const JLKW = 'baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module quote return struct true try using while mutable abstract primitive type where in isa'.split(' ');
-  const PYEXC = 'Exception ValueError TypeError KeyError IndexError RuntimeError OSError IOError FileNotFoundError TimeoutError ConnectionError NotImplementedError ZeroDivisionError ArithmeticError OverflowError PermissionError LookupError AttributeError AssertionError StopIteration ImportError'.split(' ');
-  const JLEXC = { ValueError: 'ArgumentError', TypeError: 'ArgumentError', KeyError: 'KeyError', IndexError: 'BoundsError', RuntimeError: 'ErrorException', ZeroDivisionError: 'DivideError', OverflowError: 'OverflowError', Exception: 'Exception', AssertionError: 'AssertionError', OSError: 'SystemError', IOError: 'SystemError', ArgumentError: 'ArgumentError', DomainError: 'DomainError', BoundsError: 'BoundsError', DimensionMismatch: 'DimensionMismatch', ErrorException: 'ErrorException', MethodError: 'MethodError' };
   const snake = s => String(s || '').trim().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/\W+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().replace(/^(\d)/, '_$1') || 'app';
   const pascal = s => snake(s).split('_').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').replace(/^(\d)/, 'P$1') || 'App';
   const uid = p => p + Math.random().toString(36).slice(2, 8);
   const clone = o => JSON.parse(JSON.stringify(o));
-  const other = l => l === 'julia' ? 'python' : 'julia';
-  const EXT = { python: '.py', julia: '.jl' };
   const nodeOf = (g, id) => { const a = g.nodes; for (let i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; };   // a plain loop: the views call this for every call drawn
   const byId = (g, id) => nodeOf(g, id) || g.boxes.find(b => b.id === id) || g.types.find(t => t.id === id);
   function chain(g, item) { const out = [], seen = new Set(); let p = item.parent; while (p && !seen.has(p)) { seen.add(p); const b = g.boxes.find(x => x.id === p); if (!b) break; out.push(b); p = b.parent; } return out; }
@@ -114,21 +175,21 @@ const CG = (() => {
   const langOf = (g, n) => (n.kind === 'class' ? n : classOf(g, n))?.lang || n.lang || g.language;
   const modulesOf = (g, i) => chain(g, i).filter(b => b.kind === 'module').reverse();
   const groupName = (g, n) => chain(g, n).filter(b => b.kind === 'group').map(b => b.name).reverse().join(' / ');
-  const languages = g => { const s = new Set([...g.nodes.map(n => langOf(g, n)), ...g.boxes.filter(b => b.kind === 'class').map(b => b.lang)]); s.add(g.language); return ['python', 'julia'].filter(l => s.has(l)); };
-  const CLEAN = { python: new Map(), julia: new Map() };   // validate asks for the same few file names thousands of times
-  const cleanNew = (f, lang) => { f = f.trim().replace(/\\/g, '/').split('/').filter(x => x && x !== '..').join('/'); return f && !/\.\w+$/.test(f) ? f + EXT[lang] : f; };
-  const cleanFile = (f, lang) => { f = String(f || ''); if (!f) return f; const m = CLEAN[lang]; if (!m) return cleanNew(f, lang); let r = m.get(f); if (r === undefined) { if (m.size >= 20000) m.clear(); m.set(f, r = cleanNew(f, lang)); } return r; };
+  const languages = g => { const s = new Set([...g.nodes.map(n => langOf(g, n)), ...g.boxes.filter(b => b.kind === 'class').map(b => b.lang)]); s.add(g.language); return IDS.filter(l => s.has(l)); };
+  // validate asks for the same few file names thousands of times
+  const cleanNew = (f, lang) => { f = f.trim().replace(/\\/g, '/').split('/').filter(x => x && x !== '..').join('/'); return f && !/\.\w+$/.test(f) ? f + LANGS.get(lang)?.ext : f; };
+  const cleanFile = (f, lang) => { f = String(f || ''); if (!f) return f; const m = CLEAN.get(lang); if (!m) return cleanNew(f, lang); let r = m.get(f); if (r === undefined) { if (m.size >= 20000) m.clear(); m.set(f, r = cleanNew(f, lang)); } return r; };
   function fileOf(g, i, m) {               // '' tags fall back to a default file
     const lang = langOf(g, i), c = i.kind === 'function' ? classOf(g, i) : null;
-    if (c && lang === 'python') return fileOf(g, c);
-    return cleanFile(m?.file || i.file || c?.file, lang) || 'core' + EXT[lang];
+    if (c && LANGS.get(lang)?.rules.classes === 'scope') return fileOf(g, c);
+    return cleanFile(m?.file || i.file || c?.file, lang) || 'core' + LANGS.get(lang)?.ext;
   }
-  const typeFile = (g, t, lang) => { const f = cleanFile(t.file, t.lang || lang); return f.endsWith(EXT[lang]) ? f : 'datatypes' + EXT[lang]; };
+  const typeFile = (g, t, lang) => { const f = cleanFile(t.file, t.lang || lang); return f.endsWith(LANGS.get(lang)?.ext) ? f : 'datatypes' + LANGS.get(lang)?.ext; };
   const tagOf = (g, i, m) => i.kind === 'function' ? m?.file || i.file || classOf(g, i)?.file || '' : i.file || '';
   const typeLangs = (g, t) => t.lang ? [t.lang] : languages(g);
 
   // A function has one or more methods; each method owns its ports.
-  const selfPort = (g, n, m) => { const c = classOf(g, n); return c && !(n.decorators || []).some(d => /^(staticmethod|classmethod)$/.test(d)) ? { id: n.methods[0] === m ? 'self' : 'self:' + m.id, name: 'self', type: c.name + (c.params?.length ? `[${c.params.map(p => parseParam(p).name).join(', ')}]` : ''), self: true, default: '', kw: false, star: '' } : null; };
+  const selfPort = (g, n, m) => { const c = classOf(g, n); return c && !LANGS.get(c.lang)?.unbound?.(n) ? { id: n.methods[0] === m ? 'self' : 'self:' + m.id, name: 'self', type: c.name + (c.params?.length ? `[${c.params.map(p => parseParam(p).name).join(', ')}]` : ''), self: true, default: '', kw: false, star: '' } : null; };
   const inputsOf = (g, n, m = n.methods[0]) => { const s = selfPort(g, n, m); return (s ? [s] : []).concat(m.inputs); };
   const nodeMap = g => { const m = new Map(); for (const n of g.nodes) if (!m.has(n.id)) m.set(n.id, n); return m; };   // like nodeOf: the first one wins
   function findPort(g, ref, nodes) {       // {n, m, p, out}; pass nodeMap(g) when looking up many
@@ -216,63 +277,77 @@ const CG = (() => {
   }
 
   // ================= validation =================
-  const okIdent = { python: /^[\p{L}_][\p{L}\p{N}_]*$/u, julia: /^(?:[\p{L}_][\p{L}\p{N}_]*\.)*(?:[\p{L}_\p{So}][\p{L}\p{N}\p{M}\p{So}_′″‴]*!*|:?\(?[^\s\p{L}\p{N}_(),;:]+\)?)$/u };
   function validate(g) {                   // level 'error' blocks good code; 'note' is unfinished work
     const P = [], add = (id, msg, fix) => P.push({ id, msg, fix, level: 'error' }), note = (id, msg) => P.push({ id, msg, level: 'note' });
-    const env = envOf(g), langs = languages(g), nodes = nodeMap(g), filed = g.nodes.some(x => x.file), kwOf = l => l === 'julia' ? JLKW : PYKW;
-    const okName = (id, what, s, l) => { if (!okIdent[l].test(s || '')) add(id, `${what} “${s || ''}” isn’t a valid ${l === 'julia' ? 'Julia' : 'Python'} name`); else if (kwOf(l).includes(s)) add(id, `${what} “${s}” is a reserved word`); };
-    const known = new Set([...Object.keys(PRIM), ...Object.keys(CONTAINER), ...Object.keys(JLABS), ...env.types.keys(), ...g.externals]);
+    const env = envOf(g), langs = languages(g), nodes = nodeMap(g), filed = g.nodes.some(x => x.file), label = l => LANGS.get(l)?.label, modLang = moduleLang();
+    const okName = (id, what, s, l) => { const d = getLang(l).names; if (!d.valid(s || '')) add(id, `${what} “${s || ''}” isn’t a valid ${label(l)} name`); else if (d.keywords.includes(s)) add(id, `${what} “${s}” is a reserved word`); };
+    const known = new Set([...Object.keys(PRIM), ...Object.keys(CONTAINER), ...Object.keys(ABSTRACT), ...env.types.keys(), ...g.externals]);
     const checkType = (id, where, s, params = []) => { const { t, e } = parsed(s); if (!t) return add(id, s ? `${where}: ${e}` : `${where} has no type`); const vars = params.map(p => parseParam(p).name); for (const n of names(t)) if (!known.has(n) && !vars.includes(n) && !n.includes('.')) add(id, `${where}: type ${n} isn’t defined`, { define: n }); };
     const dup = (id, list, what) => { const s = new Set(); list.forEach(x => { if (x && s.has(x)) add(id, `${what} “${x}” is used twice`); s.add(x); }); };
-    const fileOk = (id, what, f, l) => { if (f && !cleanFile(f, l).endsWith(EXT[l])) add(id, `${what} is ${l === 'julia' ? 'Julia' : 'Python'} but its file is ${f}`); };
+    const fileOk = (id, what, f, l) => { if (f && !cleanFile(f, l).endsWith(getLang(l).ext)) add(id, `${what} is ${label(l)} but its file is ${f}`); };
+    const hasKind = (id, name, kind, l) => { if (!getLang(l).nodes[kind]) add(id, `${name} is ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}, which ${label(l)} doesn’t have`); };
+    const ctx = { add, note, env, langs, nodes, okName, checkType };
 
     const seenT = new Set();
     for (const t of [...g.types, ...g.boxes.filter(b => b.kind === 'class')]) {
       const l = t.lang || langs[0]; okName(t.id, 'Type name', t.name, l);
-      if (PRIM[t.name] || CONTAINER[t.name] || ALIAS[t.name] || JLABS[t.name]) add(t.id, `Type name “${t.name}” is built in`); if (seenT.has(t.name)) add(t.id, `Type “${t.name}” is defined twice`); seenT.add(t.name);
+      if (PRIM[t.name] || CONTAINER[t.name] || ALIAS[t.name] || ABSTRACT[t.name]) add(t.id, `Type name “${t.name}” is built in`); if (seenT.has(t.name)) add(t.id, `Type “${t.name}” is defined twice`); seenT.add(t.name);
+      (t.lang ? [t.lang] : langs).forEach(x => hasKind(t.id, t.name, t.kind, x));
       const ps = t.params || []; dup(t.id, (t.fields || []).map(f => f.name), `${t.name} field`);
       if (t.kind === 'record' || t.kind === 'class') t.fields.forEach(f => { okName(t.id, `${t.name} field`, f.name, l); checkType(t.id, `${t.name}.${f.name}`, f.type, ps); });
       if (t.kind === 'alias') checkType(t.id, `Alias ${t.name}`, t.target, ps);
       if (t.kind === 'enum') { if (!t.values.length) note(t.id, `Enum ${t.name} has no values`); t.values.forEach(v => okName(t.id, `${t.name} value`, v, l)); dup(t.id, t.values, `${t.name} value`); }
-      if (t.super) { checkType(t.id, `${t.name} supertype`, t.super.split(/,(?![^\[{]*[\]}])/)[0], ps); const s = env.types.get(tryType(t.super)?.n); if (langs.includes('julia') && t.lang !== 'python' && s && s.kind !== 'abstract' && s.kind !== 'alias') add(t.id, `${t.name} can’t be a subtype of ${t.super}: in Julia only abstract types have subtypes`); }
+      if (t.super) { checkType(t.id, `${t.name} supertype`, t.super.split(/,(?![^\[{]*[\]}])/)[0], ps); }
+      for (const x of langs) if (!t.lang || t.lang === x) LANGS.get(x).check?.type?.(g, t, ctx);
       { let s = t, k = 0; while ((s = env.types.get(tryType(s.super)?.n)) && k++ < 50); if (k >= 50) add(t.id, `${t.name} is its own supertype`); }
-      fileOk(t.id, t.name, t.file, t.lang || (/\.jl$/.test(t.file) ? 'julia' : /\.py$/.test(t.file) ? 'python' : l));
+      fileOk(t.id, t.name, t.file, t.lang || langOfFile(t.file) || l);
     }
     const mods = new Map();
     for (const b of g.boxes) {
       const up = chain(g, b);
       if (b.kind === 'class') { if (up.some(x => x.kind === 'class')) add(b.id, `Class ${b.name} sits inside another class`); }
-      if (b.kind === 'module') { if (!okIdent.julia.test(b.name)) add(b.id, `Module name “${b.name}” isn’t valid`); if (up.some(x => x.kind === 'class')) add(b.id, `Module ${b.name} sits inside a class`); const p = [...modulesOf(g, b), b].map(x => x.name).join('.'); if (mods.has(p)) add(b.id, `Two modules are both called ${p}`); mods.set(p, 1); }
+      if (b.kind === 'module') {
+        const l = b.lang || modLang;
+        if (!l) add(b.id, `Module ${b.name}: no installed language has modules`);
+        else if (!getLang(l).names.valid(b.name)) add(b.id, `Module name “${b.name}” isn’t valid`);
+        if (up.some(x => x.kind === 'class')) add(b.id, `Module ${b.name} sits inside a class`);
+        const p = [...modulesOf(g, b), b].map(x => x.name).join('.'); if (mods.has(l + ':' + p)) add(b.id, `Two modules are both called ${p}`); mods.set(l + ':' + p, 1);
+      }
     }
-    const sigs = new Map(), fmod = new Map(); allTypes(g, 'julia').forEach(t => fmod.set(typeFile(g, t, 'julia'), ''));
+    const sigs = new Map(), fmod = new Map(); for (const l of langs) if (LANGS.get(l).nodes.module) allTypes(g, l).forEach(t => fmod.set(typeFile(g, t, l), ''));   // types belong to the main module
     for (const n of g.nodes) {
-      const l = langOf(g, n), c = classOf(g, n), jl = l === 'julia'; okName(n.id, 'Function name', n.name, l);
-      const mod = modulesOf(g, n).map(b => b.name).join('.'); if (modulesOf(g, n).length && !jl) add(n.id, `${n.name} is Python but sits in a Julia module box`);
+      const l = langOf(g, n), c = classOf(g, n), def = getLang(l), dispatch = def.rules.methods === 'dispatch', scope = def.rules.classes === 'scope'; okName(n.id, 'Function name', n.name, l);
+      hasKind(n.id, n.name, 'function', l);
+      const boxes = modulesOf(g, n), mod = boxes.map(b => b.name).join('.'), odd = boxes.find(b => (b.lang || modLang) !== l); if (odd) add(n.id, `${n.name} is ${def.label} but sits in a ${label(odd.lang || modLang)} module box`);
       if (!n.description.trim() && !n.methods.some(m => m.description.trim())) note(n.id, `${n.name} has no description`);
       if (c && c.fields.some(f => f.name === n.name)) add(n.id, `${c.name} has both a field and a method called ${n.name}`);
-      if (seenT.has(n.name)) { if (!jl) add(n.id, `${n.name} is also the name of a type`); }
-      if (!n.file && !n.methods.every(m => m.file) && !(c && (c.file || !jl)) && filed) note(n.id, `${n.name} has no file, so it goes in ${fileOf(g, n)}`);
-      const k = jl ? mod + ':' + n.name : fileOf(g, n) + ':' + (c?.id || '') + ':' + n.name;
-      if (sigs.has(k) && !(jl && c && classOf(g, nodes.get(sigs.get(k))) !== c)) add(n.id, jl ? `There are two ${n.name} nodes. Make them methods of one function` : `${n.name} is defined twice in ${fileOf(g, n)}`); sigs.set(k, n.id);
+      if (seenT.has(n.name) && !def.rules.functionMayShareTypeName) add(n.id, `${n.name} is also the name of a type`);
+      if (!n.file && !n.methods.every(m => m.file) && !(c && (c.file || scope)) && filed) note(n.id, `${n.name} has no file, so it goes in ${fileOf(g, n)}`);
+      const k = l + ':' + (dispatch ? mod + ':' + n.name : fileOf(g, n) + ':' + (c?.id || '') + ':' + n.name);
+      if (sigs.has(k) && !(dispatch && c && classOf(g, nodes.get(sigs.get(k))) !== c)) add(n.id, dispatch ? `There are two ${n.name} nodes. Make them methods of one function` : `${n.name} is defined twice in ${fileOf(g, n)}`); sigs.set(k, n.id);
       for (const m of n.methods) {
         const who = methodLabel(g, n, m), a = inputsOf(g, n, m), v = [...m.params, ...(c?.params || [])];
         dup(n.id, a.map(p => p.name), `${who} input`); dup(n.id, m.outputs.map(p => p.name), `${who} output`);
         m.inputs.forEach(p => { okName(n.id, `${who} input`, p.name, l); checkType(n.id, `${who} input ${p.name}`, p.type, v); }); m.outputs.forEach(p => { okName(n.id, `${who} output`, p.name, l); checkType(n.id, `${who} output ${p.name}`, p.type, v); });
         m.errors.forEach(e => { if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e)) add(n.id, `${who} error “${e}” isn’t a valid name`); }); fileOk(n.id, who, m.file || n.file, l);
         const pos = m.inputs.filter(p => !p.kw && !p.star), bad = pos.findIndex((p, i) => !p.default && pos.slice(0, i).some(q => q.default)); if (bad >= 0) add(n.id, `${who}: ${pos[bad].name} needs a default, because an earlier input has one`);
-        if (jl) { const f = fileOf(g, n, m); if (fmod.has(f) && fmod.get(f) !== mod) add(n.id, `${f} holds code from two modules (${fmod.get(f) || 'the main module'} and ${mod || 'the main module'})`); else fmod.set(f, mod); }
-        const placed = new Set(); steps(m.outline, s => { if (s.kind === 'call') { placed.add(s.call); const t = nodes.get(s.call); if (t) { const miss = inputsOf(g, t, t.methods[0]).filter(p => !p.default && !p.star && !s.args[p.name]); if (t.methods.length === 1 && miss.length) note(n.id, `${who}: the call to ${t.name} needs ${miss.map(p => p.name).join(', ')}`); } } });
-        for (const q of m.calls) { const t = nodes.get(q.node); if (!m.status && !q.uncertain && !placed.has(q.node)) note(n.id, `${who} lists ${t.name} but doesn’t place it in the outline`); if (langOf(g, t) !== l && classOf(g, t)) add(n.id, `${who} calls ${methodLabel(g, t, t.methods[0])}, but class methods can’t be called across languages yet`); }
+        if (def.nodes.module) { const f = fileOf(g, n, m); if (fmod.has(f) && fmod.get(f) !== mod) add(n.id, `${f} holds code from two modules (${fmod.get(f) || 'the main module'} and ${mod || 'the main module'})`); else fmod.set(f, mod); }
+        const placed = new Set(); steps(m.outline, s => { if (s.kind === 'call') { placed.add(s.call); const t = nodes.get(s.call); if (t) { const miss = inputsOf(g, t, t.methods[0]).filter(p => !p.default && !p.star && !s.args[p.name]); if (t.methods.length === 1 && miss.length) note(n.id, `${who}: the call to ${t.name} needs ${miss.map(p => p.name).join(', ')}`); if (!m.calls.some(q => q.node === t.id) && langOf(g, t) !== l && !bridge(l, langOf(g, t))) add(n.id, noBridge(who, methodLabel(g, t, t.methods[0]), l, langOf(g, t))); } } });
+        for (const q of m.calls) { const t = nodes.get(q.node); if (!m.status && !q.uncertain && !placed.has(q.node)) note(n.id, `${who} lists ${t.name} but doesn’t place it in the outline`); const to = langOf(g, t); if (to === l) continue;
+          if (classOf(g, t)) add(n.id, `${who} calls ${methodLabel(g, t, t.methods[0])}, but class methods can’t be called across languages yet`);
+          if (!bridge(l, to)) add(n.id, noBridge(who, methodLabel(g, t, t.methods[0]), l, to));
+        }
       }
-      if (n.methods.length > 1) {
-        if (!jl && c && n.methods.length > 1) { /* overloads on methods are fine */ }
+      if (n.methods.length > 1 && def.rules.methods === 'none') add(n.id, `${n.name} has ${n.methods.length} methods, but a ${def.label} function has only one`);
+      else if (n.methods.length > 1) {
         const sides = new Map(), side = m => sides.get(m) || sides.set(m, clashSide(g, n, m)).get(m);
-        for (let i = 0; i < n.methods.length; i++) for (let j = i + 1; j < n.methods.length; j++) { const r = clash(g, n, n.methods[i], n.methods[j], env, side); if (r === 'same') add(n.id, `${n.name}(${sigText(g, n, n.methods[i])}) is defined twice`); else if (r === 'ambiguous' && jl) add(n.id, `${methodLabel(g, n, n.methods[i])} and ${methodLabel(g, n, n.methods[j])} are ambiguous: some calls match both and neither is more specific`); }
+        for (let i = 0; i < n.methods.length; i++) for (let j = i + 1; j < n.methods.length; j++) { const r = clash(g, n, n.methods[i], n.methods[j], env, side); if (r === 'same') add(n.id, `${n.name}(${sigText(g, n, n.methods[i])}) is defined twice`); else if (r === 'ambiguous' && dispatch) add(n.id, `${methodLabel(g, n, n.methods[i])} and ${methodLabel(g, n, n.methods[j])} are ambiguous: some calls match both and neither is more specific`); }
       }
+      def.check?.function?.(g, n, ctx);
     }
-    for (const e of g.edges) { const a = findPort(g, e.from, nodes), b = findPort(g, e.to, nodes); if (!a || !b) continue; if (!fits(a.p.type, b.p.type, withVars(env, a.m.params, b.m.params))) add(e.id, `${a.n.name}.${a.p.name} (${canon(a.p.type)}) no longer fits ${b.n.name}.${b.p.name} (${canon(b.p.type)})`); if (langOf(g, a.n) !== langOf(g, b.n)) for (const x of [a, b]) if (classOf(g, x.n) && langOf(g, x.n) !== g.language) add(e.id, `${methodLabel(g, x.n, x.m)} is a class method in the other language, which the bridge can’t call yet`); }
+    for (const e of g.edges) { const a = findPort(g, e.from, nodes), b = findPort(g, e.to, nodes); if (!a || !b) continue; if (!fits(a.p.type, b.p.type, withVars(env, a.m.params, b.m.params))) add(e.id, `${a.n.name}.${a.p.name} (${canon(a.p.type)}) no longer fits ${b.n.name}.${b.p.name} (${canon(b.p.type)})`); if (langOf(g, a.n) !== langOf(g, b.n)) for (const x of [a, b]) if (classOf(g, x.n) && langOf(g, x.n) !== g.language) add(e.id, `${methodLabel(g, x.n, x.m)} is a class method in the other language, which the bridge can’t call yet`); const gap = arrowGap(g, langOf(g, a.n), langOf(g, b.n)); if (gap) add(e.id, noBridge(methodLabel(g, a.n, a.m), methodLabel(g, b.n, b.m), ...gap)); }
     const loop = topo(g).cycle; if (loop.length) add(loop[0], 'The data arrows form a loop');
-    if (langs.includes('julia')) { if (sortedTypes(g, 'julia').cycle) add(null, 'Types refer to each other in a circle, which Julia structs can’t do'); const o = includeOrder(g); if (o.cycle.length) add(null, `No include order works for ${o.cycle.join(', ')}: each needs a type from another. Move the shared types to their own file`); }
+    for (const l of langs) LANGS.get(l).check?.project?.(g, ctx);
     if (g.packages?.known.length) { const k = new Set(g.packages.known); P.forEach(p => { if (p.level === 'error' && k.has(p.msg)) p.level = 'known'; }); }   // quirks that were in the code when it was imported
     return P;
   }
@@ -290,15 +365,6 @@ const CG = (() => {
   function allTypes(g, lang) { return [...g.types.filter(t => typeLangs(g, t).includes(lang)), ...g.boxes.filter(b => b.kind === 'class' && b.lang === lang)]; }
   const typeDeps = t => { const s = new Set(); [t.super, t.kind === 'alias' ? t.target : '', ...(t.kind === 'record' || t.kind === 'class' ? t.fields.map(f => f.type) : []), ...(t.params || []).map(p => parseParam(p).bound)].forEach(x => { const q = tryType(x); if (q) names(q, s); }); s.delete(t.name); return s; };
   function sortedTypes(g, lang) { let left = allTypes(g, lang); const by = new Set(left.map(t => t.name)), out = [], done = new Set(), need = new Map(left.map(t => [t, [...typeDeps(t)]])); while (left.length) { const i = left.findIndex(t => need.get(t).every(n => !by.has(n) || done.has(n))); if (i < 0) return { list: out.concat(left), cycle: true }; done.add(left[i].name); out.push(left[i]); left = left.filter((_, k) => k !== i); } return { list: out, cycle: false }; }
-  function includeOrder(g) {               // Julia: a file that defines a type comes before every file that mentions it
-    const own = new Map(allTypes(g, 'julia').map(t => [t.name, typeFile(g, t, 'julia')])), need = new Map(), get = f => need.get(f) || need.set(f, new Set()).get(f);
-    allTypes(g, 'julia').forEach(t => { const f = own.get(t.name); get(f); typeDeps(t).forEach(n => own.has(n) && own.get(n) !== f && get(f).add(own.get(n))); });
-    units(g).filter(u => langOf(g, u.n) === 'julia').forEach(u => { const f = fileOf(g, u.n, u.m); get(f); [...inputsOf(g, u.n, u.m), ...u.m.outputs].forEach(p => { const t = tryType(p.type); if (t) names(t).forEach(n => own.has(n) && own.get(n) !== f && get(f).add(own.get(n))); }); });
-    let left = [...need.keys()].sort((a, b) => (a === 'datatypes.jl' ? 0 : 1) - (b === 'datatypes.jl' ? 0 : 1) || (a < b ? -1 : 1)); const order = [], done = new Set();
-    while (left.length) { const i = left.findIndex(f => [...need.get(f)].every(d => done.has(d))); if (i < 0) return { order: order.concat(left), cycle: left }; done.add(left[i]); order.push(left[i]); left.splice(i, 1); }
-    return { order, cycle: [] };
-  }
-
   // ================= review: structural findings, no model involved =================
   function deps(g) {                       // file -> file, with the reason for each dependency
     const D = new Map(), add = (a, b, why) => { if (a !== b) { const k = a + '\n' + b; D.set(k, [...(D.get(k) || []), why]); } }, own = {}; for (const l of languages(g)) { own[l] = new Map(allTypes(g, l).map(t => [t.name, t.kind === 'class' ? fileOf(g, t) : typeFile(g, t, l)])); }
@@ -321,7 +387,7 @@ const CG = (() => {
     const med = a => { a = a.filter(Boolean).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; }, limIn = Math.max(12, 4 * med([...callers.values()].map(s => s.size))), limOut = Math.max(10, 4 * med([...callees.values()].map(s => s.size)));
     for (const n of g.nodes) {
       const i = callers.get(n.id).size, o = callees.get(n.id).size, dunder = /^__|\./.test(n.name);
-      const pub = g.packages?.imported && !/^_/.test(n.name) && (langOf(g, n) === 'python' || !g.nodes.some(x => x.exported)); if (anyCalls && !i && !wired.has(n.id) && !dunder && !n.exported && !pub && !(n.decorators || []).length) add('Nothing calls it', n.id, `${n.name} isn’t called by anything in the graph. It may be an entry point, or unused`);
+      const pub = g.packages?.imported && !/^_/.test(n.name) && (!getLang(langOf(g, n)).rules.exportList || !g.nodes.some(x => x.exported)); if (anyCalls && !i && !wired.has(n.id) && !dunder && !n.exported && !pub && !(n.decorators || []).length) add('Nothing calls it', n.id, `${n.name} isn’t called by anything in the graph. It may be an entry point, or unused`);
       if (i > limIn) add('Called a lot', n.id, `${n.name} is called by ${i} functions, so changing it is risky`);
       if (o > limOut) add('Calls a lot', n.id, `${n.name} calls ${o} other functions and may be doing too much`);
       for (const m of n.methods) { let k = 0, call = null; steps(m.outline, s => { if (s.kind !== 'return' || s.call) k++; if (s.call) call = s; }); if (m.status && k === 1 && call && m.outline.length <= 2 && call.pass && !dunder && call.call !== n.id) add('Only passes through', n.id, `${methodLabel(g, n, m)} only passes its inputs to ${nodeOf(g, call.call)?.name}`); if (m.inputs.filter(p => !p.star).length > 7) add('Many inputs', n.id, `${methodLabel(g, n, m)} has ${m.inputs.length} inputs`); }
@@ -333,30 +399,40 @@ const CG = (() => {
 
   // ================= load and migrate =================
   function uuid() { const h = [...Array(32)].map(() => Math.floor(Math.random() * 16)); h[12] = 4; h[16] = 8 + (h[16] % 4); const s = h.map(x => x.toString(16)).join(''); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; }
-  const blank = (name, language) => ({ format: 'code-graph', version: 2, uuid: uuid(), name: name || 'New project', language: language || 'python', description: '', imports: { python: '', julia: '' }, externals: [], types: [], boxes: [], nodes: [], edges: [], proposals: [], baseline: null, packages: null });
-  const S = v => v == null ? '' : String(v), N = (v, d) => Number.isFinite(+v) && v !== null ? Math.round(+v) : d, A = v => Array.isArray(v) ? v : [], L = v => v === 'julia' || v === 'python' ? v : '';
+  const emptyImports = () => Object.fromEntries(IDS.map(l => [l, '']));
+  const blank = (name, language) => ({ format: 'code-graph', version: 2, uuid: uuid(), name: name || 'New project', language: language || IDS[0], description: '', imports: emptyImports(), externals: [], types: [], boxes: [], nodes: [], edges: [], proposals: [], baseline: null, packages: null });
+  const S = v => v == null ? '' : String(v), N = (v, d) => Number.isFinite(+v) && v !== null ? Math.round(+v) : d, A = v => Array.isArray(v) ? v : [], L = v => LANGS.has(v) ? v : '';
   const newPort = (p, q = {}) => ({ id: S(q.id) || uid(p), name: S(q.name), type: S(q.type), default: S(q.default), kw: !!q.kw, star: q.star === '*' || q.star === '**' ? q.star : '' });
   const newStep = (q = {}) => ({ id: S(q.id) || uid('s'), kind: ['step', 'call', 'if', 'for', 'while', 'return'].includes(q.kind) ? q.kind : 'step', text: S(q.text), out: S(q.out), call: S(q.call), args: q.args && typeof q.args === 'object' && !Array.isArray(q.args) ? Object.fromEntries(Object.entries(q.args).map(([k, v]) => [k, S(v)])) : {}, body: A(q.body).map(newStep), orelse: A(q.orelse).map(newStep), ...(q.pass ? { pass: true } : {}) });
   const newMethod = (q = {}) => ({ id: S(q.id) || uid('m'), description: S(q.description), params: A(q.params).map(S), inputs: A(q.inputs).map(p => newPort('i', p)), outputs: A(q.outputs).map(p => newPort('o', p)), errors: A(q.errors).map(S), tests: A(q.tests).map(S), calls: A(q.calls).map(c => typeof c === 'string' ? { node: c } : { node: S(c.node), ...(c.uncertain ? { uncertain: true } : {}) }), outline: A(q.outline).map(newStep), file: S(q.file), status: ['implemented', 'tested'].includes(q.status) ? q.status : '' });
-  const newNode = (q = {}, lang) => ({ id: S(q.id) || uid('n_'), kind: 'function', name: S(q.name), lang: L(q.lang) || lang || 'python', file: S(q.file), description: S(q.description), decorators: A(q.decorators).map(S), async: !!q.async, exported: !!q.exported, methods: (A(q.methods).length ? q.methods : [{ ...q, id: 'm1', description: '', file: '' }]).map(newMethod), parent: null, x: N(q.x, 0), y: N(q.y, 0) });
+  const newNode = (q = {}, lang) => ({ id: S(q.id) || uid('n_'), kind: 'function', name: S(q.name), lang: L(q.lang) || lang || IDS[0], file: S(q.file), description: S(q.description), decorators: A(q.decorators).map(S), async: !!q.async, exported: !!q.exported, methods: (A(q.methods).length ? q.methods : [{ ...q, id: 'm1', description: '', file: '' }]).map(newMethod), parent: null, x: N(q.x, 0), y: N(q.y, 0) });
   const newField = f => ({ name: S(f.name), type: S(f.type), default: S(f.default) });
   const newType = (q = {}) => ({ id: S(q.id) || uid('t_'), kind: ['record', 'abstract', 'enum', 'alias'].includes(q.kind) ? q.kind : 'record', name: S(q.name), lang: L(q.lang), file: S(q.file), description: S(q.description), params: A(q.params).map(S), super: S(q.super), fields: A(q.fields).map(newField), values: A(q.values).map(S), target: S(q.target), mutable: !!q.mutable, decorators: q.decorators === undefined ? null : q.decorators === null ? null : A(q.decorators).map(S), x: N(q.x, null), y: N(q.y, null) });
-  const newBox = (q = {}, lang) => ({ id: S(q.id) || uid('b_'), kind: ['class', 'module', 'group'].includes(q.kind) ? q.kind : 'group', name: S(q.name), description: S(q.description), lang: q.kind === 'module' ? 'julia' : q.kind === 'class' ? L(q.lang) || lang || 'python' : '', file: S(q.file), super: S(q.super), params: A(q.params).map(S), fields: A(q.fields).map(newField), decorators: q.decorators == null ? null : A(q.decorators).map(S), parent: null, x: N(q.x, 0), y: N(q.y, 0), w: Math.max(120, N(q.w, 340)), h: Math.max(80, N(q.h, 240)) });
+  const newBox = (q = {}, lang) => ({ id: S(q.id) || uid('b_'), kind: ['class', 'module', 'group'].includes(q.kind) ? q.kind : 'group', name: S(q.name), description: S(q.description), lang: q.kind === 'module' ? (LANGS.get(q.lang)?.nodes.module ? q.lang : moduleLang()) : q.kind === 'class' ? L(q.lang) || lang || IDS[0] : '', file: S(q.file), super: S(q.super), params: A(q.params).map(S), fields: A(q.fields).map(newField), decorators: q.decorators == null ? null : A(q.decorators).map(S), parent: null, x: N(q.x, 0), y: N(q.y, 0), w: Math.max(120, N(q.w, 340)), h: Math.max(80, N(q.h, 240)) });
+  // Relabelling a language that isn't here would quietly break the project, so say so instead.
+  function installed(x) {
+    const need = (v, what) => { if (typeof v === 'string' && v && !LANGS.has(v)) throw Object.assign(new Error(`${what} uses the language “${v}”, which isn’t installed`), { code: 'LANGUAGE' }); };
+    need(x.language, 'This project');
+    A(x.nodes).forEach(n => need(n?.lang, `Function ${S(n?.name)}`));
+    A(x.types).forEach(t => need(t?.lang, `Type ${S(t?.name)}`));
+    A(x.boxes).forEach(b => { if (b?.kind === 'class' || b?.kind === 'module') need(b.lang, `The ${b.kind} ${S(b.name)}`); });
+  }
   function normalize(x, inner) {           // accepts version 1 and 2; fills gaps and drops what doesn't belong
     if (!x || typeof x !== 'object' || !Array.isArray(x.nodes)) throw new Error('This file isn’t a code graph');
-    const lang = L(x.language) || 'python', g = blank(S(x.name), lang), old = !(x.version >= 2); if (/^[0-9a-f-]{36}$/.test(S(x.uuid))) g.uuid = x.uuid;
-    g.description = S(x.description); g.imports = { python: S(x.imports?.python), julia: S(x.imports?.julia) }; g.externals = A(x.externals).map(S); if (x.packages && typeof x.packages === 'object') g.packages = { python: x.packages.python == null ? null : S(x.packages.python), julia: S(x.packages.julia), pydir: S(x.packages.pydir), imported: !!x.packages.imported, known: A(x.packages.known).map(S) };
+    installed(x);
+    const lang = L(x.language) || IDS[0], g = blank(S(x.name), lang), old = !(x.version >= 2); if (/^[0-9a-f-]{36}$/.test(S(x.uuid))) g.uuid = x.uuid;
+    g.description = S(x.description); g.imports = emptyImports(); for (const [k, v] of Object.entries(x.imports || {})) g.imports[k] = S(v); g.externals = A(x.externals).map(S); if (x.packages && typeof x.packages === 'object') g.packages = { python: x.packages.python == null ? null : S(x.packages.python), julia: S(x.packages.julia), pydir: S(x.packages.pydir), ...Object.fromEntries(IDS.filter(l => l !== 'python' && l !== 'julia').map(l => [l, S(x.packages[l])])), imported: !!x.packages.imported, known: A(x.packages.known).map(S) };
     g.types = A(x.types).map(newType); g.boxes = A(x.boxes).map(b => newBox(b, lang)); g.nodes = A(x.nodes).map(n => newNode(n, lang));
     g.edges = A(x.edges).filter(e => e?.from && e?.to).map(e => ({ id: S(e.id) || uid('e_'), from: { node: S(e.from.node), port: S(e.from.port) }, to: { node: S(e.to.node), port: S(e.to.port) } }));
     const ids = new Set(); for (const i of [...g.nodes, ...g.boxes, ...g.types, ...g.edges]) { if (!/^[\w-]{1,60}$/.test(i.id) || ids.has(i.id)) { if (!g.nodes.includes(i)) i.id = uid('x_'); else if (ids.has(i.id)) i.id = uid('n_'); else i.id = i.id.replace(/[^\w-]/g, '_').slice(0, 60); } ids.add(i.id); }
     if (old) {                              // version 1: a module box was a file. Now the file tag says so, and the box is only a group (or a Julia module)
       reparent(g); const path = i => chain(g, i).filter(b => b.kind === 'module').map(b => snake(b.name)).reverse().join('/');
-      for (const b of g.boxes) if (b.kind === 'class') b.file = (path(b) || 'core') + EXT[lang];
-      for (const n of g.nodes) if (!classOf(g, n) || lang === 'julia') n.file = (path(classOf(g, n) || n) || 'core') + EXT[lang];
+      for (const b of g.boxes) if (b.kind === 'class') b.file = (path(b) || 'core') + getLang(lang).ext;
+      for (const n of g.nodes) if (!classOf(g, n) || getLang(lang).rules.classes === 'argument') n.file = (path(classOf(g, n) || n) || 'core') + getLang(lang).ext;
       for (const b of g.boxes) if (b.kind === 'module') { b.kind = 'group'; b.lang = ''; }
     }
     placeTypes(g); reparent(g);
-    if (!inner) { g.proposals = A(x.proposals).filter(p => p && Array.isArray(p.ops)).map(p => ({ id: S(p.id) || uid('p_'), by: S(p.by), summary: S(p.summary), ops: clone(p.ops) })); try { if (x.baseline?.graph) g.baseline = { name: S(x.baseline.name), at: N(x.baseline.at, 0), graph: normalize(x.baseline.graph, true) }; } catch { g.baseline = null; } }
+    if (!inner) { g.proposals = A(x.proposals).filter(p => p && Array.isArray(p.ops)).map(p => ({ id: S(p.id) || uid('p_'), by: S(p.by), summary: S(p.summary), ops: clone(p.ops) })); try { if (x.baseline?.graph) g.baseline = { name: S(x.baseline.name), at: N(x.baseline.at, 0), graph: normalize(x.baseline.graph, true) }; } catch (e) { if (e.code === 'LANGUAGE') throw e; g.baseline = null; } }
     return g;
   }
   function pack(g) {                       // drop empty fields for storage; normalize puts them back
@@ -381,7 +457,7 @@ const CG = (() => {
     set_description(g, o) { if (o.type) { pickType(g, o.type).description = S(o.description); return; } const n = pick(g, o.function); if (o.method) pickMethod(g, n, o.method).description = S(o.description); else n.description = S(o.description); },
     set_outline(g, o) { const n = pick(g, o.function), m = pickMethod(g, n, o.method); m.outline = outlineFrom(g, o.outline, m); steps(m.outline, s => { if (s.call) autoArgs(g, n, m, s); }); },
     add_function(g, o) {
-      const lang = L(o.language) || (/\.jl$/.test(o.file) ? 'julia' : /\.py$/.test(o.file) ? 'python' : g.language); if (!o.name) throw new Error('A function needs a name');
+      const lang = L(o.language) || langOfFile(o.file) || g.language; if (!o.name) throw new Error('A function needs a name');
       const box = o.class ? g.boxes.find(b => b.kind === 'class' && (b.name === o.class || b.id === o.class)) : null; if (o.class && !box) throw new Error(`No class called “${o.class}”`);
       const n = newNode({ ...o, methods: undefined, id: o.id, outline: [], calls: [], lang }, lang);
       if (box) { const inside = g.nodes.filter(x => classOf(g, x) === box), y = Math.max(box.y + 44, ...inside.map(x => x.y + sizeOf(g, x).h + 14)); n.x = box.x + 25; n.y = y; box.w = Math.max(box.w, NODE_W + 50); box.h = Math.max(box.h, y + 260 - box.y); }
@@ -407,11 +483,20 @@ const CG = (() => {
   const withProposals = g => { let h = g; for (const p of g.proposals) { try { h = apply(h, p.ops); } catch { /* shown as stale in the page */ } } return h; };
   const describeOp = o => { const who = o.function || o.type || o.name || o.to || ''; return ({ set_description: `Describe ${who}: ${o.description}`, set_outline: `Outline ${who} (${A(o.outline).length} steps)`, add_function: `Add function ${o.name}(${A(o.inputs).map(p => p.name + ': ' + p.type).join(', ')})`, update_function: `Change ${who}: ${Object.keys(o).filter(k => !['op', 'function', 'method'].includes(k)).join(', ')}`, add_method: `Add a method to ${who}: (${A(o.inputs).map(p => p.type).join(', ')})`, add_type: `Add type ${o.name}`, update_type: `Change type ${who}`, connect: `Connect ${o.from} → ${o.to}`, disconnect: `Disconnect ${o.to}`, add_call: `Let ${who} call ${o.call}`, remove_call: `Stop ${who} calling ${o.call}`, set_file: `Put ${who} in ${o.file}`, remove: `Remove ${who}` })[o.op] || o.op; };
 
-  function convert(g, lang) {              // a copy in the other language, plus what needs redesigning
-    const h = clone(g), notes = [], from = other(lang), swap = f => f.replace(/\.(py|jl)$/, EXT[lang]); h.uuid = uuid(); h.name = g.name + (lang === 'julia' ? ' (Julia)' : ' (Python)'); h.language = lang; h.proposals = []; h.baseline = null; h.packages = null;
-    for (const n of h.nodes) { if (n.lang !== from && langOf(g, n) !== from) continue; n.lang = lang; n.file = swap(n.file); n.methods.forEach(m => { m.file = lang === 'python' ? '' : swap(m.file); m.status = ''; }); if (n.decorators.length) { notes.push(`${n.name}: dropped ${n.decorators.join(', ')}`); n.decorators = []; } if (n.methods.length > 1 && lang === 'python') notes.push(`${n.name}: ${n.methods.length} methods become typing overloads with one shared body`); }
-    for (const b of h.boxes) if (b.kind === 'class') { b.lang = lang; b.file = swap(b.file); b.decorators = null; if (lang === 'julia') notes.push(`${b.name}: becomes a mutable struct with functions that take it as their first argument`); if (b.super && lang === 'julia') notes.push(`${b.name}: inherits from ${b.super}, which Julia only allows if that is abstract`); } else if (b.kind === 'module' && lang === 'python') { notes.push(`${b.name}: Julia module box became a group. Use file tags instead`); b.kind = 'group'; b.lang = ''; }
-    for (const t of h.types) { if (t.lang === from) t.lang = lang; t.file = swap(t.file); t.decorators = null; } h.externals.length && notes.push(`External types to replace: ${h.externals.join(', ')}`); reparent(h); return { graph: h, notes };
+  function convert(g, lang) {              // a copy in another language, plus what needs redesigning
+    const h = clone(g), notes = [], to = getLang(lang), dispatch = to.rules.methods === 'dispatch';
+    const exts = new RegExp(`(${IDS.map(l => '\\' + LANGS.get(l).ext).join('|')})$`), swap = f => f.replace(exts, to.ext);
+    const after = item => notes.push(...(to.converted?.(h, item) || []));
+    h.uuid = uuid(); h.name = g.name + ` (${to.label})`; h.language = lang; h.proposals = []; h.baseline = null; h.packages = null;
+    for (const n of h.nodes) { if (n.lang === lang && langOf(g, n) === lang) continue; n.lang = lang; n.file = swap(n.file); n.methods.forEach(m => { m.file = dispatch ? swap(m.file) : ''; m.status = ''; }); if (n.decorators.length) { notes.push(`${n.name}: dropped ${n.decorators.join(', ')}`); n.decorators = []; } after(n); }
+    for (const b of h.boxes) {
+      if (b.kind === 'class') { b.lang = lang; b.file = swap(b.file); b.decorators = null; after(b); }
+      else if (b.kind === 'module' && b.lang !== lang) {
+        if (to.nodes.module) b.lang = lang;
+        else { notes.push(`${b.name}: ${LANGS.get(b.lang || moduleLang())?.label} module box became a group. Use file tags instead`); b.kind = 'group'; b.lang = ''; }
+      }
+    }
+    for (const t of h.types) { if (t.lang && t.lang !== lang) t.lang = lang; t.file = swap(t.file); t.decorators = null; } h.externals.length && notes.push(`External types to replace: ${h.externals.join(', ')}`); reparent(h); return { graph: h, notes };
   }
 
   // ================= example =================
@@ -427,6 +512,6 @@ const CG = (() => {
         { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
       edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
   }
-  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, JLABS, PYKW, JLKW, PYEXC, JLEXC, EXT, snake, pascal, uid, clone, other, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, includeOrder, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
 })();
 if (typeof module !== 'undefined') module.exports = CG;

@@ -1,5 +1,6 @@
 // Collapsed function cards: geometry, box membership, merged call wires and closing the gaps.
 const test = require('node:test'), assert = require('node:assert');
+require('../languages/index.js');
 const CG = require('../views.js');
 
 const meth = (id, k, calls = []) => ({ id: 'm' + k, inputs: [{ id: `${id}_i${k}`, name: 'x', type: 'int' }], outputs: [{ id: `${id}_o${k}`, name: 'y', type: 'int' }], calls, file: k % 2 ? 'b.jl' : 'a.jl' });
