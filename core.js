@@ -10,8 +10,15 @@ const CG = (() => {
   const SUPER = { int: 'Integer', index: 'Integer', Int32: 'Integer', UInt8: 'Integer', UInt: 'Integer', bool: 'Integer', Integer: 'Real', float: 'AbstractFloat', Float32: 'AbstractFloat', AbstractFloat: 'Real', Rational: 'Real', Real: 'Number', complex: 'Number', Complex: 'Number', str: 'AbstractString', list: 'AbstractVector', AbstractVector: 'AbstractArray', AbstractMatrix: 'AbstractArray', dict: 'AbstractDict', set: 'AbstractSet', Callable: 'Function' };
   const T0 = (n, a = []) => ({ n, a });
 
-  function parseType(src) {
-    src = String(src || '').trim();
+  // Parsing is memoised by the trimmed source: a tree, or why it failed. Trees are shared, so nothing may change one.
+  const PARSED = new Map();
+  function parsed(src) {
+    src = String(src || '').trim(); let r = PARSED.get(src); if (r) return r;
+    try { r = { t: parseNew(src) }; } catch (e) { r = { e: e.message }; }
+    if (PARSED.size >= 20000) PARSED.clear(); PARSED.set(src, r); return r;
+  }
+  function parseType(src) { const r = parsed(src); if (r.t) return r.t; throw new Error(r.e); }
+  function parseNew(src) {
     const raw = /^`([^`]+)`$/.exec(src); if (raw) return { n: '`', a: [], raw: raw[1] };   // carried through unchecked
     const toks = src.match(/[\p{L}_][\p{L}\p{N}_.]*|\d+|<:|[\[\]{},|]|\S/gu) || []; let i = 0;
     const fail = m => { throw new Error(m); };
@@ -41,9 +48,10 @@ const CG = (() => {
   }
   function mkUnion(parts) { const flat = [], seen = new Set(); for (const p of parts) for (const q of (p.n === '|' ? p.a : [p])) { const s = show(q); if (!seen.has(s)) { seen.add(s); flat.push(q); } } return flat.length === 1 ? flat[0] : T0('|', flat); }
   const show = t => t.raw ? '`' + t.raw + '`' : t.n === '|' ? t.a.map(show).join(' | ') : t.n === '<:' ? '<:' + show(t.a[0]) : t.n === '[]' ? `[${t.a.map(show).join(', ')}]` : t.n + (t.a.length ? `[${t.a.map(show).join(', ')}]` : '');
-  const tryType = s => { try { return parseType(s); } catch { return null; } };
-  const canon = s => { const t = tryType(s); return t ? show(t) : String(s || ''); };
-  const key = t => t.raw ? '`' + t.raw : t.n === '|' ? t.a.map(key).sort().join('|') : t.n + (t.a.length ? `[${t.a.map(key).join(',')}]` : '');
+  const tryType = s => parsed(s).t || null;
+  const canon = s => { const r = parsed(s); return r.t ? r.c ??= show(r.t) : String(s || ''); };
+  const KEYS = new WeakMap();
+  const key = t => { let k = KEYS.get(t); if (k === undefined) KEYS.set(t, k = t.raw ? '`' + t.raw : t.n === '|' ? t.a.map(key).sort().join('|') : t.n + (t.a.length ? `[${t.a.map(key).join(',')}]` : '')); return k; };
   const names = (t, out = new Set()) => { if (!t.num && !t.raw && !['|', '<:', '[]'].includes(t.n)) out.add(t.n); t.a.forEach(x => names(x, out)); return out; };
   const T = s => tryType(s) || T0('Any');
 
@@ -56,9 +64,11 @@ const CG = (() => {
     return { types: m, vars: new Map() };
   }
   const withVars = (env, ...params) => { const v = new Map(env.vars); params.flat().forEach(p => { const q = parseParam(p); v.set(q.name, q.bound); }); return { types: env.types, vars: v }; };
+  const SPLIT = new Map();                  // "A, B" -> parsed supertypes
+  const superTrees = s => { let l = SPLIT.get(s); if (!l) { l = s.split(/,(?![^\[{]*[\]}])/).map(tryType).filter(Boolean); if (SPLIT.size >= 20000) SPLIT.clear(); SPLIT.set(s, l); } return l; };
   function supersOf(t, env) {
     const u = env.types.get(t.n);
-    if (u) { const sub = new Map(u.params.map((p, i) => [p.name, t.a[i]])); const put = x => sub.get(x.n) || { ...x, a: x.a.map(put) }; return String(u.super || '').split(/,(?![^\[{]*[\]}])/).map(s => tryType(s)).filter(Boolean).map(put); }
+    if (u) { const up = superTrees(String(u.super || '')); if (!u.params.length || !up.length) return up; const sub = new Map(u.params.map((p, i) => [p.name, t.a[i]])); const put = x => sub.get(x.n) || { ...x, a: x.a.map(put) }; return up.map(put); }
     if (t.n === 'array') return [T0(t.a[1]?.n === '1' ? 'AbstractVector' : t.a[1]?.n === '2' ? 'AbstractMatrix' : 'AbstractArray', t.a.slice(0, 1))];
     return SUPER[t.n] ? [T0(SUPER[t.n], ['AbstractVector', 'AbstractMatrix', 'AbstractArray', 'AbstractDict', 'AbstractSet'].includes(SUPER[t.n]) ? t.a.slice() : [])] : [];
   }
@@ -97,7 +107,7 @@ const CG = (() => {
   const clone = o => JSON.parse(JSON.stringify(o));
   const other = l => l === 'julia' ? 'python' : 'julia';
   const EXT = { python: '.py', julia: '.jl' };
-  const nodeOf = (g, id) => g.nodes.find(n => n.id === id);
+  const nodeOf = (g, id) => { const a = g.nodes; for (let i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; };   // a plain loop: the views call this for every call drawn
   const byId = (g, id) => nodeOf(g, id) || g.boxes.find(b => b.id === id) || g.types.find(t => t.id === id);
   function chain(g, item) { const out = [], seen = new Set(); let p = item.parent; while (p && !seen.has(p)) { seen.add(p); const b = g.boxes.find(x => x.id === p); if (!b) break; out.push(b); p = b.parent; } return out; }
   const classOf = (g, n) => chain(g, n).find(b => b.kind === 'class') || null;
@@ -105,7 +115,9 @@ const CG = (() => {
   const modulesOf = (g, i) => chain(g, i).filter(b => b.kind === 'module').reverse();
   const groupName = (g, n) => chain(g, n).filter(b => b.kind === 'group').map(b => b.name).reverse().join(' / ');
   const languages = g => { const s = new Set([...g.nodes.map(n => langOf(g, n)), ...g.boxes.filter(b => b.kind === 'class').map(b => b.lang)]); s.add(g.language); return ['python', 'julia'].filter(l => s.has(l)); };
-  const cleanFile = (f, lang) => { f = String(f || '').trim().replace(/\\/g, '/').split('/').filter(x => x && x !== '..').join('/'); return f && !/\.\w+$/.test(f) ? f + EXT[lang] : f; };
+  const CLEAN = { python: new Map(), julia: new Map() };   // validate asks for the same few file names thousands of times
+  const cleanNew = (f, lang) => { f = f.trim().replace(/\\/g, '/').split('/').filter(x => x && x !== '..').join('/'); return f && !/\.\w+$/.test(f) ? f + EXT[lang] : f; };
+  const cleanFile = (f, lang) => { f = String(f || ''); if (!f) return f; const m = CLEAN[lang]; if (!m) return cleanNew(f, lang); let r = m.get(f); if (r === undefined) { if (m.size >= 20000) m.clear(); m.set(f, r = cleanNew(f, lang)); } return r; };
   function fileOf(g, i, m) {               // '' tags fall back to a default file
     const lang = langOf(g, i), c = i.kind === 'function' ? classOf(g, i) : null;
     if (c && lang === 'python') return fileOf(g, c);
@@ -118,8 +130,9 @@ const CG = (() => {
   // A function has one or more methods; each method owns its ports.
   const selfPort = (g, n, m) => { const c = classOf(g, n); return c && !(n.decorators || []).some(d => /^(staticmethod|classmethod)$/.test(d)) ? { id: n.methods[0] === m ? 'self' : 'self:' + m.id, name: 'self', type: c.name + (c.params?.length ? `[${c.params.map(p => parseParam(p).name).join(', ')}]` : ''), self: true, default: '', kw: false, star: '' } : null; };
   const inputsOf = (g, n, m = n.methods[0]) => { const s = selfPort(g, n, m); return (s ? [s] : []).concat(m.inputs); };
-  function findPort(g, ref) {              // {n, m, p, out}
-    const n = nodeOf(g, ref.node); if (!n) return null;
+  const nodeMap = g => { const m = new Map(); for (const n of g.nodes) if (!m.has(n.id)) m.set(n.id, n); return m; };   // like nodeOf: the first one wins
+  function findPort(g, ref, nodes) {       // {n, m, p, out}; pass nodeMap(g) when looking up many
+    const n = nodes ? nodes.get(ref.node) : nodeOf(g, ref.node); if (!n) return null;
     for (const m of n.methods) { const o = m.outputs.find(p => p.id === ref.port); if (o) return { n, m, p: o, out: true }; const i = inputsOf(g, n, m).find(p => p.id === ref.port); if (i) return { n, m, p: i, out: false }; }
     return null;
   }
@@ -153,20 +166,28 @@ const CG = (() => {
     prune(g);
   }
   function prune(g) {                      // drop arrows, calls and placed calls whose ends are gone
-    const ids = new Set(g.nodes.map(n => n.id));
-    g.edges = g.edges.filter(e => { const a = findPort(g, e.from), b = findPort(g, e.to); return a?.out && b && !b.out; });
+    const ids = nodeMap(g);
+    g.edges = g.edges.filter(e => { const a = findPort(g, e.from, ids), b = findPort(g, e.to, ids); return a?.out && b && !b.out; });
     const walk = s => s.forEach(x => { if (x.kind === 'call' && !ids.has(x.call)) { x.kind = 'step'; x.text = x.text || 'call a function that was deleted'; x.call = ''; x.args = {}; } walk(x.body); walk(x.orelse); });
     for (const n of g.nodes) for (const m of n.methods) { m.calls = m.calls.filter(c => ids.has(c.node)); walk(m.outline); }
   }
 
   const units = g => g.nodes.flatMap(n => n.methods.map(m => ({ n, m, id: n.id + '/' + m.id })));
-  function unitEdges(g) { return g.edges.map(e => { const a = findPort(g, e.from), b = findPort(g, e.to); return a && b ? { e, a: a.n.id + '/' + a.m.id, b: b.n.id + '/' + b.m.id } : null; }).filter(Boolean); }
+  function unitEdges(g) { const nodes = nodeMap(g); return g.edges.map(e => { const a = findPort(g, e.from, nodes), b = findPort(g, e.to, nodes); return a && b ? { e, a: a.n.id + '/' + a.m.id, b: b.n.id + '/' + b.m.id } : null; }).filter(Boolean); }
   function topo(g) {                       // build order: data arrows and calls come first; ties broken by position
     const U = units(g), deps = new Map(U.map(u => [u.id, new Set()])), of = new Map(g.nodes.map(n => [n.id, n.methods.map(m => n.id + '/' + m.id)]));
     const data = unitEdges(g); data.forEach(x => deps.get(x.b).add(x.a));
     const hard = new Map([...deps].map(([k, v]) => [k, new Set(v)]));
-    U.forEach(u => u.m.calls.forEach(c => (of.get(c.node) || []).forEach(k => { if (k.split('/')[0] !== u.n.id) deps.get(u.id).add(k); })));
-    const run = D => { const left = [...U].sort((a, b) => a.n.x - b.n.x || a.n.y - b.n.y || (a.id < b.id ? -1 : 1)), out = [], done = new Set(); while (left.length) { let i = left.findIndex(u => [...D.get(u.id)].every(d => done.has(d))); if (i < 0) return { order: out, left }; const [u] = left.splice(i, 1); out.push(u); done.add(u.id); } return { order: out, left: [] }; };
+    U.forEach(u => u.m.calls.forEach(c => { const l = of.get(c.node); if (l && String(c.node).split('/')[0] !== u.n.id) l.forEach(k => deps.get(u.id).add(k)); }));
+    const sorted = [...U].sort((a, b) => a.n.x - b.n.x || a.n.y - b.n.y || (a.id < b.id ? -1 : 1));
+    const run = D => {                     // always the lowest-sorted ready unit next; what never gets ready is left, in order
+      const need = [], after = new Map(), ready = [], out = [], done = new Set(), taken = [];
+      const push = v => { let i = ready.push(v) - 1; for (let p; i && ready[p = (i - 1) >> 1] > v; i = p) ready[i] = ready[p]; ready[i] = v; };
+      const pop = () => { const top = ready[0], v = ready.pop(); if (ready.length) { let i = 0; for (let c; (c = 2 * i + 1) < ready.length; i = c) { if (c + 1 < ready.length && ready[c + 1] < ready[c]) c++; if (ready[c] >= v) break; ready[i] = ready[c]; } ready[i] = v; } return top; };
+      sorted.forEach((u, i) => { const d = D.get(u.id); need[i] = d.size; if (!d.size) push(i); d.forEach(k => after.get(k)?.push(i) || after.set(k, [i])); });
+      while (ready.length) { const i = pop(), u = sorted[i]; taken[i] = true; out.push(u); if (!done.has(u.id)) { done.add(u.id); after.get(u.id)?.forEach(j => { if (!--need[j]) push(j); }); } }
+      return { order: out, left: sorted.filter((_, i) => !taken[i]) };
+    };
     const h = run(hard); if (h.left.length) return { order: h.order.concat(h.left), cycle: h.left.map(u => u.n.id) };
     const f = run(deps); if (!f.left.length) return { order: f.order, cycle: [] };      // functions that call each other: fall back to data order
     const rest = new Set(f.left.map(u => u.id)); return { order: f.order.concat(h.order.filter(u => rest.has(u.id))), cycle: [] };
@@ -198,10 +219,10 @@ const CG = (() => {
   const okIdent = { python: /^[\p{L}_][\p{L}\p{N}_]*$/u, julia: /^(?:[\p{L}_][\p{L}\p{N}_]*\.)*(?:[\p{L}_\p{So}][\p{L}\p{N}\p{M}\p{So}_′″‴]*!*|:?\(?[^\s\p{L}\p{N}_(),;:]+\)?)$/u };
   function validate(g) {                   // level 'error' blocks good code; 'note' is unfinished work
     const P = [], add = (id, msg, fix) => P.push({ id, msg, fix, level: 'error' }), note = (id, msg) => P.push({ id, msg, level: 'note' });
-    const env = envOf(g), langs = languages(g), kwOf = l => l === 'julia' ? JLKW : PYKW;
+    const env = envOf(g), langs = languages(g), nodes = nodeMap(g), filed = g.nodes.some(x => x.file), kwOf = l => l === 'julia' ? JLKW : PYKW;
     const okName = (id, what, s, l) => { if (!okIdent[l].test(s || '')) add(id, `${what} “${s || ''}” isn’t a valid ${l === 'julia' ? 'Julia' : 'Python'} name`); else if (kwOf(l).includes(s)) add(id, `${what} “${s}” is a reserved word`); };
     const known = new Set([...Object.keys(PRIM), ...Object.keys(CONTAINER), ...Object.keys(JLABS), ...env.types.keys(), ...g.externals]);
-    const checkType = (id, where, s, params = []) => { let t; try { t = parseType(s); } catch (e) { return add(id, s ? `${where}: ${e.message}` : `${where} has no type`); } const vars = params.map(p => parseParam(p).name); for (const n of names(t)) if (!known.has(n) && !vars.includes(n) && !n.includes('.')) add(id, `${where}: type ${n} isn’t defined`, { define: n }); };
+    const checkType = (id, where, s, params = []) => { const { t, e } = parsed(s); if (!t) return add(id, s ? `${where}: ${e}` : `${where} has no type`); const vars = params.map(p => parseParam(p).name); for (const n of names(t)) if (!known.has(n) && !vars.includes(n) && !n.includes('.')) add(id, `${where}: type ${n} isn’t defined`, { define: n }); };
     const dup = (id, list, what) => { const s = new Set(); list.forEach(x => { if (x && s.has(x)) add(id, `${what} “${x}” is used twice`); s.add(x); }); };
     const fileOk = (id, what, f, l) => { if (f && !cleanFile(f, l).endsWith(EXT[l])) add(id, `${what} is ${l === 'julia' ? 'Julia' : 'Python'} but its file is ${f}`); };
 
@@ -230,9 +251,9 @@ const CG = (() => {
       if (!n.description.trim() && !n.methods.some(m => m.description.trim())) note(n.id, `${n.name} has no description`);
       if (c && c.fields.some(f => f.name === n.name)) add(n.id, `${c.name} has both a field and a method called ${n.name}`);
       if (seenT.has(n.name)) { if (!jl) add(n.id, `${n.name} is also the name of a type`); }
-      if (!n.file && !n.methods.every(m => m.file) && !(c && (c.file || !jl)) && g.nodes.some(x => x.file)) note(n.id, `${n.name} has no file, so it goes in ${fileOf(g, n)}`);
+      if (!n.file && !n.methods.every(m => m.file) && !(c && (c.file || !jl)) && filed) note(n.id, `${n.name} has no file, so it goes in ${fileOf(g, n)}`);
       const k = jl ? mod + ':' + n.name : fileOf(g, n) + ':' + (c?.id || '') + ':' + n.name;
-      if (sigs.has(k) && !(jl && c && classOf(g, nodeOf(g, sigs.get(k))) !== c)) add(n.id, jl ? `There are two ${n.name} nodes. Make them methods of one function` : `${n.name} is defined twice in ${fileOf(g, n)}`); sigs.set(k, n.id);
+      if (sigs.has(k) && !(jl && c && classOf(g, nodes.get(sigs.get(k))) !== c)) add(n.id, jl ? `There are two ${n.name} nodes. Make them methods of one function` : `${n.name} is defined twice in ${fileOf(g, n)}`); sigs.set(k, n.id);
       for (const m of n.methods) {
         const who = methodLabel(g, n, m), a = inputsOf(g, n, m), v = [...m.params, ...(c?.params || [])];
         dup(n.id, a.map(p => p.name), `${who} input`); dup(n.id, m.outputs.map(p => p.name), `${who} output`);
@@ -240,31 +261,35 @@ const CG = (() => {
         m.errors.forEach(e => { if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e)) add(n.id, `${who} error “${e}” isn’t a valid name`); }); fileOk(n.id, who, m.file || n.file, l);
         const pos = m.inputs.filter(p => !p.kw && !p.star), bad = pos.findIndex((p, i) => !p.default && pos.slice(0, i).some(q => q.default)); if (bad >= 0) add(n.id, `${who}: ${pos[bad].name} needs a default, because an earlier input has one`);
         if (jl) { const f = fileOf(g, n, m); if (fmod.has(f) && fmod.get(f) !== mod) add(n.id, `${f} holds code from two modules (${fmod.get(f) || 'the main module'} and ${mod || 'the main module'})`); else fmod.set(f, mod); }
-        const placed = new Set(); steps(m.outline, s => { if (s.kind === 'call') { placed.add(s.call); const t = nodeOf(g, s.call); if (t) { const miss = inputsOf(g, t, t.methods[0]).filter(p => !p.default && !p.star && !s.args[p.name]); if (t.methods.length === 1 && miss.length) note(n.id, `${who}: the call to ${t.name} needs ${miss.map(p => p.name).join(', ')}`); } } });
-        for (const q of m.calls) { const t = nodeOf(g, q.node); if (!m.status && !q.uncertain && !placed.has(q.node)) note(n.id, `${who} lists ${t.name} but doesn’t place it in the outline`); if (langOf(g, t) !== l && classOf(g, t)) add(n.id, `${who} calls ${methodLabel(g, t, t.methods[0])}, but class methods can’t be called across languages yet`); }
+        const placed = new Set(); steps(m.outline, s => { if (s.kind === 'call') { placed.add(s.call); const t = nodes.get(s.call); if (t) { const miss = inputsOf(g, t, t.methods[0]).filter(p => !p.default && !p.star && !s.args[p.name]); if (t.methods.length === 1 && miss.length) note(n.id, `${who}: the call to ${t.name} needs ${miss.map(p => p.name).join(', ')}`); } } });
+        for (const q of m.calls) { const t = nodes.get(q.node); if (!m.status && !q.uncertain && !placed.has(q.node)) note(n.id, `${who} lists ${t.name} but doesn’t place it in the outline`); if (langOf(g, t) !== l && classOf(g, t)) add(n.id, `${who} calls ${methodLabel(g, t, t.methods[0])}, but class methods can’t be called across languages yet`); }
       }
       if (n.methods.length > 1) {
         if (!jl && c && n.methods.length > 1) { /* overloads on methods are fine */ }
-        for (let i = 0; i < n.methods.length; i++) for (let j = i + 1; j < n.methods.length; j++) { const r = clash(g, n, n.methods[i], n.methods[j], env); if (r === 'same') add(n.id, `${n.name}(${sigText(g, n, n.methods[i])}) is defined twice`); else if (r === 'ambiguous' && jl) add(n.id, `${methodLabel(g, n, n.methods[i])} and ${methodLabel(g, n, n.methods[j])} are ambiguous: some calls match both and neither is more specific`); }
+        const sides = new Map(), side = m => sides.get(m) || sides.set(m, clashSide(g, n, m)).get(m);
+        for (let i = 0; i < n.methods.length; i++) for (let j = i + 1; j < n.methods.length; j++) { const r = clash(g, n, n.methods[i], n.methods[j], env, side); if (r === 'same') add(n.id, `${n.name}(${sigText(g, n, n.methods[i])}) is defined twice`); else if (r === 'ambiguous' && jl) add(n.id, `${methodLabel(g, n, n.methods[i])} and ${methodLabel(g, n, n.methods[j])} are ambiguous: some calls match both and neither is more specific`); }
       }
     }
-    for (const e of g.edges) { const a = findPort(g, e.from), b = findPort(g, e.to); if (!a || !b) continue; if (!fits(a.p.type, b.p.type, withVars(env, a.m.params, b.m.params))) add(e.id, `${a.n.name}.${a.p.name} (${canon(a.p.type)}) no longer fits ${b.n.name}.${b.p.name} (${canon(b.p.type)})`); if (langOf(g, a.n) !== langOf(g, b.n)) for (const x of [a, b]) if (classOf(g, x.n) && langOf(g, x.n) !== g.language) add(e.id, `${methodLabel(g, x.n, x.m)} is a class method in the other language, which the bridge can’t call yet`); }
-    if (topo(g).cycle.length) add(topo(g).cycle[0], 'The data arrows form a loop');
+    for (const e of g.edges) { const a = findPort(g, e.from, nodes), b = findPort(g, e.to, nodes); if (!a || !b) continue; if (!fits(a.p.type, b.p.type, withVars(env, a.m.params, b.m.params))) add(e.id, `${a.n.name}.${a.p.name} (${canon(a.p.type)}) no longer fits ${b.n.name}.${b.p.name} (${canon(b.p.type)})`); if (langOf(g, a.n) !== langOf(g, b.n)) for (const x of [a, b]) if (classOf(g, x.n) && langOf(g, x.n) !== g.language) add(e.id, `${methodLabel(g, x.n, x.m)} is a class method in the other language, which the bridge can’t call yet`); }
+    const loop = topo(g).cycle; if (loop.length) add(loop[0], 'The data arrows form a loop');
     if (langs.includes('julia')) { if (sortedTypes(g, 'julia').cycle) add(null, 'Types refer to each other in a circle, which Julia structs can’t do'); const o = includeOrder(g); if (o.cycle.length) add(null, `No include order works for ${o.cycle.join(', ')}: each needs a type from another. Move the shared types to their own file`); }
     if (g.packages?.known.length) { const k = new Set(g.packages.known); P.forEach(p => { if (p.level === 'error' && k.has(p.msg)) p.level = 'known'; }); }   // quirks that were in the code when it was imported
     return P;
   }
-  function clash(g, n, a, b, env = envOf(g)) {
-    const x = inputsOf(g, n, a).filter(p => !p.kw), y = inputsOf(g, n, b).filter(p => !p.kw); if (x.length !== y.length || [...x, ...y].some(p => p.star)) return null;
-    const e = withVars(env, a.params, b.params), le = (p, q) => canon(q.type) === 'Any' || (canon(p.type) !== 'Any' && fits(p.type, q.type, e));
-    const ab = x.map((p, i) => le(p, y[i])), ba = x.map((p, i) => le(y[i], p)); if (ab.every(Boolean) && ba.every(Boolean)) return 'same';
+  // What clash needs to know about one method, so validate can work it out once for all its pairs.
+  const clashSide = (g, n, m) => { const x = inputsOf(g, n, m).filter(p => !p.kw); return { x, star: x.some(p => p.star), types: x.map(p => canon(p.type)), vars: m.params.map(parseParam) }; };
+  function clash(g, n, a, b, env = envOf(g), side = m => clashSide(g, n, m)) {
+    const A = side(a), B = side(b), x = A.x, y = B.x; if (x.length !== y.length || A.star || B.star) return null;
+    const vars = new Map(env.vars); for (const v of A.vars) vars.set(v.name, v.bound); for (const v of B.vars) vars.set(v.name, v.bound);
+    const e = { types: env.types, vars }, le = (P, Q, i) => Q.types[i] === 'Any' || (P.types[i] !== 'Any' && fits(P.x[i].type, Q.x[i].type, e));
+    const ab = x.map((p, i) => le(A, B, i)), ba = x.map((p, i) => le(B, A, i)); if (ab.every(Boolean) && ba.every(Boolean)) return 'same';
     if (!ab.every((v, i) => v || ba[i])) return null; if (ab.every(Boolean) || ba.every(Boolean)) return null;
     const meet = x.map((p, i) => ab[i] ? p : y[i]); // a third method that covers exactly the overlap resolves it
-    return n.methods.some(m => m !== a && m !== b && inputsOf(g, n, m).filter(p => !p.kw).every((p, i) => meet[i] && key(T(p.type)) === key(T(meet[i].type)))) ? null : 'ambiguous';
+    return n.methods.some(m => m !== a && m !== b && side(m).x.every((p, i) => meet[i] && key(T(p.type)) === key(T(meet[i].type)))) ? null : 'ambiguous';
   }
   function allTypes(g, lang) { return [...g.types.filter(t => typeLangs(g, t).includes(lang)), ...g.boxes.filter(b => b.kind === 'class' && b.lang === lang)]; }
   const typeDeps = t => { const s = new Set(); [t.super, t.kind === 'alias' ? t.target : '', ...(t.kind === 'record' || t.kind === 'class' ? t.fields.map(f => f.type) : []), ...(t.params || []).map(p => parseParam(p).bound)].forEach(x => { const q = tryType(x); if (q) names(q, s); }); s.delete(t.name); return s; };
-  function sortedTypes(g, lang) { let left = allTypes(g, lang); const by = new Set(left.map(t => t.name)), out = [], done = new Set(); while (left.length) { const i = left.findIndex(t => [...typeDeps(t)].every(n => !by.has(n) || done.has(n))); if (i < 0) return { list: out.concat(left), cycle: true }; done.add(left[i].name); out.push(left[i]); left = left.filter((_, k) => k !== i); } return { list: out, cycle: false }; }
+  function sortedTypes(g, lang) { let left = allTypes(g, lang); const by = new Set(left.map(t => t.name)), out = [], done = new Set(), need = new Map(left.map(t => [t, [...typeDeps(t)]])); while (left.length) { const i = left.findIndex(t => need.get(t).every(n => !by.has(n) || done.has(n))); if (i < 0) return { list: out.concat(left), cycle: true }; done.add(left[i].name); out.push(left[i]); left = left.filter((_, k) => k !== i); } return { list: out, cycle: false }; }
   function includeOrder(g) {               // Julia: a file that defines a type comes before every file that mentions it
     const own = new Map(allTypes(g, 'julia').map(t => [t.name, typeFile(g, t, 'julia')])), need = new Map(), get = f => need.get(f) || need.set(f, new Set()).get(f);
     allTypes(g, 'julia').forEach(t => { const f = own.get(t.name); get(f); typeDeps(t).forEach(n => own.has(n) && own.get(n) !== f && get(f).add(own.get(n))); });

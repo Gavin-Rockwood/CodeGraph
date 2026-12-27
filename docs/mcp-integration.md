@@ -63,7 +63,7 @@ This starts the MCP server on stdin/stdout. Use it in any MCP client config file
 
 ### Via the browser editor
 
-When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Agents can connect here without any registration step. Only programs on the same machine can reach it, and it always uses proposals mode.
+When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Clients that connect to a URL can use this address instead of `codegraph connect`. Use the port it prints. Only programs on the same machine can reach it, and it always uses proposals mode.
 
 ---
 
@@ -96,8 +96,28 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Age
 | `remove_call` | Remove a call relationship. |
 | `set_file` | Assign a function, method, or type to a file. |
 | `remove` | Remove a function or type. |
-| `propose_changes` | Several changes as one atomic proposal (all accepted or all rejected together). |
+| `propose_changes` | Several changes as one atomic proposal (all accepted or all rejected together). It can also change a type (`update_type`). |
 | `open_project` | Switch to a different project folder. |
+
+---
+
+## Agent Chat
+
+A chat on each function, type and class box in the editor, answered by an agent session you already have running. The editor must be open for the folder, on the default ports (4177 to 4197, or from `CODEGRAPH_PORT`).
+
+Tell the agent: "Attach to the Code Graph chat and answer until I say stop".
+
+| Tool | Description |
+|---|---|
+| `wait_for_chat` | Waits for your next message (`wait_seconds`, default 45, at most 50) and returns it with the node's current detail. |
+| `reply_in_chat` | Answers a message (`message_id`, `text`). With `ops`, as in `propose_changes`, it also changes the node. |
+
+There are two ways of waiting:
+
+- Calling `wait_for_chat` in a loop works in every client. It uses some tokens while idle, so after 30 minutes without a message from you the agent is told to stop.
+- Running `codegraph listen` as a background command suits clients that are woken when it finishes, such as Claude Code. It costs nothing while idle, and the agent runs it again after each reply.
+
+Edits are proposals that you accept or reject. With `--apply` they are written directly. The history is kept in `.codegraph/chat.json` (the last 500 messages); the folder ignores itself in git.
 
 ---
 
@@ -143,5 +163,5 @@ The generated `AGENTS.md` file (in your project after sync) contains the full bu
 - Use `propose_changes` to group related edits into one atomic proposal so you can accept or reject them together.
 - `set_outline` type-checks calls against the graph, so it catches wiring errors before code is written.
 - `check_code` is fast; call it after each function to catch drift early.
-- In proposals mode, the editor shows a diff view — green for added nodes, red for removed ones, orange for changed ones.
+- To see proposals on the canvas, press **Show on the canvas** in the Proposed changes window, or choose the Compare view.
 - For desktop AI apps (Claude Desktop, LM Studio), use `--root` to pin the server to your project. Desktop apps aren't launched from inside a project directory, so automatic folder detection won't find `graph.json`.

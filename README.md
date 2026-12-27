@@ -4,20 +4,22 @@ Design a codebase as a graph, generate code skeletons from it, and keep the two 
 
 Functions are nodes with typed input and output ports. Data-flow arrows connect them. You fill in the bodies; the tool handles signatures, imports, docstrings, and wiring. AI agents can read and edit the graph over MCP.
 
+**[Try the demo](https://gavin-rockwood.github.io/CodeGraph/demo/)** in your browser, or read the [documentation](https://gavin-rockwood.github.io/CodeGraph/).
+
+![The editor with a sample project: function cards joined by data arrows](docs/public/canvas.png)
+
 ## Set up
 
 You need Node 20 or later. Python files need `python3` (3.9+) and Julia files need `julia` (1.6+), only to read the code. Nothing in your project is run or imported.
 
 ```
-npm install -g codegraph
-```
-
-Or clone the repo and run:
-
-```
+git clone https://github.com/Gavin-Rockwood/CodeGraph.git
+cd CodeGraph
 npm install
 npm link     # adds the `codegraph` command; or run `node cli.js` directly
 ```
+
+It isn't on npm: the `codegraph` package there is an unrelated project.
 
 If Python or Julia isn't on your path, set `CODEGRAPH_PYTHON` or `CODEGRAPH_JULIA`.
 
@@ -48,13 +50,13 @@ The editor is a canvas. The main building blocks:
 - **Nodes** — functions, each with typed input and output ports
 - **Edges** — data-flow arrows between ports (type-checked)
 - **Call arrows** — dashed lines showing which functions call which
-- **Boxes** — classes, modules, groups, or file regions
+- **Boxes** — classes, Julia modules, or groups
 - **Types** — records, enums, aliases, and abstract types (can span both languages)
 - **Outline** — structured pseudo-code steps inside a function node
 
-Views: default, file, call graph, type graph, dependency order, focus mode, compare mode.
+Views: default, files, focus, calls, types, dependencies, compare, and data flow.
 
-Colour overlays: language, file, implementation status, structural review.
+Colour by language, file, build status, or review findings.
 
 See [graph concepts](docs/graph-concepts.md) for a full reference.
 
@@ -71,6 +73,7 @@ See [graph concepts](docs/graph-concepts.md) for a full reference.
 | `review` | Lists circular files, functions nothing calls, pass-through functions, and similar |
 | `problems` | Lists problems in the graph itself |
 | `mcp` | Lets a model read the graph and propose changes |
+| `listen` | Waits for a message in the editor's chat, prints it and exits |
 | `connect` | Registers the agent server in a client tool |
 
 See [CLI reference](docs/cli-reference.md) for full option details.
@@ -79,7 +82,7 @@ See [CLI reference](docs/cli-reference.md) for full option details.
 
 `codegraph sync` writes code from the graph, preserving function bodies that have already been implemented.
 
-**Python:** `pyproject.toml`, typed function stubs with NumPy-style docstrings, `@dataclass`/`Enum`/`TypeAlias` definitions, pytest test scaffolding, and `wiring.py` for data-flow functions (do not edit).
+**Python:** `pyproject.toml`, typed function stubs with docstrings, `@dataclass`/`Enum`/`TypeAlias` definitions, pytest test scaffolding, and `wiring.py` for data-flow functions (do not edit).
 
 **Julia:** `Project.toml`, module with `include()` tree, `struct`/abstract type/enum definitions, function stubs with docstrings, and `wiring.jl` (do not edit).
 
@@ -118,6 +121,21 @@ Things to ask it:
 
 See [MCP integration](docs/mcp-integration.md) for setup details and a full tool reference.
 
+## Agent Chat
+
+In the editor (the one `codegraph` serves on your computer) you can open a small chat on a function, type or class box and say what you want. Select the box and press **Agent Chat** in the panel on the right, or press the **Agent Chat** button in the top bar (just **Chat** in a narrow window). The top-bar button has a dot that is lit while an agent is attached, and a count of answers you haven’t read. Enter sends and Shift+Enter starts a new line. An agent session you already have running receives it, answers, and proposes changes to that node's description, inputs, outputs, errors, tests, outline or file. You accept or reject them as usual (unless the agent server was started with `--apply`).
+
+With the editor open, tell the agent:
+
+> Attach to the Code Graph chat and answer until I say stop
+
+It waits for messages in one of two ways:
+
+- **`wait_for_chat`** (any MCP client): the agent calls it again and again. This uses some tokens while idle, and it is told to stop after 30 minutes without a message from you.
+- **`codegraph listen`** (clients that are woken when a background command finishes, such as Claude Code): the command waits, prints the message and exits. It costs nothing while idle.
+
+The history is kept in `.codegraph/chat.json` in the project folder. The folder ignores itself in git.
+
 ## Which folder the model works on
 
 The first of these that applies:
@@ -154,6 +172,9 @@ npm test
 
 ## Docs
 
+The site and demo are built by `npm run docs:build` and published by GitHub Actions on a push to `main`.
+
+- [Getting started](docs/guide.md)
 - [CLI reference](docs/cli-reference.md)
 - [Graph concepts](docs/graph-concepts.md)
 - [MCP / AI integration](docs/mcp-integration.md)

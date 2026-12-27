@@ -4,14 +4,15 @@ layout: home
 hero:
   name: CodeGraph
   text: Design your codebase as a graph
-  tagline: Draw functions as nodes, connect them with typed data-flow arrows, generate code skeletons, and keep the design and the code in sync. AI agents can read and edit the graph over MCP.
+  tagline: Draw functions as nodes, join them with typed data arrows, generate code skeletons, and keep the design and the code in step. AI agents can read the graph and propose changes.
   actions:
     - theme: brand
       text: Get started
       link: /guide
     - theme: alt
-      text: CLI reference
-      link: /cli-reference
+      text: Try the demo
+      link: /demo/index.html
+      target: _self
     - theme: alt
       text: GitHub
       link: https://github.com/Gavin-Rockwood/CodeGraph
@@ -19,19 +20,19 @@ hero:
 features:
   - icon: 🗺️
     title: Design first
-    details: Model your codebase as a node graph before writing any code. Functions are nodes with typed input and output ports. Data-flow arrows connect them. The graph is the source of truth.
+    details: Model your codebase as a graph before writing any code, or build the graph from code you already have. Functions are nodes with typed inputs and outputs.
 
   - icon: ⚙️
     title: Code generation
-    details: codegraph sync writes typed function stubs, dataclasses, docstrings, test scaffolding, and data-flow wiring from the graph — preserving any bodies you've already written.
+    details: codegraph sync writes typed function stubs, dataclasses, docstrings, test scaffolding and wiring from the graph, and keeps the bodies you've already written.
 
   - icon: 🔗
     title: Python and Julia
-    details: Works with Python, Julia, or both together. Mixed projects get auto-generated bridge code with full type conversion between the two runtimes.
+    details: Works with Python, Julia, or both together. Mixed projects get generated bridge code that converts types between the two.
 
   - icon: 🤖
     title: AI agent integration
-    details: A built-in MCP server lets AI agents read the graph, propose or apply design changes, and implement functions in dependency order. Connects to Claude Code, Codex, Gemini, Cursor, and more.
+    details: Connect Claude Code, Codex, Gemini CLI, Cursor and others over MCP. They propose design changes for you to accept or reject, and you can chat with one about a single function.
 
   - icon: 🔄
     title: Keep code and graph in sync
@@ -39,5 +40,5 @@ features:
 
   - icon: 🏠
     title: Fully self-hosted
-    details: Runs locally — no cloud, no accounts. The editor is a browser app served from your machine. Only programs on the same computer can reach it.
+    details: Runs on your machine, with no cloud and no accounts. The editor opens in your browser, and only programs on the same computer can reach it.
 ---

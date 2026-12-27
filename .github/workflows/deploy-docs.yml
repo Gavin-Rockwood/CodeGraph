@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'index.html'
+      - 'core.js'
+      - 'gen.js'
+      - 'views.js'
+      - 'app.js'
       - 'README.md'
       - 'package.json'
       - 'package-lock.json'

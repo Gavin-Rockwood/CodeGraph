@@ -21,6 +21,7 @@
     "cli.js",
     "store.js",
     "server.js",
+    "chat.js",
     "mcp.js",
     "connect.js",
     "project.js",
@@ -35,8 +36,8 @@
   ],
   "scripts": {
     "test": "node --test",
-    "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs",
+    "docs:dev": "node docs/build-demo.js && vitepress dev docs",
+    "docs:build": "node docs/build-demo.js && vitepress build docs",
     "docs:preview": "vitepress preview docs"
   }
 }

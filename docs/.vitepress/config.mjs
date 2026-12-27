@@ -6,11 +6,12 @@ export default defineConfig({
   base: '/CodeGraph/',
 
   head: [
-    ['link', { rel: 'icon', href: '/CodeGraph/favicon.ico' }]
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/CodeGraph/favicon.svg' }]
   ],
 
   themeConfig: {
     nav: [
+      { text: 'Demo', link: '/demo/index.html', target: '_self' },
       { text: 'Guide', link: '/guide' },
       { text: 'CLI', link: '/cli-reference' },
       { text: 'Graph concepts', link: '/graph-concepts' },

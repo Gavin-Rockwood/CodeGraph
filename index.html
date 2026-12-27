@@ -28,8 +28,9 @@ header .menu{display:flex;align-items:center;gap:6px}
 header label{display:flex;align-items:center;gap:6px;font-size:13px;color:#b4b7bd}
 header select{background:#26282c;color:#fff;border:0;border-radius:7px;min-height:36px;padding:0 6px;font-size:14px;color-scheme:dark}
 #codeBtn{background:var(--hot);color:#160700;font-weight:600}header #codeBtn:hover{background:#ff6a26}
+@media(max-width:1150px){#chatBtn .long{display:none}}#chatBtn{display:flex;align-items:center;white-space:pre}#chatDot{width:9px;height:9px;border-radius:50%;border:1.5px solid #8b8f97;margin-right:7px}#chatDot.listening{background:#5ad27f;border-color:#5ad27f}#chatDot.working{background:#eab84b;border-color:#eab84b}#chatCount{background:var(--hot);color:#160700;border-radius:9px;min-width:18px;padding:0 5px;margin-left:6px;font-size:12px;line-height:18px;text-align:center}
 #propBtn{background:#ffffff;color:#101113}header #propBtn:hover{background:#dfe1e5}
-@media(max-width:860px){header{flex-wrap:wrap;gap:2px 4px}header h1{max-width:40vw}#undo,#redo,#findBtn{order:1;padding:0 8px}header::after{content:"";flex-basis:100%;order:2}header label,#probBtn,#propBtn,header #codeBtn{order:3}header label span{display:none}header select{max-width:102px}#probBtn{margin-left:auto}#probBtn,#propBtn{padding:0 8px}}
+@media(max-width:860px){header{flex-wrap:wrap;gap:2px 4px}header h1{max-width:40vw}#undo,#redo,#findBtn,#chatBtn{order:1;padding:0 8px}header::after{content:"";flex-basis:100%;order:2}header label,#probBtn,#propBtn,header #codeBtn{order:3}header label span{display:none}header select{max-width:102px}#probBtn{margin-left:auto}#probBtn,#propBtn{padding:0 8px}}
 </style>
 <header>
   <button class="menu" id="projBtn" aria-haspopup="dialog"><h1 id="title">Loading</h1><span aria-hidden="true">▾</span></button>
@@ -38,7 +39,7 @@ header select{background:#26282c;color:#fff;border:0;border-radius:7px;min-heigh
   <button id="findBtn">Find</button><button id="undo">Undo</button><button id="redo">Redo</button>
   <label><span>View</span><select id="view" aria-label="View"></select></label>
   <label><span>Colour by</span><select id="overlay" aria-label="Colour by"></select></label>
-  <button id="propBtn" hidden></button><button id="probBtn">No problems</button><button id="codeBtn">Code</button>
+  <button id="chatBtn" hidden aria-haspopup="dialog"><i id="chatDot" aria-hidden="true"></i><span class="long">Agent </span>Chat<b id="chatCount" hidden></b></button><button id="propBtn" hidden></button><button id="probBtn">No problems</button><button id="codeBtn">Code</button>
 </header>
 
 <style>
@@ -88,7 +89,20 @@ main{flex:1;display:flex;min-height:0;position:relative}
 #key{position:absolute;right:12px;bottom:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;max-width:240px;max-height:40%;overflow:auto}#key div{display:flex;align-items:center;gap:7px;white-space:nowrap}#key i{width:12px;height:12px;border-radius:3px;flex:none}
 #toast{position:absolute;left:50%;bottom:72px;transform:translateX(-50%);background:var(--head);color:#fff;padding:9px 14px;border-radius:8px;max-width:90%;pointer-events:none;z-index:5}
 #hint{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--mute);pointer-events:none;padding:80px 30px}
-@media(max-width:860px){#tools button{padding:0 9px}#key{max-width:46vw}}
+#chat{position:absolute;right:12px;bottom:12px;width:min(360px,calc(100% - 24px));height:min(540px,calc(100% - 80px));display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0004;z-index:4;cursor:auto;user-select:text;-webkit-user-select:text;touch-action:auto;overflow:hidden}
+#chat .head{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-bottom:1px solid var(--line);flex:none}#chat h2{font-size:15px;margin:0;white-space:nowrap}#chatName{flex:1;font:13.5px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#chat .head button{color:var(--mute);padding:0 10px}#chatClose{font-size:20px}
+#chatStatus{margin:0;padding:6px 12px;font-size:13px;color:var(--mute);flex:none}#chatStatus[data-state=listening]{color:var(--add)}#chatStatus[data-state=working]{color:var(--chg)}
+#chatHow{margin:0 12px 6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:13px;flex:0 1 auto;overflow:auto}#chatHow summary{cursor:pointer;font-weight:600}#chatHow[open] summary{margin-bottom:6px}#chatHow p{margin:0;color:var(--mute)}#chatHow .say{display:flex;align-items:center;gap:6px;margin:4px 0 6px}#chatHow q{flex:1;font-weight:500}#chatHow button{border:1px solid var(--line);min-height:34px;background:var(--card)}#chatHow code{font:12.5px var(--mono);color:var(--ink)}
+#chatNote{margin:0;padding:4px 12px;flex:none}
+#chatMsgs{overflow-anchor:none;flex:1 1 0;min-height:60px;overflow-y:auto;overscroll-behavior:contain;padding:4px 12px 10px;display:flex;flex-direction:column;gap:10px}#chatMsgs>*{flex:none}
+.msg{max-width:92%;font-size:14px;overflow-wrap:anywhere}.msg .text{white-space:pre-wrap;border:1px solid var(--line);border-radius:10px;padding:7px 10px}.msg small{display:block;color:var(--mute);font-size:12px;margin:1px 2px}
+.msg.me{align-self:flex-end;display:flex;flex-direction:column;align-items:flex-end}.msg.me .text{background:var(--bg)}.msg.them{align-self:flex-start}
+.msg .prop{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-top:6px}.msg .outcome{font-weight:600;margin-top:3px}.msg .outcome.accepted,.msg .outcome.applied{color:var(--add)}.msg .outcome.rejected{color:var(--del)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#chatForm{display:flex;align-items:flex-end;gap:6px;padding:8px;border-top:1px solid var(--line);flex:none}#chat textarea{flex:1;min-height:58px;max-height:120px;resize:none;margin:0}
+#stage.chatting #key{right:384px}
+@media(max-width:1200px){#stage.chatting #key{display:none}}
+@media(max-width:860px){#tools button{padding:0 9px}#key{max-width:46vw}#chat{left:0;right:0;bottom:0;width:auto;height:68%;border-width:1px 0 0;border-radius:14px 14px 0 0}#stage.chatting #toast{bottom:auto;top:110px}}
 </style>
 <main>
   <div id="stage" tabindex="0" aria-label="Graph canvas">
@@ -97,6 +111,14 @@ main{flex:1;display:flex;min-height:0;position:relative}
     <div id="tools" role="toolbar" aria-label="Tools"></div>
     <div id="zoom"><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="zin" aria-label="Zoom in">+</button></div>
     <div id="key" hidden></div>
+    <div id="chat" role="dialog" aria-labelledby="chatH" hidden>
+      <div class="head"><h2 id="chatH">Agent Chat</h2><span id="chatName"></span><button id="chatClear" aria-label="Clear this node’s chat">Clear</button><button id="chatClose" aria-label="Close Agent Chat">×</button></div>
+      <p id="chatStatus" role="status"></p>
+      <details id="chatHow" hidden><summary>How to attach</summary><p>Say this to an agent session you have open in this project:</p><div class="say"><q id="chatSay">Attach to the Code Graph chat and answer until I say stop</q><button id="chatCopy">Copy</button></div><p>It needs the Code Graph tools, set up once with <code>codegraph connect claude</code> (or codex, gemini, opencode, cursor…). Messages you send now are delivered once an agent attaches.</p></details>
+      <p id="chatNote" class="sub" hidden></p>
+      <div id="chatMsgs" aria-live="polite" aria-label="Messages" tabindex="0"></div>
+      <form id="chatForm"><textarea id="chatIn" rows="2" maxlength="20000" aria-label="Message to the agent" placeholder="Describe what you want"></textarea><button id="chatSend" class="go">Send</button></form>
+    </div>
     <div id="toast" role="status" hidden></div>
   </div>
 <style>
@@ -104,7 +126,7 @@ aside{width:350px;flex:none;background:var(--card);border-left:1px solid var(--l
 aside h2{font-size:17px;margin:0 0 2px;overflow-wrap:anywhere}aside h4{margin:20px 0 6px;font-size:14px}
 .sub{color:var(--mute);font-size:13.5px;margin:0 0 12px}
 label.f{display:block;font-size:13.5px;color:var(--mute);margin-top:12px}
-aside input,aside textarea,aside select,dialog input,dialog select,dialog textarea{width:100%;min-height:42px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);padding:8px 10px;font-size:16px;margin-top:3px}
+aside input,aside textarea,aside select,dialog input,dialog select,dialog textarea,#chat textarea{width:100%;min-height:42px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);padding:8px 10px;font-size:16px;margin-top:3px}
 aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mono{font-family:var(--mono)}
 .bad:is(input,select){border-color:var(--hot)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -115,7 +137,7 @@ aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mo
 .acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
 .meth{border:1px solid var(--line);border-radius:9px;padding:4px 12px 14px;margin-top:14px}.meth h4{margin-top:12px;font-family:var(--mono);font-weight:500;overflow-wrap:anywhere}
 .links button{display:block;width:100%;text-align:left;font:13.5px var(--mono);padding:0 8px;overflow:hidden;text-overflow:ellipsis}.links button:hover{background:var(--bg)}
-#closeSide{display:none}
+#closeSide{display:none}.chatrow{margin:0 0 4px}
 @media(max-width:860px){aside{position:absolute;left:0;right:0;bottom:0;width:auto;max-height:64%;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0003;padding-top:8px}aside.shut{display:none}#closeSide{display:block;float:right;border:1px solid var(--line)}}
 </style>
   <aside id="side" class="shut" aria-label="Details"></aside>
@@ -128,7 +150,7 @@ dialog::backdrop{background:#0007}
 dialog h2{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}dialog h3{margin:18px 0 4px;font-size:15px}
 .list button{display:block;width:100%;text-align:left;border-top:1px solid var(--line);border-radius:0;white-space:normal;padding:9px 4px;overflow-wrap:anywhere}
 .list button:hover{background:var(--bg)}.list small{color:var(--mute);font-size:13px}
-.prop{border-top:1px solid var(--line);padding:12px 0}.prop ul{margin:6px 0;padding-left:18px;font-size:14px}.prop li{overflow-wrap:anywhere}.prop .acts{margin-top:8px}
+.prop{border-top:1px solid var(--line);padding:12px 0}.prop ul{margin:6px 0;padding-left:18px;font-size:14px}.prop li{overflow-wrap:anywhere;white-space:pre-wrap}.prop .vals{margin:4px 0 8px;font-size:13.5px;line-height:1.4}.prop .val{margin-top:4px}.prop .val b{font-weight:600;color:var(--mute)}.prop .val div{white-space:pre-wrap;padding-left:8px;border-left:2px solid var(--line)}.prop .val .mono{font-size:12.5px}.prop .vals .sub{margin:0}.prop .acts{margin-top:8px}
 #code{width:min(1100px,calc(100vw - 16px));height:88vh;max-height:none;padding:0;overflow:hidden}
 #code[open]{display:flex;flex-direction:column}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}.bar button{border:1px solid var(--line)}.bar h2{margin:0;margin-right:auto}

@@ -4,9 +4,9 @@ const { createMcpHandler } = require('@modelcontextprotocol/server');
 const { toNodeHandler } = require('@modelcontextprotocol/node');
 const { CG, openStore, sameFolder, realPath } = require('./store.js');
 const { buildServer, createState } = require('./mcp.js');
+const { createChat, probe, DEFAULT_PORT, EXTRA_PORTS } = require('./chat.js');
 const { version } = require('./package.json');
 
-const DEFAULT_PORT = 4177, EXTRA_PORTS = 20;
 const FILES = {
   '/': ['index.html', 'text/html'], '/index.html': ['index.html', 'text/html'],
   '/core.js': ['core.js', 'text/javascript'], '/gen.js': ['gen.js', 'text/javascript'],
@@ -25,11 +25,23 @@ function createEditor(store) {
   const announce = () => subscribers.forEach(s => s.write(`data: ${last}\n\n`));
 
   // Tell open pages when something else (an agent, a command) changes the graph.
-  const watch = setInterval(() => {
+  const look = () => {
     try { const rev = now().rev; if (rev !== last) { last = rev; announce(); } } catch { /* mid-write */ }
-  }, 500);
+  };
+  const watch = setInterval(look, 500);
 
-  const state = createState({ root: store.root, pinned: true, apply: false });
+  // The name of a function, type or class box, counting proposed ones.
+  const nodeName = id => {
+    const g = CG.withProposals(store.load());
+    return (g.nodes.find(n => n.id === id) || g.types.find(t => t.id === id) || g.boxes.find(b => b.kind === 'class' && b.id === id))?.name ?? null;
+  };
+  const chat = createChat({
+    root: store.root, exists: nodeName,
+    // The graph goes first, so a proposal is there by the time the reply that names it arrives.
+    onChange: seen => { look(); subscribers.forEach(s => s.write(`event: chat\ndata: ${JSON.stringify(seen)}\n\n`)); }
+  });
+
+  const state = createState({ root: store.root, pinned: true, apply: false, chat });
   const mcp = createMcpHandler(() => buildServer(state));
   const mcpNode = toNodeHandler(mcp);
 
@@ -44,7 +56,25 @@ function createEditor(store) {
     }
     if (url === '/sync') return send(200, { log: store.syncAndRecord(!!body.dry).log });
     if (url === '/check') return send(200, store.checkAndRecord());
+    if (url === '/chat/send') return send(200, { message: chat.send(body.node, body.text) });
+    if (url === '/chat/reply') return send(200, { message: chat.reply(body) });
+    if (url === '/chat/outcome') { chat.outcome(body.proposal, body.outcome); return send(200, {}); }
+    if (url === '/chat/clear') { chat.clear(body.node); return send(200, {}); }
     send(404, { error: 'Not found' });
+  }
+
+  // A long poll. A caller that goes away before the answer leaves the messages for the next one.
+  async function wait(q, s, body, send) {
+    const gone = new AbortController();
+    const lost = () => s.destroyed || q.socket.destroyed;
+    s.on('close', () => { if (!s.writableFinished) gone.abort(); });
+    if (lost()) return;
+    const seconds = Math.min(3600, Math.max(0, Number(body.seconds) || 0));
+    const result = await chat.wait({ seconds, agent: String(body.agent || '').slice(0, 100), stay: !!body.stay, signal: gone.signal });
+    const ids = result.messages.map(m => m.id);
+    if (lost()) return chat.release(ids);
+    s.on('close', () => { if (!s.writableFinished) chat.release(ids); });
+    send(200, result);
   }
 
   function handle(q, s) {
@@ -62,6 +92,7 @@ function createEditor(store) {
         return s.end(fs.readFileSync(path.join(base, file)));
       }
       if (url === '/info') return send(200, { app: 'codegraph', root: realPath(store.root), version });
+      if (url === '/chat') return send(200, chat.snapshot());
       if (url === '/graph') {
         try { return send(200, now()); } catch (e) { return send(500, { error: e.message }); }
       }
@@ -76,33 +107,24 @@ function createEditor(store) {
     let body = '';
     q.on('data', d => { body += d; if (body.length > 5e7) q.destroy(); });
     q.on('end', () => {
-      try { post(url, JSON.parse(body || '{}'), send); } catch (e) { send(400, { error: e.message }); }
+      const refuse = e => send(400, { error: e.message });
+      try {
+        const data = JSON.parse(body || '{}');
+        if (url === '/chat/wait') wait(q, s, data, send).catch(refuse);
+        else post(url, data, send);
+      } catch (e) { refuse(e); }
     });
   }
 
   const server = http.createServer(handle);
   const close = () => new Promise(done => {
     clearInterval(watch);
+    chat.close();
     mcp.close().catch(() => {});
     server.close(() => done());
     server.closeAllConnections();
   });
   return { server, close };
-}
-
-// Ask whoever is on a port whether it is a Code Graph editor.
-function probe(port) {
-  return new Promise(done => {
-    const request = http.get({ host: '127.0.0.1', port, path: '/info', headers: { host: `localhost:${port}` }, agent: false, timeout: 500 }, response => {
-      let body = '';
-      response.on('data', d => { body += d; if (body.length > 1e5) request.destroy(); });
-      response.on('end', () => { try { const o = JSON.parse(body); done(o.app === 'codegraph' ? o : null); } catch { done(null); } });
-      response.on('error', () => done(null));
-    });
-    request.on('timeout', () => request.destroy());
-    request.on('error', () => done(null));
-    request.on('close', () => setImmediate(done, null));
-  });
 }
 
 const listen = (server, port) => new Promise((done, fail) => {

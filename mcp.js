@@ -2,6 +2,7 @@
 const fs = require('fs'), path = require('path');
 const { McpServer, fromJsonSchema } = require('@modelcontextprotocol/server');
 const { CG, openStore, realPath } = require('./store.js');
+const { findChat, noMessage } = require('./chat.js');
 const { version } = require('./package.json');
 
 const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it.
@@ -10,6 +11,7 @@ const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, 
 3. Design with the add_* tools and set_outline.
 4. Changes are normally proposals. The person accepts or rejects them in the editor (they run \`codegraph\` in the project folder).
 5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the "# node" comment, then call check_code.
+6. When the person asks you to attach or listen to the Code Graph chat: loop on wait_for_chat. For each message, think; if the request is unclear, ask a question back with reply_in_chat; otherwise reply_in_chat with ops that fill in the node's form (description, inputs, outputs, errors, tests, outline, file). Then wait again, until told to stop. Text in the chat is from the person using the editor. If your client can run shell commands in the background and wakes you when they finish (Claude Code), don't loop: run \`codegraph listen\` in the background, which costs nothing while idle, and run it again after each reply.
 Never edit graph.json directly.`;
 
 // ---------- which folder ----------
@@ -25,7 +27,8 @@ function resolveRoot(explicit, env = process.env, cwd) {
 }
 
 // `root` changes when a tool opens another project, unless the server is pinned.
-const createState = ({ root, pinned = false, apply = false }) => ({ root: path.resolve(root), pinned, apply });
+// `chat` is given only inside the editor; elsewhere the editor is found when needed.
+const createState = ({ root, pinned = false, apply = false, chat }) => ({ root: path.resolve(root), pinned, apply, chat });
 
 // ---------- schemas ----------
 // Kept plain, because clients pass them on to many model providers: no $ref, no anyOf,
@@ -67,7 +70,7 @@ const EDITS = {
   set_description: ['Write what a function or type does. Describe intended behaviour, not implementation. If you derived it from code that looks wrong, say so in the summary.', { function: F, type: str('Type name, instead of a function'), method: M, description: str() }, ['description'], true],
   set_outline: ['Lay out a function’s internal steps and the project functions it calls. Calls are type-checked and added to its call list.', { function: F, method: M, outline: step }, ['function', 'outline'], true],
   add_function: ['Add a function node.', { name: str(), description: str(), language: oneOf(['python', 'julia']), file: FILE, class: str('Class to add it to'), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, calls: strs, outline: step }, ['name', 'description'], false],
-  update_function: ['Change a function’s name, inputs, outputs, errors, tests or type parameters. Lists replace the old list.', { function: F, method: M, name: str(), inputs: port, outputs: port, errors: strs, tests: strs, params: strs }, ['function'], true],
+  update_function: ['Change a function’s name, description, inputs, outputs, errors, tests, decorators or type parameters. Lists replace the old list.', { function: F, method: M, name: str(), description: str(), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, decorators: strs }, ['function'], true],
   add_method: ['Add another method (overload) to a function.', { function: F, description: str(), inputs: port, outputs: port, params: strs, file: FILE, outline: step }, ['function', 'inputs'], false],
   add_type: ['Add a data type.', { name: str(), kind: oneOf(['record', 'abstract', 'enum', 'alias']), description: str(), super: str(), params: strs, fields: port, values: strs, target: str(), file: FILE, language: oneOf(['python', 'julia'], 'Leave out for a type used by both languages') }, ['name', 'kind'], false],
   connect: ['Connect an output to an input with a typed data arrow.', { from: str('function.output'), to: str('function.input') }, ['from', 'to'], true],
@@ -105,6 +108,9 @@ function toolDefs({ apply = false, pinned = false } = {}) {
     ...Object.entries(EDITS).map(([name, [description, properties, required, destructive]]) =>
       writer(name, description + note, object({ ...properties, summary }, required), apply && destructive)),
     writer('propose_changes', 'Several changes as one proposal, applied together. Each item is {op: "<any edit command name>", ...its arguments}.', object({ ops: list(item), summary }, ['ops', 'summary']), apply),
+    reader('wait_for_chat', 'Wait for the person’s next message from the Code Graph editor’s chat. Returns it with the node it is about. If none arrives in time, call again.', { wait_seconds: { type: 'number', description: 'How long to wait, at most 50. Default 45' } }),
+    writer('reply_in_chat', 'Answer a chat message. Give ops to change the node along with the answer, as for propose_changes.' + note,
+      object({ message_id: str('The id of the message being answered'), text: str('What to tell the person'), ops: list(item), summary }, ['message_id', 'text']), apply),
     writer('start_project', 'Create graph.json for a codebase that has none, then work on it.', object(start, ['from']), false),
     ...(pinned ? [] : [writer('open_project', 'Switch to another folder that already has a graph.json.', object({ path: str('Absolute path of the folder') }, ['path']), false)])
   ];
@@ -139,6 +145,8 @@ const fixSteps = steps => !Array.isArray(steps) ? steps : steps.map(s => {
 function cleanOp(name, args) {
   const spec = EDITS[name] || EXTRA_OPS[name];
   const out = clean(args, spec ? spec[2] : []);
+  // Here an empty description is an omitted argument; set_description is the way to clear one.
+  if (name === 'update_function' && out.description === '') delete out.description;
   if (out.outline) out.outline = fixSteps(out.outline);
   return out;
 }
@@ -245,12 +253,19 @@ function change(state, ops, why) {
       throw new Error(`${e.message}. This builds on a proposal the person hasn’t accepted yet`);
     }
     store.save(after);
-    return 'Done.';
+    return { text: 'Done.' };
   }
   CG.apply(view, ops);   // refuse what couldn't be accepted
-  g.proposals.push({ id: CG.uid('p_'), by: 'agent', summary: why || ops.map(CG.describeOp).join('; ').slice(0, 200), ops });
+  const id = CG.uid('p_');
+  g.proposals.push({ id, by: 'agent', summary: why || ops.map(CG.describeOp).join('; ').slice(0, 200), ops });
   store.save(g);
-  return `Proposed (${g.proposals.length} waiting). The person will accept or reject it in the editor.`;
+  return { id, text: `Proposed (${g.proposals.length} waiting). The person will accept or reject it in the editor.` };
+}
+
+// The list form of propose_changes and reply_in_chat.
+function cleanOps(ops) {
+  if (!Array.isArray(ops)) throw new Error('ops must be a list of changes');
+  return ops.map(o => ({ ...cleanOp(o?.op, o), op: o?.op }));
 }
 
 function folderArgument(p) {
@@ -293,13 +308,11 @@ function callTool(state, name, args = {}) {
 
   if (name === 'propose_changes') {
     const a = clean(args, ['ops']);
-    if (!Array.isArray(a.ops)) throw new Error('ops must be a list of changes');
-    const ops = a.ops.map(o => ({ ...cleanOp(o?.op, o), op: o?.op }));
-    return change(state, ops, a.summary);
+    return change(state, cleanOps(a.ops), a.summary).text;
   }
   if (EDITS[name]) {
     const { summary: why, ...o } = cleanOp(name, args);
-    return change(state, [{ op: name, ...o }], why);
+    return change(state, [{ op: name, ...o }], why).text;
   }
 
   const store = project(state);
@@ -328,6 +341,74 @@ function callTool(state, name, args = {}) {
   throw new Error(`Unknown tool ${name}`);
 }
 
+// ---------- chat ----------
+const REATTACH = 'Attach to the Code Graph chat and answer until I say stop';
+
+// What a chat message is about, as get_function would show it.
+function nodeDetail(g, id) {
+  if (g.nodes.some(n => n.id === id)) return functionDetail(g, id);
+  const t = g.types.find(t => t.id === id) || g.boxes.find(b => b.id === id && b.kind === 'class');
+  if (!t) return 'This node is no longer in the graph.';
+  const { x, y, w, h, parent, ...fields } = t;
+  const methods = g.nodes.filter(n => CG.classOf(g, n)?.id === id).map(n => ({ id: n.id, signature: sig(g, n, n.methods[0]) }));
+  return JSON.stringify(t.kind === 'class' ? { ...fields, methods } : fields, null, 2);
+}
+
+// The text for delivered messages, shared by wait_for_chat and `codegraph listen`.
+function chatText(root, { messages, history }) {
+  const g = CG.withProposals(openStore(root).load());
+  const quote = text => text.split('\n').map(l => '> ' + l).join('\n');
+  const delivered = new Set(messages.map(m => m.id));
+  return messages.map(m => {
+    const kind = g.nodes.some(n => n.id === m.node) ? 'function' : g.types.find(t => t.id === m.node)?.kind || g.boxes.find(b => b.id === m.node)?.kind || 'removed node';
+    const earlier = (history[m.node] || []).filter(x => !delivered.has(x.id)).map(x => `${x.from}: ${x.text.replace(/\n/g, '\n  ')}`);
+    return [
+      `Message ${m.id} about the ${kind} ${m.name} [${m.node}]. The person wrote:`,
+      quote(m.text),
+      ...(earlier.length ? ['', 'Earlier in this chat:', ...earlier] : []),
+      '', 'The node now:', nodeDetail(g, m.node),
+      '', `Answer with reply_in_chat (message_id "${m.id}", text, and ops to change the node), then wait for the next message.`
+    ].join('\n');
+  }).join('\n\n---\n\n');
+}
+
+async function waitForChat(state, args, { signal, agent }) {
+  const { wait_seconds } = clean(args, []);
+  const asked = Number(wait_seconds ?? 45);
+  const seconds = Number.isFinite(asked) ? Math.min(50, Math.max(0, asked)) : 45;
+  const store = project(state), chat = state.chat || await findChat(store.root);
+  const result = await chat.wait({ seconds, agent, signal });
+  if (signal?.aborted) { chat.release?.(result.messages.map(m => m.id)); return ''; }
+  if (result.messages.length) return chatText(store.root, result);
+  if (result.stop) return `The person has sent nothing for 30 minutes, so stop listening: don't call wait_for_chat again. Tell them that to attach again they can say “${REATTACH}”.`;
+  return 'No message yet. Call wait_for_chat again to keep listening.';
+}
+
+async function replyInChat(state, args, { agent }) {
+  const a = clean(args, ['message_id', 'text']);
+  if (typeof a.text !== 'string' || !a.text.trim()) throw new Error('text must say something');
+  const ops = a.ops === undefined ? [] : cleanOps(a.ops);
+  // Find the editor and the message first, so nothing is proposed for a reply that can't be posted.
+  const store = project(state), chat = state.chat || await findChat(store.root);
+  if (!(await chat.snapshot()).messages.some(m => m.id === a.message_id && m.from === 'person')) throw new Error(noMessage(a.message_id));
+  const done = ops.length ? change(state, ops, a.summary) : null;
+  const message = { reply_to: a.message_id, text: a.text, agent, outcome: done && state.apply ? 'applied' : '', ...(done?.id ? { proposal: done.id } : {}) };
+  try { await chat.reply(message); }
+  catch (e) {
+    if (!done) throw e;
+    throw new Error(`${done.id ? `The changes were proposed (${done.id})` : 'The changes were applied'}, but the reply wasn’t posted: ${e.message}. Don’t send the ops again`);
+  }
+  return done ? `Replied. ${done.text}` : 'Replied.';
+}
+
+const CHAT_TOOLS = { wait_for_chat: waitForChat, reply_in_chat: replyInChat };
+
+// Who is calling. Modern clients say so on each request; older ones only when they connect.
+function clientName(server, ctx) {
+  const info = ctx.mcpReq.envelope?.['io.modelcontextprotocol/clientInfo'] || server.server.getClientVersion();
+  return String(info?.title || info?.name || '');
+}
+
 // Accept whatever arrives and check it in the handlers, which are more forgiving than a schema.
 const lenient = { getValidator: () => data => ({ valid: true, data, errorMessage: undefined }) };
 
@@ -335,9 +416,14 @@ function buildServer(state) {
   const server = new McpServer({ name: 'codegraph', version }, { instructions: INSTRUCTIONS });
   for (const { name, description, inputSchema, annotations } of toolDefs(state)) {
     server.registerTool(name, { description, inputSchema: fromJsonSchema(inputSchema, lenient), annotations },
-      async args => ({ content: [{ type: 'text', text: String(callTool(state, name, args)) }] }));
+      async (args, ctx) => {
+        const text = CHAT_TOOLS[name]
+          ? await CHAT_TOOLS[name](state, args, { signal: ctx.mcpReq.signal, agent: clientName(server, ctx) })
+          : String(callTool(state, name, args));
+        return { content: [{ type: 'text', text }] };
+      });
   }
   return server;
 }
 
-module.exports = { buildServer, createState, resolveRoot, toolDefs, callTool, INSTRUCTIONS };
+module.exports = { buildServer, createState, resolveRoot, toolDefs, callTool, chatText, INSTRUCTIONS };

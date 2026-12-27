@@ -15,15 +15,16 @@ codegraph <command> [folder]     (the folder defaults to the current one)
   check                        fail if the code has drifted from the graph
   review                       list structural problems worth simplifying
   problems                     list problems in the graph itself
+  listen [--timeout seconds]   wait for a message in the editor's chat, print it and exit
   mcp [--apply]                agent server on stdin/stdout. Changes arrive as proposals unless --apply is given
   connect [client]             set the agent server up in Claude Code, Codex, Gemini CLI, Cursor and others`;
 
 const SWITCHES = ['force', 'dry-run', 'apply', 'blank', 'no-open', 'print', 'help'];
-const VALUES = ['port', 'lang', 'root', 'name'];
+const VALUES = ['port', 'lang', 'root', 'name', 'timeout'];
 const LAUNCH = ['port', 'lang', 'blank', 'no-open', 'name'];
 const ALLOWED = {
   open: LAUNCH, serve: ['port', 'lang', 'no-open', 'name'], init: ['lang', 'name'], import: ['force', 'name'],
-  sync: ['dry-run'], check: [], review: [], problems: [], mcp: ['apply'], connect: ['root', 'print', 'apply', 'name'], help: []
+  sync: ['dry-run'], check: [], review: [], problems: [], mcp: ['apply'], listen: ['timeout'], connect: ['root', 'print', 'apply', 'name'], help: []
 };
 
 function parse(argv) {
@@ -45,6 +46,10 @@ function parse(argv) {
   if (options.port !== undefined) {
     if (!/^\d+$/.test(options.port) || +options.port > 65535) throw new Error('--port must be a number from 0 to 65535');
     options.port = +options.port;
+  }
+  if (options.timeout !== undefined) {
+    if (!/^\d+(\.\d+)?$/.test(options.timeout)) throw new Error('--timeout must be a number of seconds');
+    options.timeout = +options.timeout;
   }
   return { words, options };
 }
@@ -102,7 +107,21 @@ function agentServer(folder, options) {
   console.error(`codegraph MCP server for ${state.root}`);
 }
 
+// Wait for a chat message, for agents that are woken when a background command exits.
+async function listen(folder, options) {
+  const { resolveRoot, chatText } = require('./mcp.js');
+  const root = resolveRoot(folder), chat = await require('./chat.js').findChat(root);
+  const end = options.timeout === undefined ? Infinity : Date.now() + options.timeout * 1000;
+  for (;;) {
+    // Short polls, so a message another agent left unanswered is picked up again.
+    const result = await chat.wait({ seconds: Math.max(0, Math.min(60, (end - Date.now()) / 1000)), stay: true });
+    if (result.messages.length) return console.log(chatText(root, result));
+    if (Date.now() >= end) return console.log('No message yet. Run `codegraph listen` again to keep listening.');
+  }
+}
+
 const commands = {
+  listen,
   open: (folder, options) => {
     if (folder && !isFolder(folder)) throw new Error(`There’s no folder at ${path.resolve(folder)}`);
     return launch(folder, options);

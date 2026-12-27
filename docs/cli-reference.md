@@ -28,10 +28,12 @@ An MCP server is also started at `http://localhost:4177/mcp` for agent integrati
 | Option | Description |
 |---|---|
 | `--blank` | Force an empty graph. Errors if `graph.json` already exists. |
-| `--lang python\|julia` | Language for a new blank project. |
-| `--port n` | Port number (default: `4177`; tries up to `4177+20`). |
+| `--lang python\|julia` | Language for a new blank project. Ignored when the graph is made from code. |
+| `--port n` | Use exactly this port. Without it, the first free one from `4177` to `4197`. |
 | `--no-open` | Start the server without opening a browser tab. |
-| `--name` | Project name. |
+| `--name` | Name for a new project. Defaults to the folder's name. |
+
+If the editor is already running for that folder, `codegraph` opens that one. A folder inside a project counts as its own project. CodeGraph won't create a project in your home folder or at the root of a disk.
 
 ---
 
@@ -71,11 +73,13 @@ Reads Python or Julia source files in the folder and builds `graph.json` from th
 codegraph serve [folder] [options]
 ```
 
-Starts the graph editor server without opening a browser. Useful for remote or headless environments, or when you want to open the browser manually.
+Starts the editor without opening a browser. If there's no `graph.json`, it starts an empty one, even if the folder has code; run `codegraph import` first to build it from the code. The editor only answers requests from the same computer.
 
 | Option | Description |
 |---|---|
-| `--port n` | Port number (default: `4177`). |
+| `--port n` | As for `open`. |
+| `--lang python\|julia` | Language, if it starts an empty graph. |
+| `--name` | Project name, if it starts an empty graph. |
 
 ---
 
@@ -85,13 +89,21 @@ Starts the graph editor server without opening a browser. Useful for remote or h
 codegraph sync [folder] [options]
 ```
 
-Writes code from the graph to disk. Existing function bodies are preserved — only stub functions (those raising `NotImplementedError` in Python or `error("not implemented")` in Julia) are written.
+Writes code from the graph to disk. It refuses if the graph has errors (see [`problems`](#problems)). Commit your code before the first sync.
 
-Always regenerated on every sync:
-- `AGENTS.md`
+- **Functions that aren't written yet** get a stub with the signature, docstring and outline.
+- **Functions you have written** keep their body. If the design changed, the signature and docstring are updated.
+- **Functions whose file changed** in the graph are moved. Check their imports afterwards.
+- **Functions removed from the graph** stay in the code, and `check` reports them.
+
+These files belong to the generator, so don't edit them. A project only gets the ones it needs:
 - `wiring.py` / `wiring.jl`
 - `julia_bridge.py` / `python_bridge.jl`
-- `src/<Module>.jl` (Julia root module file)
+- `errors.py` / `errors.jl`
+- `src/<Module>.jl` (Julia root module file; left alone if the graph was imported from existing code)
+- `AGENTS.md` (written to `CODEGRAPH.md` instead if you have an `AGENTS.md` of your own)
+
+It can't change the signature of a one-line Python function, or move an existing type to another file. It tells you when one needs doing by hand.
 
 | Option | Description |
 |---|---|
@@ -107,10 +119,12 @@ codegraph check [folder]
 
 Compares source code on disk against the graph. Reports:
 
-- Functions whose signatures have drifted from the graph
-- Functions that are still unimplemented stubs
+- Functions that are missing, in another file, or have a different signature
+- Functions in the code that aren't in the graph
+- Calls that a function's node doesn't list
+- Generated files that were edited or are out of date
 
-Exits with code `1` if any differences are found. Intended for use in CI pipelines.
+It also counts how many functions are implemented and records that in `graph.json`. Exits with code `1` if there are differences, so it works in CI. Unfinished functions don't count as differences.
 
 ---
 
@@ -130,7 +144,7 @@ Lists structural issues worth simplifying — for example, circular file depende
 codegraph problems [folder]
 ```
 
-Lists problems inside the graph itself, such as type mismatches on data arrows or references to undefined types. Issues are categorised as errors, notes, or already-known.
+Lists problems inside the graph itself, such as type mismatches on data arrows or references to undefined types. They are listed as problems, unfinished parts, or things that were already in the imported code.
 
 ---
 
@@ -150,6 +164,28 @@ By default, agent edits arrive as *proposals* that must be accepted in the brows
 
 ---
 
+## `listen`
+
+```
+codegraph listen [folder] [options]
+```
+
+Waits for a message in the chat of the editor running for this folder, prints it (with the node it is about) and exits with code `0`. It exits with `1` if no editor is open, or if the editor closes while it waits. Without `folder`, the folder is chosen as for `mcp`.
+
+| Option | Description |
+|---|---|
+| `--timeout seconds` | Give up after this long and say there is no message. Without it, wait indefinitely. |
+
+---
+
+## Agent Chat
+
+A chat on a function, type or class box in the editor, answered by an agent session you already have running. Tell the agent: "Attach to the Code Graph chat and answer until I say stop".
+
+It waits either by calling the `wait_for_chat` MCP tool in a loop, which works in every client but uses some tokens while idle, or by running `codegraph listen` in the background, which costs nothing while idle and needs a client that is woken when the command finishes. Its edits are proposals unless the server has `--apply`. The history is kept in `.codegraph/chat.json`.
+
+---
+
 ## `connect`
 
 ```
@@ -164,6 +200,7 @@ Add `--print` to preview what would be run or written without executing it. When
 |---|---|
 | `--apply` | Register the server in direct-apply mode. |
 | `--root path` | Pin the MCP server to a specific project folder. |
+| `--name` | Name to register the server under (default: `codegraph`). |
 | `--print` | Print the command or config that would be used without executing it. |
 
 ---

@@ -14,7 +14,7 @@ A **node** is the fundamental unit of the graph. Each node represents one functi
 |---|---|
 | `name` | The function name as it will appear in generated code. |
 | `description` | Plain-text explanation of what it does. Becomes the docstring. |
-| `language` | `"python"` or `"julia"`. Inherits from the project default if omitted. |
+| `lang` | `"python"` or `"julia"`. Inherits from the project default if omitted. |
 | `file` | Path relative to the package source folder. |
 | `methods` | One or more method definitions (see below). |
 
@@ -29,7 +29,7 @@ Most functions have one method. When a function accepts different input types in
 | `errors` | Exception types this method may raise. |
 | `tests` | Plain-text acceptance criteria. Become pytest/`@test_skip` scaffolding. |
 | `params` | Generic type parameters (TypeVars) scoped to this method. |
-| `calls` | Names of other nodes this method is allowed to call. |
+| `calls` | The other nodes this method may call. |
 | `outline` | Structured pseudo-code steps (see [Outlines](#outlines)). |
 | `status` | `""` (not started), `"implemented"`, or `"tested"`. |
 
@@ -121,18 +121,15 @@ Records support: named typed fields, `default` values, `mutable` flag, generic p
 
 ## Boxes
 
-**Boxes** are containers that group nodes and types on the canvas. Some affect code generation; others are visual aids.
+**Boxes** are containers that hold nodes and types on the canvas.
 
 | Kind | Generation effect | Description |
 |---|---|---|
-| `class` | Yes | Nodes inside become methods. Has fields (like a record) and optional generic params. |
+| `class` | Yes | Python. Nodes inside become methods. Has fields (like a record) and optional generic params. |
 | `module` | Yes | A Julia submodule. Can be nested to produce a module hierarchy. |
 | `group` | Comments only | Emits a section comment in the output file around the group's contents. |
-| `file` | No | Visual indicator only. |
-| `folder` | No | Visual indicator only. |
-| `note` | No | Free-text annotation on the canvas. |
 
-Nesting: nodes and types can go inside a `class` or `module`. Classes and modules can be nested inside a `module`.
+Modules can be nested. The file and folder boxes in the Files view are drawn from each function's file, and aren't stored in the graph.
 
 ---
 
@@ -177,7 +174,7 @@ Types used by both languages are defined twice (once per language) with auto-gen
 |---|---|
 | `name` | Project name. |
 | `description` | Short project description. |
-| `language` | Default language for nodes that don't set their own. |
+| `language` | Default language, and the one whose wiring file runs the data arrows. |
 | `uuid` | Stable project identifier. |
 | `nodes` | Array of node objects. |
 | `types` | Array of type objects. |
@@ -185,4 +182,6 @@ Types used by both languages are defined twice (once per language) with auto-gen
 | `edges` | Array of data arrow objects. |
 | `imports` | Extra import lines included verbatim at the top of generated files. |
 | `externals` | Known external type and exception names (for type-checking and docstrings, without a full definition). |
+| `proposals` | Changes waiting to be accepted or rejected. |
+| `baseline` | A saved copy of the graph for the Compare view, if you made one. |
 | `packages` | Overrides for the generated Python package name and/or Julia module name. |
