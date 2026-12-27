@@ -1,0 +1,401 @@
+// Graph model, type system, validation, review and edit commands. No DOM here:
+// the page, the command-line tool and the tests all load this same file.
+const CG = (() => {
+  // ================= types =================
+  // One neutral syntax. Python and Julia spellings are both accepted and normalised.
+  const ALIAS = { Float64: 'float', Int: 'int', Int64: 'int', String: 'str', Bool: 'bool', Nothing: 'None', ComplexF64: 'complex', Dict: 'dict', List: 'list', Tuple: 'tuple', Set: 'set', Array: 'array', any: 'Any', 'np.ndarray': 'array', 'numpy.ndarray': 'array', ndarray: 'array', object: 'Any', 'typing.Any': 'Any' };
+  const PRIM = { float: 'Float64', int: 'Int', index: 'Int', str: 'String', bool: 'Bool', None: 'Nothing', complex: 'ComplexF64', bytes: 'Vector{UInt8}', Any: 'Any', Callable: 'Function' };
+  const CONTAINER = { list: [1, 1], set: [1, 1], dict: [2, 2], tuple: [1, 99], array: [1, 2] };
+  const JLABS = { Number: 'complex', Real: 'float', Integer: 'int', AbstractFloat: 'float', AbstractString: 'str', AbstractVector: 'list', AbstractMatrix: 'np.ndarray', AbstractArray: 'np.ndarray', AbstractDict: 'dict', AbstractSet: 'set', Symbol: 'str', Function: 'Callable', Char: 'str', Float32: 'float', Int32: 'int', UInt8: 'int', UInt: 'int', Type: 'type', IO: 'Any', Exception: 'Exception', Rational: 'float', Complex: 'complex' };
+  const SUPER = { int: 'Integer', index: 'Integer', Int32: 'Integer', UInt8: 'Integer', UInt: 'Integer', bool: 'Integer', Integer: 'Real', float: 'AbstractFloat', Float32: 'AbstractFloat', AbstractFloat: 'Real', Rational: 'Real', Real: 'Number', complex: 'Number', Complex: 'Number', str: 'AbstractString', list: 'AbstractVector', AbstractVector: 'AbstractArray', AbstractMatrix: 'AbstractArray', dict: 'AbstractDict', set: 'AbstractSet', Callable: 'Function' };
+  const T0 = (n, a = []) => ({ n, a });
+
+  function parseType(src) {
+    src = String(src || '').trim();
+    const raw = /^`([^`]+)`$/.exec(src); if (raw) return { n: '`', a: [], raw: raw[1] };   // carried through unchecked
+    const toks = src.match(/[\p{L}_][\p{L}\p{N}_.]*|\d+|<:|[\[\]{},|]|\S/gu) || []; let i = 0;
+    const fail = m => { throw new Error(m); };
+    const list = close => { const a = []; if (toks[i] === close) { i++; return a; } for (;;) { a.push(union()); if (toks[i] === ',') { i++; continue; } if (toks[i] === close) { i++; return a; } fail(`missing "${close}"`); } };
+    function union() { const p = [atom()]; while (toks[i] === '|') { i++; p.push(atom()); } return mkUnion(p); }
+    function atom() {
+      const t = toks[i++];
+      if (t === undefined) fail('type is incomplete');
+      if (t === '<:') return T0('<:', [union()]);
+      if (t === '[') return T0('[]', list(']'));
+      if (/^\d+$/.test(t)) return { n: t, a: [], num: true };
+      if (!/^[\p{L}_]/u.test(t) || /\.$|\.\./.test(t)) fail(`unexpected "${t}"`);
+      let args = [], had = false;
+      if (toks[i] === '[' || toks[i] === '{') { had = true; args = list(toks[i++] === '[' ? ']' : '}'); if (!args.length) fail(`${t} needs a type inside the brackets`); }
+      if (t === 'Union') { if (!args.length) fail('Union needs types'); return mkUnion(args); }
+      if (t === 'Optional') { if (!args.length) fail('Optional needs a type'); return mkUnion([args[0], T0('None')]); }
+      if (t === 'Vector') return T0('list', args);
+      if (t === 'Matrix') return T0('array', [args[0] || T0('float'), { n: '2', a: [], num: true }]);
+      const n = ALIAS[t] || t;
+      if (had && PRIM[n] && n !== 'Callable') fail(`${n} takes no parameters`);
+      if (had && CONTAINER[n] && (args.length < CONTAINER[n][0] || args.length > CONTAINER[n][1])) fail(`wrong number of parameters for ${n}`);
+      if (CONTAINER[n]) args.forEach((x, k) => { if (x.num && !(n === 'array' && k === 1)) fail('a number is only allowed as an array dimension'); });
+      if (n === 'array' && args[1] && !args[1].num && !/^[A-Z]$/.test(args[1].n)) fail('the second array parameter is its number of dimensions');
+      return T0(n, args);
+    }
+    const r = union(); if (i < toks.length) fail(`unexpected "${toks[i]}"`); if (r.num) fail('a number is not a type'); return r;
+  }
+  function mkUnion(parts) { const flat = [], seen = new Set(); for (const p of parts) for (const q of (p.n === '|' ? p.a : [p])) { const s = show(q); if (!seen.has(s)) { seen.add(s); flat.push(q); } } return flat.length === 1 ? flat[0] : T0('|', flat); }
+  const show = t => t.raw ? '`' + t.raw + '`' : t.n === '|' ? t.a.map(show).join(' | ') : t.n === '<:' ? '<:' + show(t.a[0]) : t.n === '[]' ? `[${t.a.map(show).join(', ')}]` : t.n + (t.a.length ? `[${t.a.map(show).join(', ')}]` : '');
+  const tryType = s => { try { return parseType(s); } catch { return null; } };
+  const canon = s => { const t = tryType(s); return t ? show(t) : String(s || ''); };
+  const key = t => t.raw ? '`' + t.raw : t.n === '|' ? t.a.map(key).sort().join('|') : t.n + (t.a.length ? `[${t.a.map(key).join(',')}]` : '');
+  const names = (t, out = new Set()) => { if (!t.num && !t.raw && !['|', '<:', '[]'].includes(t.n)) out.add(t.n); t.a.forEach(x => names(x, out)); return out; };
+  const T = s => tryType(s) || T0('Any');
+
+  // Type parameters are written "T" or "T<:Real".
+  const parseParam = s => { const [a, b] = String(s).split('<:').map(x => x.trim()); return { name: a, bound: b || '' }; };
+  function envOf(g) {                      // everything `fits` needs to know about the project's own types
+    const m = new Map();
+    g.types.forEach(t => m.set(t.name, { kind: t.kind, super: t.super, target: t.target, params: t.params.map(parseParam) }));
+    g.boxes.filter(b => b.kind === 'class').forEach(b => m.set(b.name, { kind: 'class', super: b.super, params: (b.params || []).map(parseParam) }));
+    return { types: m, vars: new Map() };
+  }
+  const withVars = (env, ...params) => { const v = new Map(env.vars); params.flat().forEach(p => { const q = parseParam(p); v.set(q.name, q.bound); }); return { types: env.types, vars: v }; };
+  function supersOf(t, env) {
+    const u = env.types.get(t.n);
+    if (u) { const sub = new Map(u.params.map((p, i) => [p.name, t.a[i]])); const put = x => sub.get(x.n) || { ...x, a: x.a.map(put) }; return String(u.super || '').split(/,(?![^\[{]*[\]}])/).map(s => tryType(s)).filter(Boolean).map(put); }
+    if (t.n === 'array') return [T0(t.a[1]?.n === '1' ? 'AbstractVector' : t.a[1]?.n === '2' ? 'AbstractMatrix' : 'AbstractArray', t.a.slice(0, 1))];
+    return SUPER[t.n] ? [T0(SUPER[t.n], ['AbstractVector', 'AbstractMatrix', 'AbstractArray', 'AbstractDict', 'AbstractSet'].includes(SUPER[t.n]) ? t.a.slice() : [])] : [];
+  }
+  function fits(out, inp, env = { types: new Map(), vars: new Map() }, depth = 0) {   // can a value of type `out` go into `inp`?
+    const a = typeof out === 'string' ? tryType(out) : out, b = typeof inp === 'string' ? tryType(inp) : inp;
+    if (!a || !b || depth > 40) return false;
+    if (a.n === 'Any' || b.n === 'Any' || a.raw || b.raw) return true;
+    if (key(a) === key(b)) return true;
+    const al = env.types.get(a.n), bl = env.types.get(b.n);
+    if (al?.kind === 'alias') return fits(T(al.target), b, env, depth + 1);
+    if (bl?.kind === 'alias') return fits(a, T(bl.target), env, depth + 1);
+    if (env.vars.has(b.n)) { const q = env.vars.get(b.n); return !q || fits(a, q, env, depth + 1); }
+    if (env.vars.has(a.n)) { const q = env.vars.get(a.n); return !q || fits(q, b, env, depth + 1); }
+    if (a.n === '|') return a.a.every(x => fits(x, b, env, depth + 1));
+    if (b.n === '|') return b.a.some(x => fits(a, x, env, depth + 1));
+    if (a.n === b.n) return !b.a.length || (a.a.length === b.a.length && a.a.every((x, i) => arg(x, b.a[i], env, depth + 1)));
+    return supersOf(a, env).some(s => fits(s, b, env, depth + 1));
+  }
+  function arg(x, y, env, d) {             // parameters must match exactly unless a type variable or <: says otherwise
+    if (x.raw || y.raw || key(x) === key(y)) return true;
+    if (y.n === '<:') return fits(x, y.a[0], env, d);
+    if (env.vars.has(y.n) || env.vars.has(x.n)) return !x.num && !y.num ? fits(x, y, env, d) : true;
+    return x.n === y.n && x.a.length === y.a.length && x.a.length > 0 && x.a.every((q, i) => arg(q, y.a[i], env, d));
+  }
+
+  // ================= graph helpers =================
+  const HEAD = 34, ROW = 24, NODE_W = 290, TYPE_W = 250;
+  const PYKW = 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self np'.split(' ');
+  const JLKW = 'baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module quote return struct true try using while mutable abstract primitive type where in isa'.split(' ');
+  const PYEXC = 'Exception ValueError TypeError KeyError IndexError RuntimeError OSError IOError FileNotFoundError TimeoutError ConnectionError NotImplementedError ZeroDivisionError ArithmeticError OverflowError PermissionError LookupError AttributeError AssertionError StopIteration ImportError'.split(' ');
+  const JLEXC = { ValueError: 'ArgumentError', TypeError: 'ArgumentError', KeyError: 'KeyError', IndexError: 'BoundsError', RuntimeError: 'ErrorException', ZeroDivisionError: 'DivideError', OverflowError: 'OverflowError', Exception: 'Exception', AssertionError: 'AssertionError', OSError: 'SystemError', IOError: 'SystemError', ArgumentError: 'ArgumentError', DomainError: 'DomainError', BoundsError: 'BoundsError', DimensionMismatch: 'DimensionMismatch', ErrorException: 'ErrorException', MethodError: 'MethodError' };
+  const snake = s => String(s || '').trim().replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/\W+/g, '_').replace(/^_+|_+$/g, '').toLowerCase().replace(/^(\d)/, '_$1') || 'app';
+  const pascal = s => snake(s).split('_').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('').replace(/^(\d)/, 'P$1') || 'App';
+  const uid = p => p + Math.random().toString(36).slice(2, 8);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const other = l => l === 'julia' ? 'python' : 'julia';
+  const EXT = { python: '.py', julia: '.jl' };
+  const nodeOf = (g, id) => g.nodes.find(n => n.id === id);
+  const byId = (g, id) => nodeOf(g, id) || g.boxes.find(b => b.id === id) || g.types.find(t => t.id === id);
+  function chain(g, item) { const out = [], seen = new Set(); let p = item.parent; while (p && !seen.has(p)) { seen.add(p); const b = g.boxes.find(x => x.id === p); if (!b) break; out.push(b); p = b.parent; } return out; }
+  const classOf = (g, n) => chain(g, n).find(b => b.kind === 'class') || null;
+  const langOf = (g, n) => (n.kind === 'class' ? n : classOf(g, n))?.lang || n.lang || g.language;
+  const modulesOf = (g, i) => chain(g, i).filter(b => b.kind === 'module').reverse();
+  const groupName = (g, n) => chain(g, n).filter(b => b.kind === 'group').map(b => b.name).reverse().join(' / ');
+  const languages = g => { const s = new Set([...g.nodes.map(n => langOf(g, n)), ...g.boxes.filter(b => b.kind === 'class').map(b => b.lang)]); s.add(g.language); return ['python', 'julia'].filter(l => s.has(l)); };
+  const cleanFile = (f, lang) => { f = String(f || '').trim().replace(/\\/g, '/').split('/').filter(x => x && x !== '..').join('/'); return f && !/\.\w+$/.test(f) ? f + EXT[lang] : f; };
+  function fileOf(g, i, m) {               // '' tags fall back to a default file
+    const lang = langOf(g, i), c = i.kind === 'function' ? classOf(g, i) : null;
+    if (c && lang === 'python') return fileOf(g, c);
+    return cleanFile(m?.file || i.file || c?.file, lang) || 'core' + EXT[lang];
+  }
+  const typeFile = (g, t, lang) => { const f = cleanFile(t.file, t.lang || lang); return f.endsWith(EXT[lang]) ? f : 'datatypes' + EXT[lang]; };
+  const tagOf = (g, i, m) => i.kind === 'function' ? m?.file || i.file || classOf(g, i)?.file || '' : i.file || '';
+  const typeLangs = (g, t) => t.lang ? [t.lang] : languages(g);
+
+  // A function has one or more methods; each method owns its ports.
+  const selfPort = (g, n, m) => { const c = classOf(g, n); return c && !(n.decorators || []).some(d => /^(staticmethod|classmethod)$/.test(d)) ? { id: n.methods[0] === m ? 'self' : 'self:' + m.id, name: 'self', type: c.name + (c.params?.length ? `[${c.params.map(p => parseParam(p).name).join(', ')}]` : ''), self: true, default: '', kw: false, star: '' } : null; };
+  const inputsOf = (g, n, m = n.methods[0]) => { const s = selfPort(g, n, m); return (s ? [s] : []).concat(m.inputs); };
+  function findPort(g, ref) {              // {n, m, p, out}
+    const n = nodeOf(g, ref.node); if (!n) return null;
+    for (const m of n.methods) { const o = m.outputs.find(p => p.id === ref.port); if (o) return { n, m, p: o, out: true }; const i = inputsOf(g, n, m).find(p => p.id === ref.port); if (i) return { n, m, p: i, out: false }; }
+    return null;
+  }
+  const sigText = (g, n, m) => inputsOf(g, n, m).filter(p => !p.kw).map(p => p.star + (canon(p.type) || 'Any')).join(', ');
+  const methodLabel = (g, n, m) => n.methods.length > 1 ? `${n.name}(${sigText(g, n, m)})` : (classOf(g, n) ? classOf(g, n).name + '.' : '') + n.name;
+  function card(g, n, ms = n.methods) {    // geometry of a function card, shared by drawing and box membership
+    const rows = [], port = new Map(); let y = HEAD;
+    for (const m of ms) {
+      if (n.methods.length > 1) { rows.push({ kind: 'method', m, y }); y += 24; }
+      const i = inputsOf(g, n, m), o = m.outputs, k = Math.max(i.length, o.length);
+      i.forEach((p, q) => port.set(p.id, { x: 0, y: y + q * ROW + 14 })); o.forEach((p, q) => port.set(p.id, { x: NODE_W, y: y + q * ROW + 14 }));
+      rows.push({ kind: 'ports', m, y, i, o }); y += k * ROW;
+      port.set('calls:' + m.id, { x: 0, y: y + 14 }); rows.push({ kind: 'calls', m, y }); y += ROW;
+    }
+    port.set('fn', { x: NODE_W, y: HEAD / 2 });
+    return { rows, port, desc: y + 4, h: y + (n.description ? 46 : 8) };
+  }
+  const typeH = t => HEAD + Math.min(7, Math.max(1, t.kind === 'enum' ? t.values.length : t.kind === 'alias' || t.kind === 'abstract' ? 1 : t.fields.length)) * 20 + 10;
+  const sizeOf = (g, i) => i.kind === 'function' ? { w: NODE_W, h: card(g, i).h } : i.w ? { w: i.w, h: i.h } : { w: TYPE_W, h: typeH(i) };
+  const isType = i => ['record', 'abstract', 'enum', 'alias'].includes(i?.kind);
+
+  function reparent(g) {                   // smallest box around an item's centre owns it
+    const area = b => b.w * b.h, at = (x, y, min, self) => g.boxes.filter(b => b !== self && area(b) > min && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => area(a) - area(b))[0]?.id || null;
+    for (const b of g.boxes) b.parent = at(b.x + b.w / 2, b.y + b.h / 2, area(b), b);
+    for (const n of g.nodes) { const s = sizeOf(g, n); n.parent = at(n.x + s.w / 2, n.y + s.h / 2, 0); }
+    prune(g);
+  }
+  function prune(g) {                      // drop arrows, calls and placed calls whose ends are gone
+    const ids = new Set(g.nodes.map(n => n.id));
+    g.edges = g.edges.filter(e => { const a = findPort(g, e.from), b = findPort(g, e.to); return a?.out && b && !b.out; });
+    const walk = s => s.forEach(x => { if (x.kind === 'call' && !ids.has(x.call)) { x.kind = 'step'; x.text = x.text || 'call a function that was deleted'; x.call = ''; x.args = {}; } walk(x.body); walk(x.orelse); });
+    for (const n of g.nodes) for (const m of n.methods) { m.calls = m.calls.filter(c => ids.has(c.node)); walk(m.outline); }
+  }
+
+  const units = g => g.nodes.flatMap(n => n.methods.map(m => ({ n, m, id: n.id + '/' + m.id })));
+  function unitEdges(g) { return g.edges.map(e => { const a = findPort(g, e.from), b = findPort(g, e.to); return a && b ? { e, a: a.n.id + '/' + a.m.id, b: b.n.id + '/' + b.m.id } : null; }).filter(Boolean); }
+  function topo(g) {                       // build order: data arrows and calls come first; ties broken by position
+    const U = units(g), deps = new Map(U.map(u => [u.id, new Set()])), of = new Map(g.nodes.map(n => [n.id, n.methods.map(m => n.id + '/' + m.id)]));
+    const data = unitEdges(g); data.forEach(x => deps.get(x.b).add(x.a));
+    const hard = new Map([...deps].map(([k, v]) => [k, new Set(v)]));
+    U.forEach(u => u.m.calls.forEach(c => (of.get(c.node) || []).forEach(k => { if (k.split('/')[0] !== u.n.id) deps.get(u.id).add(k); })));
+    const run = D => { const left = [...U].sort((a, b) => a.n.x - b.n.x || a.n.y - b.n.y || (a.id < b.id ? -1 : 1)), out = [], done = new Set(); while (left.length) { let i = left.findIndex(u => [...D.get(u.id)].every(d => done.has(d))); if (i < 0) return { order: out, left }; const [u] = left.splice(i, 1); out.push(u); done.add(u.id); } return { order: out, left: [] }; };
+    const h = run(hard); if (h.left.length) return { order: h.order.concat(h.left), cycle: h.left.map(u => u.n.id) };
+    const f = run(deps); if (!f.left.length) return { order: f.order, cycle: [] };      // functions that call each other: fall back to data order
+    const rest = new Set(f.left.map(u => u.id)); return { order: f.order.concat(h.order.filter(u => rest.has(u.id))), cycle: [] };
+  }
+  function reaches(g, from, to) { const E = unitEdges(g), seen = new Set(), st = [from]; while (st.length) { const x = st.pop(); if (x === to) return true; if (seen.has(x)) continue; seen.add(x); E.forEach(e => e.a === x && st.push(e.b)); } return false; }
+  function canConnect(g, from, to, env = envOf(g)) {
+    const a = findPort(g, from), b = findPort(g, to); if (!a?.out || !b || b.out) return 'Connect an output to an input';
+    if (a.n === b.n && a.m === b.m) return 'A function can’t feed itself';
+    if (!fits(a.p.type, b.p.type, withVars(env, a.m.params, b.m.params))) return `${canon(a.p.type) || 'untyped'} can’t go into ${b.p.name}: ${canon(b.p.type) || 'untyped'}`;
+    if (reaches(g, b.n.id + '/' + b.m.id, a.n.id + '/' + a.m.id)) return 'That arrow would make a loop';
+    return null;
+  }
+  const steps = (list, f, depth = 0) => list.forEach(s => { f(s, depth); steps(s.body, f, depth + 1); steps(s.orelse, f, depth + 1); });
+  const findStep = (list, id) => { for (let i = 0; i < list.length; i++) { const s = list[i]; if (s.id === id) return { list, i, s }; const r = findStep(s.body, id) || findStep(s.orelse, id); if (r) return r; } return null; };
+  const outNames = s => String(s.out || '').split(/,(?![^\[{]*[\]}])/).map(x => x.trim()).filter(Boolean).map(x => { const [n, t] = x.split(/:(.*)/s); return { name: n.trim(), type: (t || '').trim() }; });
+  function scope(g, n, m, stopId) {        // variables available just before a step, with their types
+    const vars = new Map(inputsOf(g, n, m).map(p => [p.name, p.type || 'Any'])); let done = false;
+    const add = s => { const t = s.kind === 'call' ? nodeOf(g, s.call)?.methods[0].outputs || [] : []; outNames(s).forEach((o, i) => vars.set(o.name, o.type || t[i]?.type || 'Any')); };
+    const walk = l => { for (const s of l) { if (done || s.id === stopId) { done = true; return; } const had = new Set(vars.keys()); if (s.kind === 'for') { const v = /^\s*(?:for\s+)?([\p{L}_]\w*)\s+in\s+([\p{L}_]\w*)/u.exec(s.text); if (v) { const c = tryType(vars.get(v[2])); vars.set(v[1], c?.a?.[0] && ['list', 'set', 'array'].includes(c.n) ? show(c.a[0]) : 'Any'); } } walk(s.body); if (done) return; if (s.kind === 'for' || s.kind === 'while') [...vars.keys()].forEach(k => had.has(k) || vars.delete(k)); walk(s.orelse); if (done) return; add(s); } };
+    walk(m.outline); return [...vars].map(([name, type]) => ({ name, type }));
+  }
+  function autoArgs(g, n, m, step) {       // fill a placed call from variables whose type (and preferably name) match
+    const t = nodeOf(g, step.call); if (!t) return; const vars = scope(g, n, m, step.id), env = withVars(envOf(g), m.params, t.methods[0].params);
+    for (const p of inputsOf(g, t, t.methods[0])) { if (step.args[p.name]) continue; const ok = vars.filter(v => canon(v.type) !== 'Any' && canon(p.type) !== 'Any' && fits(v.type, p.type, env)), hit = ok.find(v => v.name === p.name) || (ok.length === 1 && !PRIM[canon(p.type)] ? ok[0] : null); if (hit) step.args[p.name] = hit.name; }
+    if (!step.out) step.out = t.methods[0].outputs.map(o => o.name).join(', ');
+  }
+
+  // ================= validation =================
+  const okIdent = { python: /^[\p{L}_][\p{L}\p{N}_]*$/u, julia: /^(?:[\p{L}_][\p{L}\p{N}_]*\.)*(?:[\p{L}_\p{So}][\p{L}\p{N}\p{M}\p{So}_′″‴]*!*|:?\(?[^\s\p{L}\p{N}_(),;:]+\)?)$/u };
+  function validate(g) {                   // level 'error' blocks good code; 'note' is unfinished work
+    const P = [], add = (id, msg, fix) => P.push({ id, msg, fix, level: 'error' }), note = (id, msg) => P.push({ id, msg, level: 'note' });
+    const env = envOf(g), langs = languages(g), kwOf = l => l === 'julia' ? JLKW : PYKW;
+    const okName = (id, what, s, l) => { if (!okIdent[l].test(s || '')) add(id, `${what} “${s || ''}” isn’t a valid ${l === 'julia' ? 'Julia' : 'Python'} name`); else if (kwOf(l).includes(s)) add(id, `${what} “${s}” is a reserved word`); };
+    const known = new Set([...Object.keys(PRIM), ...Object.keys(CONTAINER), ...Object.keys(JLABS), ...env.types.keys(), ...g.externals]);
+    const checkType = (id, where, s, params = []) => { let t; try { t = parseType(s); } catch (e) { return add(id, s ? `${where}: ${e.message}` : `${where} has no type`); } const vars = params.map(p => parseParam(p).name); for (const n of names(t)) if (!known.has(n) && !vars.includes(n) && !n.includes('.')) add(id, `${where}: type ${n} isn’t defined`, { define: n }); };
+    const dup = (id, list, what) => { const s = new Set(); list.forEach(x => { if (x && s.has(x)) add(id, `${what} “${x}” is used twice`); s.add(x); }); };
+    const fileOk = (id, what, f, l) => { if (f && !cleanFile(f, l).endsWith(EXT[l])) add(id, `${what} is ${l === 'julia' ? 'Julia' : 'Python'} but its file is ${f}`); };
+
+    const seenT = new Set();
+    for (const t of [...g.types, ...g.boxes.filter(b => b.kind === 'class')]) {
+      const l = t.lang || langs[0]; okName(t.id, 'Type name', t.name, l);
+      if (PRIM[t.name] || CONTAINER[t.name] || ALIAS[t.name] || JLABS[t.name]) add(t.id, `Type name “${t.name}” is built in`); if (seenT.has(t.name)) add(t.id, `Type “${t.name}” is defined twice`); seenT.add(t.name);
+      const ps = t.params || []; dup(t.id, (t.fields || []).map(f => f.name), `${t.name} field`);
+      if (t.kind === 'record' || t.kind === 'class') t.fields.forEach(f => { okName(t.id, `${t.name} field`, f.name, l); checkType(t.id, `${t.name}.${f.name}`, f.type, ps); });
+      if (t.kind === 'alias') checkType(t.id, `Alias ${t.name}`, t.target, ps);
+      if (t.kind === 'enum') { if (!t.values.length) note(t.id, `Enum ${t.name} has no values`); t.values.forEach(v => okName(t.id, `${t.name} value`, v, l)); dup(t.id, t.values, `${t.name} value`); }
+      if (t.super) { checkType(t.id, `${t.name} supertype`, t.super.split(/,(?![^\[{]*[\]}])/)[0], ps); const s = env.types.get(tryType(t.super)?.n); if (langs.includes('julia') && t.lang !== 'python' && s && s.kind !== 'abstract' && s.kind !== 'alias') add(t.id, `${t.name} can’t be a subtype of ${t.super}: in Julia only abstract types have subtypes`); }
+      { let s = t, k = 0; while ((s = env.types.get(tryType(s.super)?.n)) && k++ < 50); if (k >= 50) add(t.id, `${t.name} is its own supertype`); }
+      fileOk(t.id, t.name, t.file, t.lang || (/\.jl$/.test(t.file) ? 'julia' : /\.py$/.test(t.file) ? 'python' : l));
+    }
+    const mods = new Map();
+    for (const b of g.boxes) {
+      const up = chain(g, b);
+      if (b.kind === 'class') { if (up.some(x => x.kind === 'class')) add(b.id, `Class ${b.name} sits inside another class`); }
+      if (b.kind === 'module') { if (!okIdent.julia.test(b.name)) add(b.id, `Module name “${b.name}” isn’t valid`); if (up.some(x => x.kind === 'class')) add(b.id, `Module ${b.name} sits inside a class`); const p = [...modulesOf(g, b), b].map(x => x.name).join('.'); if (mods.has(p)) add(b.id, `Two modules are both called ${p}`); mods.set(p, 1); }
+    }
+    const sigs = new Map(), fmod = new Map(); allTypes(g, 'julia').forEach(t => fmod.set(typeFile(g, t, 'julia'), ''));
+    for (const n of g.nodes) {
+      const l = langOf(g, n), c = classOf(g, n), jl = l === 'julia'; okName(n.id, 'Function name', n.name, l);
+      const mod = modulesOf(g, n).map(b => b.name).join('.'); if (modulesOf(g, n).length && !jl) add(n.id, `${n.name} is Python but sits in a Julia module box`);
+      if (!n.description.trim() && !n.methods.some(m => m.description.trim())) note(n.id, `${n.name} has no description`);
+      if (c && c.fields.some(f => f.name === n.name)) add(n.id, `${c.name} has both a field and a method called ${n.name}`);
+      if (seenT.has(n.name)) { if (!jl) add(n.id, `${n.name} is also the name of a type`); }
+      if (!n.file && !n.methods.every(m => m.file) && !(c && (c.file || !jl)) && g.nodes.some(x => x.file)) note(n.id, `${n.name} has no file, so it goes in ${fileOf(g, n)}`);
+      const k = jl ? mod + ':' + n.name : fileOf(g, n) + ':' + (c?.id || '') + ':' + n.name;
+      if (sigs.has(k) && !(jl && c && classOf(g, nodeOf(g, sigs.get(k))) !== c)) add(n.id, jl ? `There are two ${n.name} nodes. Make them methods of one function` : `${n.name} is defined twice in ${fileOf(g, n)}`); sigs.set(k, n.id);
+      for (const m of n.methods) {
+        const who = methodLabel(g, n, m), a = inputsOf(g, n, m), v = [...m.params, ...(c?.params || [])];
+        dup(n.id, a.map(p => p.name), `${who} input`); dup(n.id, m.outputs.map(p => p.name), `${who} output`);
+        m.inputs.forEach(p => { okName(n.id, `${who} input`, p.name, l); checkType(n.id, `${who} input ${p.name}`, p.type, v); }); m.outputs.forEach(p => { okName(n.id, `${who} output`, p.name, l); checkType(n.id, `${who} output ${p.name}`, p.type, v); });
+        m.errors.forEach(e => { if (!/^[\p{L}_][\p{L}\p{N}_.]*$/u.test(e)) add(n.id, `${who} error “${e}” isn’t a valid name`); }); fileOk(n.id, who, m.file || n.file, l);
+        const pos = m.inputs.filter(p => !p.kw && !p.star), bad = pos.findIndex((p, i) => !p.default && pos.slice(0, i).some(q => q.default)); if (bad >= 0) add(n.id, `${who}: ${pos[bad].name} needs a default, because an earlier input has one`);
+        if (jl) { const f = fileOf(g, n, m); if (fmod.has(f) && fmod.get(f) !== mod) add(n.id, `${f} holds code from two modules (${fmod.get(f) || 'the main module'} and ${mod || 'the main module'})`); else fmod.set(f, mod); }
+        const placed = new Set(); steps(m.outline, s => { if (s.kind === 'call') { placed.add(s.call); const t = nodeOf(g, s.call); if (t) { const miss = inputsOf(g, t, t.methods[0]).filter(p => !p.default && !p.star && !s.args[p.name]); if (t.methods.length === 1 && miss.length) note(n.id, `${who}: the call to ${t.name} needs ${miss.map(p => p.name).join(', ')}`); } } });
+        for (const q of m.calls) { const t = nodeOf(g, q.node); if (!m.status && !q.uncertain && !placed.has(q.node)) note(n.id, `${who} lists ${t.name} but doesn’t place it in the outline`); if (langOf(g, t) !== l && classOf(g, t)) add(n.id, `${who} calls ${methodLabel(g, t, t.methods[0])}, but class methods can’t be called across languages yet`); }
+      }
+      if (n.methods.length > 1) {
+        if (!jl && c && n.methods.length > 1) { /* overloads on methods are fine */ }
+        for (let i = 0; i < n.methods.length; i++) for (let j = i + 1; j < n.methods.length; j++) { const r = clash(g, n, n.methods[i], n.methods[j], env); if (r === 'same') add(n.id, `${n.name}(${sigText(g, n, n.methods[i])}) is defined twice`); else if (r === 'ambiguous' && jl) add(n.id, `${methodLabel(g, n, n.methods[i])} and ${methodLabel(g, n, n.methods[j])} are ambiguous: some calls match both and neither is more specific`); }
+      }
+    }
+    for (const e of g.edges) { const a = findPort(g, e.from), b = findPort(g, e.to); if (!a || !b) continue; if (!fits(a.p.type, b.p.type, withVars(env, a.m.params, b.m.params))) add(e.id, `${a.n.name}.${a.p.name} (${canon(a.p.type)}) no longer fits ${b.n.name}.${b.p.name} (${canon(b.p.type)})`); if (langOf(g, a.n) !== langOf(g, b.n)) for (const x of [a, b]) if (classOf(g, x.n) && langOf(g, x.n) !== g.language) add(e.id, `${methodLabel(g, x.n, x.m)} is a class method in the other language, which the bridge can’t call yet`); }
+    if (topo(g).cycle.length) add(topo(g).cycle[0], 'The data arrows form a loop');
+    if (langs.includes('julia')) { if (sortedTypes(g, 'julia').cycle) add(null, 'Types refer to each other in a circle, which Julia structs can’t do'); const o = includeOrder(g); if (o.cycle.length) add(null, `No include order works for ${o.cycle.join(', ')}: each needs a type from another. Move the shared types to their own file`); }
+    if (g.packages?.known.length) { const k = new Set(g.packages.known); P.forEach(p => { if (p.level === 'error' && k.has(p.msg)) p.level = 'known'; }); }   // quirks that were in the code when it was imported
+    return P;
+  }
+  function clash(g, n, a, b, env = envOf(g)) {
+    const x = inputsOf(g, n, a).filter(p => !p.kw), y = inputsOf(g, n, b).filter(p => !p.kw); if (x.length !== y.length || [...x, ...y].some(p => p.star)) return null;
+    const e = withVars(env, a.params, b.params), le = (p, q) => canon(q.type) === 'Any' || (canon(p.type) !== 'Any' && fits(p.type, q.type, e));
+    const ab = x.map((p, i) => le(p, y[i])), ba = x.map((p, i) => le(y[i], p)); if (ab.every(Boolean) && ba.every(Boolean)) return 'same';
+    if (!ab.every((v, i) => v || ba[i])) return null; if (ab.every(Boolean) || ba.every(Boolean)) return null;
+    const meet = x.map((p, i) => ab[i] ? p : y[i]); // a third method that covers exactly the overlap resolves it
+    return n.methods.some(m => m !== a && m !== b && inputsOf(g, n, m).filter(p => !p.kw).every((p, i) => meet[i] && key(T(p.type)) === key(T(meet[i].type)))) ? null : 'ambiguous';
+  }
+  function allTypes(g, lang) { return [...g.types.filter(t => typeLangs(g, t).includes(lang)), ...g.boxes.filter(b => b.kind === 'class' && b.lang === lang)]; }
+  const typeDeps = t => { const s = new Set(); [t.super, t.kind === 'alias' ? t.target : '', ...(t.kind === 'record' || t.kind === 'class' ? t.fields.map(f => f.type) : []), ...(t.params || []).map(p => parseParam(p).bound)].forEach(x => { const q = tryType(x); if (q) names(q, s); }); s.delete(t.name); return s; };
+  function sortedTypes(g, lang) { let left = allTypes(g, lang); const by = new Set(left.map(t => t.name)), out = [], done = new Set(); while (left.length) { const i = left.findIndex(t => [...typeDeps(t)].every(n => !by.has(n) || done.has(n))); if (i < 0) return { list: out.concat(left), cycle: true }; done.add(left[i].name); out.push(left[i]); left = left.filter((_, k) => k !== i); } return { list: out, cycle: false }; }
+  function includeOrder(g) {               // Julia: a file that defines a type comes before every file that mentions it
+    const own = new Map(allTypes(g, 'julia').map(t => [t.name, typeFile(g, t, 'julia')])), need = new Map(), get = f => need.get(f) || need.set(f, new Set()).get(f);
+    allTypes(g, 'julia').forEach(t => { const f = own.get(t.name); get(f); typeDeps(t).forEach(n => own.has(n) && own.get(n) !== f && get(f).add(own.get(n))); });
+    units(g).filter(u => langOf(g, u.n) === 'julia').forEach(u => { const f = fileOf(g, u.n, u.m); get(f); [...inputsOf(g, u.n, u.m), ...u.m.outputs].forEach(p => { const t = tryType(p.type); if (t) names(t).forEach(n => own.has(n) && own.get(n) !== f && get(f).add(own.get(n))); }); });
+    let left = [...need.keys()].sort((a, b) => (a === 'datatypes.jl' ? 0 : 1) - (b === 'datatypes.jl' ? 0 : 1) || (a < b ? -1 : 1)); const order = [], done = new Set();
+    while (left.length) { const i = left.findIndex(f => [...need.get(f)].every(d => done.has(d))); if (i < 0) return { order: order.concat(left), cycle: left }; done.add(left[i]); order.push(left[i]); left.splice(i, 1); }
+    return { order, cycle: [] };
+  }
+
+  // ================= review: structural findings, no model involved =================
+  function deps(g) {                       // file -> file, with the reason for each dependency
+    const D = new Map(), add = (a, b, why) => { if (a !== b) { const k = a + '\n' + b; D.set(k, [...(D.get(k) || []), why]); } }, own = {}; for (const l of languages(g)) { own[l] = new Map(allTypes(g, l).map(t => [t.name, t.kind === 'class' ? fileOf(g, t) : typeFile(g, t, l)])); }
+    for (const { n, m } of units(g)) { const f = fileOf(g, n, m), l = langOf(g, n); m.calls.forEach(c => { const t = nodeOf(g, c.node); if (t) add(f, fileOf(g, t, t.methods[0]), `${n.name} calls ${t.name}`); }); [...m.inputs, ...m.outputs].forEach(p => { const t = tryType(p.type); if (t) names(t).forEach(x => own[l].has(x) && add(f, own[l].get(x), `${n.name} uses ${x}`)); }); }
+    for (const l of languages(g)) allTypes(g, l).forEach(t => typeDeps(t).forEach(x => own[l].has(x) && add(own[l].get(t.name), own[l].get(x), `${t.name} uses ${x}`)));
+    return [...D].map(([k, why]) => { const [a, b] = k.split('\n'); return { a, b, why: [...new Set(why)] }; });
+  }
+  function cycles(ids, edges) {            // strongly connected components with more than one member
+    const adj = new Map(ids.map(i => [i, []])); edges.forEach(([a, b]) => adj.get(a)?.push(b)); let n = 0; const num = new Map(), low = new Map(), st = [], on = new Set(), out = [];
+    for (const r of ids) { if (num.has(r)) continue; const work = [[r, 0]]; num.set(r, n); low.set(r, n++); st.push(r); on.add(r);
+      while (work.length) { const top = work.at(-1), [v, i] = top; if (i < adj.get(v).length) { top[1]++; const w = adj.get(v)[i]; if (!num.has(w)) { num.set(w, n); low.set(w, n++); st.push(w); on.add(w); work.push([w, 0]); } else if (on.has(w)) low.set(v, Math.min(low.get(v), num.get(w))); } else { work.pop(); if (work.length) { const u = work.at(-1)[0]; low.set(u, Math.min(low.get(u), low.get(v))); } if (low.get(v) === num.get(v)) { const c = []; let w; do { w = st.pop(); on.delete(w); c.push(w); } while (w !== v); if (c.length > 1) out.push(c); } } } }
+    return out;
+  }
+  function review(g) {
+    const R = [], add = (kind, id, msg, ids) => R.push({ kind, id, msg, ids: ids || [id] }), D = deps(g), files = [...new Set(D.flatMap(d => [d.a, d.b]))];
+    for (const c of cycles(files, D.map(d => [d.a, d.b]))) { const s = new Set(c), why = D.filter(d => s.has(d.a) && s.has(d.b)).slice(0, 4).map(d => d.why[0]); add('Circular files', null, `${c.sort().join(', ')} depend on each other (${why.join('; ')})`, units(g).filter(u => s.has(fileOf(g, u.n, u.m))).map(u => u.n.id)); }
+    const callers = new Map(g.nodes.map(n => [n.id, new Set()])), callees = new Map(g.nodes.map(n => [n.id, new Set()]));
+    units(g).forEach(({ n, m }) => m.calls.forEach(c => { if (c.node !== n.id) { callers.get(c.node)?.add(n.id); callees.get(n.id).add(c.node); } }));
+    const wired = new Set(g.edges.flatMap(e => [e.from.node, e.to.node])), anyCalls = [...callers.values()].some(s => s.size);
+    const med = a => { a = a.filter(Boolean).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; }, limIn = Math.max(12, 4 * med([...callers.values()].map(s => s.size))), limOut = Math.max(10, 4 * med([...callees.values()].map(s => s.size)));
+    for (const n of g.nodes) {
+      const i = callers.get(n.id).size, o = callees.get(n.id).size, dunder = /^__|\./.test(n.name);
+      const pub = g.packages?.imported && !/^_/.test(n.name) && (langOf(g, n) === 'python' || !g.nodes.some(x => x.exported)); if (anyCalls && !i && !wired.has(n.id) && !dunder && !n.exported && !pub && !(n.decorators || []).length) add('Nothing calls it', n.id, `${n.name} isn’t called by anything in the graph. It may be an entry point, or unused`);
+      if (i > limIn) add('Called a lot', n.id, `${n.name} is called by ${i} functions, so changing it is risky`);
+      if (o > limOut) add('Calls a lot', n.id, `${n.name} calls ${o} other functions and may be doing too much`);
+      for (const m of n.methods) { let k = 0, call = null; steps(m.outline, s => { if (s.kind !== 'return' || s.call) k++; if (s.call) call = s; }); if (m.status && k === 1 && call && m.outline.length <= 2 && call.pass && !dunder && call.call !== n.id) add('Only passes through', n.id, `${methodLabel(g, n, m)} only passes its inputs to ${nodeOf(g, call.call)?.name}`); if (m.inputs.filter(p => !p.star).length > 7) add('Many inputs', n.id, `${methodLabel(g, n, m)} has ${m.inputs.length} inputs`); }
+    }
+    const trio = new Map(); for (const { n, m } of units(g)) { const p = m.inputs.filter(p => !p.star && !/^(self|args|kwargs|x|y|n|io)$/.test(p.name)).map(p => p.name + ': ' + (canon(p.type) || 'Any')).sort(); if (p.length > 12) continue; for (let a = 0; a < p.length; a++) for (let b = a + 1; b < p.length; b++) for (let c = b + 1; c < p.length; c++) { const k = [p[a], p[b], p[c]].join(', '); (trio.get(k) || trio.set(k, new Set()).get(k)).add(n.id); } }
+    const best = [...trio].filter(([, s]) => s.size >= 3).sort((a, b) => b[1].size - a[1].size), used = new Set(); for (const [k, s] of best) { const sig = [...s].sort().join(); if (used.has(sig)) continue; used.add(sig); if (used.size > 5) break; add('Inputs that travel together', [...s][0], `${k} appear together in ${s.size} functions (${[...s].map(i => nodeOf(g, i).name).slice(0, 5).join(', ')}). They could be one type`, [...s]); }
+    return R;
+  }
+
+  // ================= load and migrate =================
+  function uuid() { const h = [...Array(32)].map(() => Math.floor(Math.random() * 16)); h[12] = 4; h[16] = 8 + (h[16] % 4); const s = h.map(x => x.toString(16)).join(''); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; }
+  const blank = (name, language) => ({ format: 'code-graph', version: 2, uuid: uuid(), name: name || 'New project', language: language || 'python', description: '', imports: { python: '', julia: '' }, externals: [], types: [], boxes: [], nodes: [], edges: [], proposals: [], baseline: null, packages: null });
+  const S = v => v == null ? '' : String(v), N = (v, d) => Number.isFinite(+v) && v !== null ? Math.round(+v) : d, A = v => Array.isArray(v) ? v : [], L = v => v === 'julia' || v === 'python' ? v : '';
+  const newPort = (p, q = {}) => ({ id: S(q.id) || uid(p), name: S(q.name), type: S(q.type), default: S(q.default), kw: !!q.kw, star: q.star === '*' || q.star === '**' ? q.star : '' });
+  const newStep = (q = {}) => ({ id: S(q.id) || uid('s'), kind: ['step', 'call', 'if', 'for', 'while', 'return'].includes(q.kind) ? q.kind : 'step', text: S(q.text), out: S(q.out), call: S(q.call), args: q.args && typeof q.args === 'object' && !Array.isArray(q.args) ? Object.fromEntries(Object.entries(q.args).map(([k, v]) => [k, S(v)])) : {}, body: A(q.body).map(newStep), orelse: A(q.orelse).map(newStep), ...(q.pass ? { pass: true } : {}) });
+  const newMethod = (q = {}) => ({ id: S(q.id) || uid('m'), description: S(q.description), params: A(q.params).map(S), inputs: A(q.inputs).map(p => newPort('i', p)), outputs: A(q.outputs).map(p => newPort('o', p)), errors: A(q.errors).map(S), tests: A(q.tests).map(S), calls: A(q.calls).map(c => typeof c === 'string' ? { node: c } : { node: S(c.node), ...(c.uncertain ? { uncertain: true } : {}) }), outline: A(q.outline).map(newStep), file: S(q.file), status: ['implemented', 'tested'].includes(q.status) ? q.status : '' });
+  const newNode = (q = {}, lang) => ({ id: S(q.id) || uid('n_'), kind: 'function', name: S(q.name), lang: L(q.lang) || lang || 'python', file: S(q.file), description: S(q.description), decorators: A(q.decorators).map(S), async: !!q.async, exported: !!q.exported, methods: (A(q.methods).length ? q.methods : [{ ...q, id: 'm1', description: '', file: '' }]).map(newMethod), parent: null, x: N(q.x, 0), y: N(q.y, 0) });
+  const newField = f => ({ name: S(f.name), type: S(f.type), default: S(f.default) });
+  const newType = (q = {}) => ({ id: S(q.id) || uid('t_'), kind: ['record', 'abstract', 'enum', 'alias'].includes(q.kind) ? q.kind : 'record', name: S(q.name), lang: L(q.lang), file: S(q.file), description: S(q.description), params: A(q.params).map(S), super: S(q.super), fields: A(q.fields).map(newField), values: A(q.values).map(S), target: S(q.target), mutable: !!q.mutable, decorators: q.decorators === undefined ? null : q.decorators === null ? null : A(q.decorators).map(S), x: N(q.x, null), y: N(q.y, null) });
+  const newBox = (q = {}, lang) => ({ id: S(q.id) || uid('b_'), kind: ['class', 'module', 'group'].includes(q.kind) ? q.kind : 'group', name: S(q.name), description: S(q.description), lang: q.kind === 'module' ? 'julia' : q.kind === 'class' ? L(q.lang) || lang || 'python' : '', file: S(q.file), super: S(q.super), params: A(q.params).map(S), fields: A(q.fields).map(newField), decorators: q.decorators == null ? null : A(q.decorators).map(S), parent: null, x: N(q.x, 0), y: N(q.y, 0), w: Math.max(120, N(q.w, 340)), h: Math.max(80, N(q.h, 240)) });
+  function normalize(x, inner) {           // accepts version 1 and 2; fills gaps and drops what doesn't belong
+    if (!x || typeof x !== 'object' || !Array.isArray(x.nodes)) throw new Error('This file isn’t a code graph');
+    const lang = L(x.language) || 'python', g = blank(S(x.name), lang), old = !(x.version >= 2); if (/^[0-9a-f-]{36}$/.test(S(x.uuid))) g.uuid = x.uuid;
+    g.description = S(x.description); g.imports = { python: S(x.imports?.python), julia: S(x.imports?.julia) }; g.externals = A(x.externals).map(S); if (x.packages && typeof x.packages === 'object') g.packages = { python: x.packages.python == null ? null : S(x.packages.python), julia: S(x.packages.julia), pydir: S(x.packages.pydir), imported: !!x.packages.imported, known: A(x.packages.known).map(S) };
+    g.types = A(x.types).map(newType); g.boxes = A(x.boxes).map(b => newBox(b, lang)); g.nodes = A(x.nodes).map(n => newNode(n, lang));
+    g.edges = A(x.edges).filter(e => e?.from && e?.to).map(e => ({ id: S(e.id) || uid('e_'), from: { node: S(e.from.node), port: S(e.from.port) }, to: { node: S(e.to.node), port: S(e.to.port) } }));
+    const ids = new Set(); for (const i of [...g.nodes, ...g.boxes, ...g.types, ...g.edges]) { if (!/^[\w-]{1,60}$/.test(i.id) || ids.has(i.id)) { if (!g.nodes.includes(i)) i.id = uid('x_'); else if (ids.has(i.id)) i.id = uid('n_'); else i.id = i.id.replace(/[^\w-]/g, '_').slice(0, 60); } ids.add(i.id); }
+    if (old) {                              // version 1: a module box was a file. Now the file tag says so, and the box is only a group (or a Julia module)
+      reparent(g); const path = i => chain(g, i).filter(b => b.kind === 'module').map(b => snake(b.name)).reverse().join('/');
+      for (const b of g.boxes) if (b.kind === 'class') b.file = (path(b) || 'core') + EXT[lang];
+      for (const n of g.nodes) if (!classOf(g, n) || lang === 'julia') n.file = (path(classOf(g, n) || n) || 'core') + EXT[lang];
+      for (const b of g.boxes) if (b.kind === 'module') { b.kind = 'group'; b.lang = ''; }
+    }
+    placeTypes(g); reparent(g);
+    if (!inner) { g.proposals = A(x.proposals).filter(p => p && Array.isArray(p.ops)).map(p => ({ id: S(p.id) || uid('p_'), by: S(p.by), summary: S(p.summary), ops: clone(p.ops) })); try { if (x.baseline?.graph) g.baseline = { name: S(x.baseline.name), at: N(x.baseline.at, 0), graph: normalize(x.baseline.graph, true) }; } catch { g.baseline = null; } }
+    return g;
+  }
+  function pack(g) {                       // drop empty fields for storage; normalize puts them back
+    const thin = v => Array.isArray(v) ? v.map(thin) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k === 'python' || (k === 'decorators' && x && !v.methods) || !(x === '' || x === null || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && !Object.keys(x).length)) && k !== 'parent').map(([k, x]) => [k, k === 'args' ? x : thin(x)])) : v;
+    const { proposals, baseline, ...rest } = g; return { ...thin(rest), nodes: thin(g.nodes), ...(proposals.length ? { proposals } : {}), ...(baseline ? { baseline: { name: baseline.name, at: baseline.at, graph: pack(baseline.graph) } } : {}) };
+  }
+  function placeTypes(g) {                 // types without a position go in a row under everything else
+    const un = g.types.filter(t => t.x === null || t.y === null); if (!un.length) return; const all = [...g.boxes.map(b => ({ x: b.x, b: b.y + b.h })), ...g.nodes.map(n => ({ x: n.x, b: n.y + sizeOf(g, n).h })), ...g.types.filter(t => t.x !== null).map(t => ({ x: t.x, b: t.y + typeH(t) }))];
+    let x0 = all.length ? Math.min(...all.map(i => i.x)) : 0, y = all.length ? Math.max(...all.map(i => i.b)) + 50 : 0, x = x0, h = 0; for (const t of un) { if (x > x0 + 1300) { x = x0; y += h + 24; h = 0; } t.x = x; t.y = y; x += TYPE_W + 24; h = Math.max(h, typeH(t)); }
+  }
+
+  // ================= edit commands: used by the agent, the page's Claude button and proposals =================
+  const pick = (g, ref) => { const s = S(ref), c = g.nodes.filter(n => n.id === s || n.name === s || (classOf(g, n) && classOf(g, n).name + '.' + n.name === s)); if (c.length === 1) return c[0]; const e = c.find(n => n.id === s); if (e) return e; throw new Error(c.length ? `“${s}” matches ${c.length} functions; use an id: ${c.map(n => n.id).join(', ')}` : `No function called “${s}”`); };
+  const pickType = (g, ref) => g.types.find(t => t.id === ref || t.name === ref) || g.boxes.find(b => b.kind === 'class' && (b.id === ref || b.name === ref)) || (() => { throw new Error(`No type called “${S(ref)}”`); })();
+  const pickMethod = (g, n, ref) => { if (!ref) return n.methods[0]; const m = n.methods.find(m => m.id === ref || sigText(g, n, m) === ref) || n.methods[+ref - 1]; if (!m) throw new Error(`${n.name} has no method “${ref}”`); return m; };
+  const portRef = (g, s, out) => { const [f, p] = S(s).split(/\.(?=[^.]*$)/), n = pick(g, f); for (const m of n.methods) { const q = (out ? m.outputs : inputsOf(g, n, m)).find(x => x.name === p || x.id === p); if (q) return { node: n.id, port: q.id }; } throw new Error(`${n.name} has no ${out ? 'output' : 'input'} “${p}”`); };
+  const mergePorts = (old, next, pre) => next.map(q => newPort(pre, { ...q, id: q.id || old.find(o => o.name === q.name)?.id }));
+  function outlineFrom(g, list, m) {       // agents write calls by function name; turn them into links
+    return A(list).map(q => { if (typeof q === 'string') q = { text: q }; const s = newStep({ ...q, body: [], orelse: [] }); if (q.call) { const t = pick(g, q.call); s.call = t.id; if (s.kind === 'step') s.kind = 'call'; if (!m.calls.some(c => c.node === t.id)) m.calls.push({ node: t.id }); const ok = new Set(t.methods.flatMap(x => inputsOf(g, t, x).map(p => p.name))); for (const k of Object.keys(s.args)) if (!ok.has(k)) throw new Error(`${t.name} has no input “${k}”`); } s.body = outlineFrom(g, q.body, m); s.orelse = outlineFrom(g, q.orelse, m); return s; });
+  }
+  const OPS = {
+    set_description(g, o) { if (o.type) { pickType(g, o.type).description = S(o.description); return; } const n = pick(g, o.function); if (o.method) pickMethod(g, n, o.method).description = S(o.description); else n.description = S(o.description); },
+    set_outline(g, o) { const n = pick(g, o.function), m = pickMethod(g, n, o.method); m.outline = outlineFrom(g, o.outline, m); steps(m.outline, s => { if (s.call) autoArgs(g, n, m, s); }); },
+    add_function(g, o) {
+      const lang = L(o.language) || (/\.jl$/.test(o.file) ? 'julia' : /\.py$/.test(o.file) ? 'python' : g.language); if (!o.name) throw new Error('A function needs a name');
+      const box = o.class ? g.boxes.find(b => b.kind === 'class' && (b.name === o.class || b.id === o.class)) : null; if (o.class && !box) throw new Error(`No class called “${o.class}”`);
+      const n = newNode({ ...o, methods: undefined, id: o.id, outline: [], calls: [], lang }, lang);
+      if (box) { const inside = g.nodes.filter(x => classOf(g, x) === box), y = Math.max(box.y + 44, ...inside.map(x => x.y + sizeOf(g, x).h + 14)); n.x = box.x + 25; n.y = y; box.w = Math.max(box.w, NODE_W + 50); box.h = Math.max(box.h, y + 260 - box.y); }
+      else { const s = [...g.nodes, ...g.boxes, ...g.types]; n.x = s.length ? Math.max(...s.map(i => i.x + sizeOf(g, i).w)) + 60 : 0; n.y = s.length ? Math.min(...s.map(i => i.y)) + g.nodes.filter(x => x.x === n.x).length * 40 : 0; const col = g.nodes.filter(x => Math.abs(x.x - n.x + NODE_W + 60) < 5 && !x.parent); if (col.length && col.length < 4 && col.every(x => x.fresh)) { n.x = col[0].x; n.y = Math.max(...col.map(x => x.y + sizeOf(g, x).h)) + 30; } }
+      g.nodes.push(n); reparent(g); if (o.calls) o.calls.forEach(c => OPS.add_call(g, { function: n.id, call: c })); if (o.outline) OPS.set_outline(g, { function: n.id, outline: o.outline });
+    },
+    update_function(g, o) { const n = pick(g, o.function), m = pickMethod(g, n, o.method); if (o.name) n.name = S(o.name); if (o.description !== undefined) n.description = S(o.description); if (o.inputs) m.inputs = mergePorts(m.inputs, o.inputs, 'i'); if (o.outputs) m.outputs = mergePorts(m.outputs, o.outputs, 'o'); for (const k of ['errors', 'tests', 'params']) if (o[k]) m[k] = A(o[k]).map(S); if (o.decorators) n.decorators = A(o.decorators).map(S); prune(g); },
+    add_method(g, o) { const n = pick(g, o.function); n.methods.push(newMethod({ ...o, outline: [], calls: [], id: undefined, status: '' })); if (o.outline) OPS.set_outline(g, { function: n.id, method: n.methods.at(-1).id, outline: o.outline }); },
+    add_type(g, o) { if (!o.name) throw new Error('A type needs a name'); g.types.push(newType({ ...o, lang: o.language || o.lang, x: null, y: null })); placeTypes(g); },
+    update_type(g, o) { const t = pickType(g, o.type); for (const k of ['name', 'description', 'super', 'target', 'file']) if (o[k] !== undefined) t[k] = S(o[k]); if (o.fields) t.fields = A(o.fields).map(newField); if (o.values) t.values = A(o.values).map(S); if (o.params) t.params = A(o.params).map(S); },
+    connect(g, o) { const from = portRef(g, o.from, true), to = portRef(g, o.to, false), why = canConnect(g, from, to); if (why) throw new Error(why); g.edges = g.edges.filter(e => !(e.to.node === to.node && e.to.port === to.port)); g.edges.push({ id: uid('e_'), from, to }); },
+    disconnect(g, o) { const to = portRef(g, o.to, false), k = g.edges.length; g.edges = g.edges.filter(e => !(e.to.node === to.node && e.to.port === to.port)); if (k === g.edges.length) throw new Error(`Nothing is connected to ${o.to}`); },
+    add_call(g, o) { const n = pick(g, o.function), t = pick(g, o.call), m = pickMethod(g, n, o.method); if (!m.calls.some(c => c.node === t.id)) m.calls.push({ node: t.id }); },
+    remove_call(g, o) { const n = pick(g, o.function), t = pick(g, o.call), m = pickMethod(g, n, o.method); m.calls = m.calls.filter(c => c.node !== t.id); steps(m.outline, s => { if (s.call === t.id) { s.kind = 'step'; s.text = s.text || `was a call to ${t.name}`; s.call = ''; } }); },
+    set_file(g, o) { if (o.type) pickType(g, o.type).file = S(o.file); else { const n = pick(g, o.function); if (o.method) pickMethod(g, n, o.method).file = S(o.file); else n.file = S(o.file); } },
+    remove(g, o) { if (o.type) { const t = pickType(g, o.type); g.types = g.types.filter(x => x !== t); g.boxes = g.boxes.filter(x => x !== t); } else { const n = pick(g, o.function); g.nodes = g.nodes.filter(x => x !== n); } prune(g); }
+  };
+  function apply(g, ops) {                 // returns a new graph, or throws and changes nothing. New type errors are refused.
+    const h = clone(g), before = new Set(validate(g).filter(p => p.level === 'error').map(p => p.msg));
+    for (const o of A(ops)) { if (!OPS[o?.op]) throw new Error(`Unknown command “${o?.op}”`); OPS[o.op](h, o); }
+    reparent(h); const bad = validate(h).filter(p => p.level === 'error' && !before.has(p.msg)); if (bad.length) throw new Error('This would break the graph: ' + bad.slice(0, 5).map(p => p.msg).join('; ')); return h;
+  }
+  const withProposals = g => { let h = g; for (const p of g.proposals) { try { h = apply(h, p.ops); } catch { /* shown as stale in the page */ } } return h; };
+  const describeOp = o => { const who = o.function || o.type || o.name || o.to || ''; return ({ set_description: `Describe ${who}: ${o.description}`, set_outline: `Outline ${who} (${A(o.outline).length} steps)`, add_function: `Add function ${o.name}(${A(o.inputs).map(p => p.name + ': ' + p.type).join(', ')})`, update_function: `Change ${who}: ${Object.keys(o).filter(k => !['op', 'function', 'method'].includes(k)).join(', ')}`, add_method: `Add a method to ${who}: (${A(o.inputs).map(p => p.type).join(', ')})`, add_type: `Add type ${o.name}`, update_type: `Change type ${who}`, connect: `Connect ${o.from} → ${o.to}`, disconnect: `Disconnect ${o.to}`, add_call: `Let ${who} call ${o.call}`, remove_call: `Stop ${who} calling ${o.call}`, set_file: `Put ${who} in ${o.file}`, remove: `Remove ${who}` })[o.op] || o.op; };
+
+  function convert(g, lang) {              // a copy in the other language, plus what needs redesigning
+    const h = clone(g), notes = [], from = other(lang), swap = f => f.replace(/\.(py|jl)$/, EXT[lang]); h.uuid = uuid(); h.name = g.name + (lang === 'julia' ? ' (Julia)' : ' (Python)'); h.language = lang; h.proposals = []; h.baseline = null; h.packages = null;
+    for (const n of h.nodes) { if (n.lang !== from && langOf(g, n) !== from) continue; n.lang = lang; n.file = swap(n.file); n.methods.forEach(m => { m.file = lang === 'python' ? '' : swap(m.file); m.status = ''; }); if (n.decorators.length) { notes.push(`${n.name}: dropped ${n.decorators.join(', ')}`); n.decorators = []; } if (n.methods.length > 1 && lang === 'python') notes.push(`${n.name}: ${n.methods.length} methods become typing overloads with one shared body`); }
+    for (const b of h.boxes) if (b.kind === 'class') { b.lang = lang; b.file = swap(b.file); b.decorators = null; if (lang === 'julia') notes.push(`${b.name}: becomes a mutable struct with functions that take it as their first argument`); if (b.super && lang === 'julia') notes.push(`${b.name}: inherits from ${b.super}, which Julia only allows if that is abstract`); } else if (b.kind === 'module' && lang === 'python') { notes.push(`${b.name}: Julia module box became a group. Use file tags instead`); b.kind = 'group'; b.lang = ''; }
+    for (const t of h.types) { if (t.lang === from) t.lang = lang; t.file = swap(t.file); t.decorators = null; } h.externals.length && notes.push(`External types to replace: ${h.externals.join(', ')}`); reparent(h); return { graph: h, notes };
+  }
+
+  // ================= example =================
+  function example() {
+    const p = (id, name, type) => ({ id, name, type });
+    return normalize({ version: 2, name: 'Resonator fit', language: 'python', description: 'Example project. Measure a resonator with a network analyzer, find its resonances and fit each one.',
+      types: [{ id: 't_spec', name: 'Spectrum', description: 'Complex transmission against frequency.', fields: [p('', 'freqs_hz', 'array[float, 1]'), p('', 's21', 'array[complex, 1]')], x: 0, y: 590 }, { id: 't_model', kind: 'abstract', name: 'LineShape', description: 'Any model a dip can be fitted with.', x: 290, y: 590 }, { id: 't_lor', name: 'Lorentzian', super: 'LineShape', description: 'Symmetric dip.', fields: [p('', 'f0_hz', 'float'), p('', 'kappa_hz', 'float')], x: 580, y: 560 }, { id: 't_fano', name: 'Fano', super: 'LineShape', description: 'Asymmetric dip.', fields: [p('', 'f0_hz', 'float'), p('', 'kappa_hz', 'float'), p('', 'phase', 'float')], x: 580, y: 670 }],
+      boxes: [{ id: 'b_vna', kind: 'class', name: 'NetworkAnalyzer', description: 'A connected vector network analyzer.', file: 'instruments.py', x: 0, y: 0, w: 340, h: 500, fields: [p('', 'address', 'str'), p('', 'timeout_s', 'float')] }, { id: 'b_fit', kind: 'group', name: 'Peak finding and fitting', description: 'Everything here must work on synthetic data, without hardware.', x: 400, y: 0, w: 1120, h: 500 }],
+      nodes: [{ id: 'n_conf', name: 'configure', description: 'Set the output power and averaging count.', inputs: [p('i1', 'power_dbm', 'float'), p('i2', 'averages', 'int')], outputs: [p('o1', 'ready', 'bool')], errors: ['TimeoutError'], x: 25, y: 44 },
+        { id: 'n_acq', name: 'acquire', description: 'Sweep the frequency range once and return the complex trace.', inputs: [p('i1', 'ready', 'bool'), p('i2', 'start_hz', 'float'), p('i3', 'stop_hz', 'float'), p('i4', 'points', 'int')], outputs: [p('o1', 'trace', 'Spectrum')], errors: ['ValueError', 'TimeoutError'], tests: ['returns exactly `points` samples', 'start_hz >= stop_hz raises ValueError'], x: 25, y: 252 },
+        { id: 'n_find', name: 'find_dips', file: 'analysis/peaks.py', description: 'Return the index of each dip in |S21| deeper than the threshold.', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'min_depth_db', 'float')], outputs: [p('o1', 'dips', 'list[index]')], errors: ['NoDipFound'], tests: ['finds 3 dips in a synthetic 3-resonator trace', 'a flat trace raises NoDipFound'], x: 430, y: 60 },
+        { id: 'n_one', name: 'fit_one', file: 'analysis/fitting.py', description: 'Fit the best line shape to a window around one dip.', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dip', 'index')], outputs: [p('o1', 'shape', 'LineShape')], tests: ['recovers f0 to within 1 kHz on synthetic data'], x: 800, y: 60 },
+        { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
+      edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
+  }
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, NODE_W, TYPE_W, PRIM, CONTAINER, JLABS, PYKW, JLKW, PYEXC, JLEXC, EXT, snake, pascal, uid, clone, other, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, includeOrder, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+})();
+if (typeof module !== 'undefined') module.exports = CG;

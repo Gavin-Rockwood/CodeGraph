@@ -1,0 +1,343 @@
+// The MCP tools: their schemas and what they do. Nothing here knows about stdio or HTTP.
+const fs = require('fs'), path = require('path');
+const { McpServer, fromJsonSchema } = require('@modelcontextprotocol/server');
+const { CG, openStore, realPath } = require('./store.js');
+const { version } = require('./package.json');
+
+const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it.
+1. If there is no graph yet, call start_project (from "code" for an existing codebase, "blank" for a new one).
+2. Call get_overview, then get_function for detail.
+3. Design with the add_* tools and set_outline.
+4. Changes are normally proposals. The person accepts or rejects them in the editor (they run \`codegraph\` in the project folder).
+5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the "# node" comment, then call check_code.
+Never edit graph.json directly.`;
+
+// ---------- which folder ----------
+// An explicit folder wins, then the environment, then the nearest folder above with a graph.json.
+function resolveRoot(explicit, env = process.env, cwd) {
+  if (cwd === undefined) { try { cwd = process.cwd(); } catch { cwd = path.parse(__dirname).root; } }
+  const given = explicit || env.CODEGRAPH_ROOT || env.CLAUDE_PROJECT_DIR;
+  if (given) return path.resolve(cwd, given);
+  for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
+    if (fs.existsSync(path.join(dir, 'graph.json'))) return dir;
+    if (path.dirname(dir) === dir) return path.resolve(cwd);
+  }
+}
+
+// `root` changes when a tool opens another project, unless the server is pinned.
+const createState = ({ root, pinned = false, apply = false }) => ({ root: path.resolve(root), pinned, apply });
+
+// ---------- schemas ----------
+// Kept plain, because clients pass them on to many model providers: no $ref, no anyOf,
+// string-only enums with no empty values, and properties on every object.
+const str = description => ({ type: 'string', ...(description ? { description } : {}) });
+const oneOf = (values, description) => ({ type: 'string', enum: values, ...(description ? { description } : {}) });
+const list = items => ({ type: 'array', items });
+const object = (properties, required = [], description) => ({ type: 'object', ...(description ? { description } : {}), properties, ...(required.length ? { required } : {}) });
+
+const strs = list(str());
+const port = list(object({ name: str(), type: str(), default: str(), kw: { type: 'boolean' }, star: oneOf(['*', '**'], '* or ** for a variadic parameter. Leave out for a normal one') }, ['name', 'type']));
+
+// A step holds more steps. Two levels of nesting are written out; deeper is accepted too.
+function stepSchema(depth) {
+  const properties = {
+    kind: oneOf(['step', 'call', 'if', 'for', 'while', 'return']),
+    text: str('Plain logic, a condition, or what is returned'),
+    call: str('For kind "call": the function called'),
+    args: list(object({ input: str('Input name of the called function'), value: str('Variable passed to it') }, ['input', 'value'])),
+    out: str('Names that receive the result')
+  };
+  if (depth > 0) {
+    properties.body = list(stepSchema(depth - 1));
+    properties.orelse = list(stepSchema(depth - 1));
+  }
+  return object(properties);
+}
+const step = {
+  ...list(stepSchema(2)),
+  description: 'Steps in order. A step is {text} for plain logic, {kind:"call", call:"function name", args:[{input, value}], out:"names"} for a call, {kind:"for"|"while"|"if", text:"condition", body:[steps], orelse:[steps]}, or {kind:"return", text}. body and orelse may nest more deeply than shown.'
+};
+
+const F = str('Function name, Class.method, or node id'), M = str('Which method, when a function has several: its id or number');
+const summary = str('One line telling the person why');
+const FILE = str('A file, relative to the package’s source folder as shown by get_overview: analysis/fit.py, not mypackage/analysis/fit.py (Julia: relative to src/)');
+
+// name: [description, arguments, required, overwrites something]
+const EDITS = {
+  set_description: ['Write what a function or type does. Describe intended behaviour, not implementation. If you derived it from code that looks wrong, say so in the summary.', { function: F, type: str('Type name, instead of a function'), method: M, description: str() }, ['description'], true],
+  set_outline: ['Lay out a function’s internal steps and the project functions it calls. Calls are type-checked and added to its call list.', { function: F, method: M, outline: step }, ['function', 'outline'], true],
+  add_function: ['Add a function node.', { name: str(), description: str(), language: oneOf(['python', 'julia']), file: FILE, class: str('Class to add it to'), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, calls: strs, outline: step }, ['name', 'description'], false],
+  update_function: ['Change a function’s name, inputs, outputs, errors, tests or type parameters. Lists replace the old list.', { function: F, method: M, name: str(), inputs: port, outputs: port, errors: strs, tests: strs, params: strs }, ['function'], true],
+  add_method: ['Add another method (overload) to a function.', { function: F, description: str(), inputs: port, outputs: port, params: strs, file: FILE, outline: step }, ['function', 'inputs'], false],
+  add_type: ['Add a data type.', { name: str(), kind: oneOf(['record', 'abstract', 'enum', 'alias']), description: str(), super: str(), params: strs, fields: port, values: strs, target: str(), file: FILE, language: oneOf(['python', 'julia'], 'Leave out for a type used by both languages') }, ['name', 'kind'], false],
+  connect: ['Connect an output to an input with a typed data arrow.', { from: str('function.output'), to: str('function.input') }, ['from', 'to'], true],
+  disconnect: ['Remove the arrow into an input.', { to: str('function.input') }, ['to'], true],
+  add_call: ['Allow a function to call another.', { function: F, method: M, call: F }, ['function', 'call'], false],
+  remove_call: ['Stop a function calling another.', { function: F, method: M, call: F }, ['function', 'call'], true],
+  set_file: ['Choose which file a function, method or type lives in.', { function: F, type: str(), method: M, file: FILE }, ['file'], true],
+  remove: ['Remove a function or type.', { function: F, type: str() }, [], true]
+};
+
+// Edits with no tool of their own that propose_changes still takes.
+const EXTRA_OPS = { update_type: ['', {}, ['type'], true] };
+
+function toolDefs({ apply = false, pinned = false } = {}) {
+  const reader = (name, description, properties = {}, required = []) => ({ name, description, inputSchema: object(properties, required), annotations: { readOnlyHint: true, openWorldHint: false } });
+  const writer = (name, description, inputSchema, destructive) => ({ name, description, inputSchema, annotations: { readOnlyHint: false, destructiveHint: destructive, openWorldHint: false } });
+  const note = apply ? '' : ' Creates a proposal the person accepts or rejects.';
+
+  const union = Object.assign({}, ...Object.values(EDITS).map(([, properties]) => properties));
+  const item = object({ op: oneOf([...Object.keys(EDITS), ...Object.keys(EXTRA_OPS)], 'Which edit'), ...union }, ['op']);
+
+  const start = {
+    ...(pinned ? {} : { path: str('Absolute path of an existing folder. Defaults to the current project folder') }),
+    from: oneOf(['code', 'blank'], 'code: build the graph from the Python or Julia code. blank: start empty'),
+    language: oneOf(['python', 'julia'], 'For a blank project'),
+    name: str('Project name')
+  };
+
+  return [
+    reader('get_overview', 'List files, functions with signatures, types and flows. Start here.', { file: { ...FILE, description: 'Only this file. ' + FILE.description } }),
+    reader('get_function', 'Full detail of one function: description, methods, outline, calls, callers, arrows and file.', { function: F }, ['function']),
+    reader('get_problems', 'Problems in the graph, and structural review findings.'),
+    reader('check_code', 'Compare the code on disk with the graph.'),
+    reader('next_function', 'The next function to implement, in dependency order.'),
+    ...Object.entries(EDITS).map(([name, [description, properties, required, destructive]]) =>
+      writer(name, description + note, object({ ...properties, summary }, required), apply && destructive)),
+    writer('propose_changes', 'Several changes as one proposal, applied together. Each item is {op: "<any edit command name>", ...its arguments}.', object({ ops: list(item), summary }, ['ops', 'summary']), apply),
+    writer('start_project', 'Create graph.json for a codebase that has none, then work on it.', object(start, ['from']), false),
+    ...(pinned ? [] : [writer('open_project', 'Switch to another folder that already has a graph.json.', object({ path: str('Absolute path of the folder') }, ['path']), false)])
+  ];
+}
+
+// ---------- arguments ----------
+const TEXT_ARGS = new Set(['description', 'summary']);   // an empty string means something in these
+
+// Some models send omitted arguments as null or "". Treat those as left out.
+function clean(args, required) {
+  const out = {};
+  for (const [k, v] of Object.entries(args || {})) {
+    if (v === null || v === undefined) continue;
+    if (v === '' && !required.includes(k) && !TEXT_ARGS.has(k)) continue;
+    out[k] = v;
+  }
+  const missing = required.filter(k => !(k in out));
+  if (missing.length) throw new Error(`Missing argument: ${missing.join(', ')}`);
+  return out;
+}
+
+// The schema lists call arguments as [{input, value}]; the graph keeps {input: value}.
+const fixSteps = steps => !Array.isArray(steps) ? steps : steps.map(s => {
+  if (!s || typeof s !== 'object') return s;
+  const out = { ...s };
+  if (Array.isArray(s.args)) out.args = Object.fromEntries(s.args.filter(a => a?.input).map(a => [a.input, a.value]));
+  if (s.body) out.body = fixSteps(s.body);
+  if (s.orelse) out.orelse = fixSteps(s.orelse);
+  return out;
+});
+
+function cleanOp(name, args) {
+  const spec = EDITS[name] || EXTRA_OPS[name];
+  const out = clean(args, spec ? spec[2] : []);
+  if (out.outline) out.outline = fixSteps(out.outline);
+  return out;
+}
+
+// ---------- file paths ----------
+// Graph file tags are relative to the source folder, but models often give project paths.
+// This returns the tag for what was given, finding the source folder the way sync does.
+function fileTag(root, g, given, language) {
+  let file = String(given).replace(/\\/g, '/');
+  if (!file) return file;
+  const outside = () => new Error(`“${given}” is outside the project. Give a path inside the project, relative to the package’s source folder`);
+  if (file.split('/').includes('..')) throw outside();
+
+  const absolute = path.isAbsolute(file) || /^[A-Za-z]:\//.test(file);
+  if (absolute) {
+    const base = [root, realPath(root)].map(r => r.replace(/\\/g, '/').replace(/\/*$/, '/')).find(r => file.startsWith(r));
+    if (!base) throw outside();
+    file = file.slice(base.length);
+  }
+  file = file.split('/').filter(part => part && part !== '.').join('/');
+
+  const lang = /\.jl$/.test(file) ? 'julia' : /\.py$/.test(file) ? 'python' : language;
+  // A path the graph already uses means what it says, such as a real demo/demo/ folder.
+  if (!absolute) {
+    const tags = new Set([...g.nodes.flatMap(n => [n.file, ...n.methods.map(m => m.file)]), ...g.types.map(t => t.file), ...g.boxes.map(b => b.file)].filter(Boolean));
+    if (tags.has(file) || tags.has(file + CG.EXT[lang])) return file;
+  }
+  const pkg = CG.pkgOf(g), pydir = g.packages?.pydir ?? pkg;
+  // With the package in src/, its import name is as likely to be given as its folder.
+  const prefixes = lang === 'julia' ? ['src'] : !pydir ? [] : [pydir, ...(path.posix.basename(pydir) === pkg ? [pkg] : [])];
+  const prefix = prefixes.find(p => file.startsWith(p + '/'));
+  return prefix ? file.slice(prefix.length + 1) : file;
+}
+
+// The language of the thing an edit puts in a file, for a name without an extension.
+function opLanguage(g, o) {
+  if (o.language === 'python' || o.language === 'julia') return o.language;
+  const type = o.type && [...g.types, ...g.boxes].find(t => t.id === o.type || t.name === o.type);
+  if (type) return type.lang || g.language;
+  const n = o.function && g.nodes.find(n => n.id === o.function || n.name === o.function);
+  return n ? CG.langOf(g, n) : g.language;
+}
+
+// ---------- what the tools do ----------
+const ports = l => l.map(p => `${p.star || ''}${p.name}: ${CG.canon(p.type)}${p.default ? ' = ' + p.default : ''}`).join(', ');
+const sig = (g, n, m) => `${CG.classOf(g, n) ? CG.classOf(g, n).name + '.' : ''}${n.name}(${ports(m.inputs)}) -> (${ports(m.outputs)})`;
+
+function findFunction(g, ref) {
+  const n = g.nodes.find(n => n.id === ref || n.name === ref || (CG.classOf(g, n) && CG.classOf(g, n).name + '.' + n.name === ref));
+  if (!n) throw new Error(`No function called “${ref}”`);
+  return n;
+}
+
+function overview(g, file) {
+  const byFile = {};
+  for (const { n, m } of CG.units(g)) {
+    const about = n.description ? ' - ' + n.description.split('\n')[0].slice(0, 140) : '';
+    (byFile[CG.fileOf(g, n, m)] ||= []).push(`${sig(g, n, m)} [${n.id}] ${m.status || 'not started'}${about}`);
+  }
+  const types = g.types.map(t => `${t.name} (${t.kind}${t.super ? ' <: ' + t.super : ''}): ${t.kind === 'enum' ? t.values.join(', ') : t.kind === 'alias' ? t.target : ports(t.fields.map(f => ({ ...f, star: '' })))}`);
+  const files = Object.entries(byFile).filter(([f]) => !file || f === file).map(([f, l]) => `## ${f}\n${l.join('\n')}`);
+  return `${g.name}: ${g.description}\n\n${files.join('\n\n')}\n\n## Types\n${types.join('\n')}`;
+}
+
+function functionDetail(g, ref) {
+  const n = findFunction(g, ref);
+  const methods = n.methods.map(m => ({
+    id: m.id, signature: sig(g, n, m), description: m.description, file: CG.fileOf(g, n, m), status: m.status || 'not started', errors: m.errors, tests: m.tests,
+    mayCall: m.calls.map(c => CG.nodeOf(g, c.node)).map(t => ({ name: t.name, id: t.id, signature: sig(g, t, t.methods[0]) })),
+    outline: CG.outlineLines(g, n, m)
+  }));
+  const arrows = g.edges.filter(e => e.from.node === n.id || e.to.node === n.id).map(e => {
+    const p = CG.findPort(g, e.from), q = CG.findPort(g, e.to);
+    return `${p.n.name}.${p.p.name} -> ${q.n.name}.${q.p.name}`;
+  });
+  const calledBy = g.nodes.filter(x => x.methods.some(m => m.calls.some(c => c.node === n.id))).map(x => x.name);
+  return JSON.stringify({ id: n.id, name: n.name, language: CG.langOf(g, n), class: CG.classOf(g, n)?.name, description: n.description, methods, calledBy, arrows }, null, 2);
+}
+
+function problems(g) {
+  const found = CG.validate(g), review = CG.review(g);
+  const lines = a => a.join('\n') || 'none';
+  return `Errors:\n${lines(found.filter(x => x.level === 'error').map(x => '- ' + x.msg))}\n\nUnfinished:\n${lines(found.filter(x => x.level === 'note').slice(0, 100).map(x => '- ' + x.msg))}\n\nReview:\n${lines(review.map(x => `- ${x.kind}: ${x.msg}`))}`;
+}
+
+// The current project, or a message telling the model how to get one.
+function project(state) {
+  const store = openStore(state.root);
+  if (!store.exists()) throw new Error(`There’s no graph.json in ${state.root}. Call start_project to create one here${state.pinned ? '' : ', or open_project with the path of a folder that has one'}.`);
+  return store;
+}
+
+// Load, change and save with nothing in between, because other processes share the file.
+function change(state, ops, why) {
+  const store = project(state), g = store.load();
+  const view = CG.withProposals(g);
+  ops = ops.map(o => o.file === undefined ? o : { ...o, file: fileTag(store.root, view, o.file, opLanguage(view, o)) });
+  if (state.apply) {
+    // Apply to the graph itself, so waiting proposals aren't silently accepted along with this.
+    let after;
+    try { after = CG.apply(g, ops); }
+    catch (e) {
+      try { CG.apply(view, ops); } catch { throw e; }
+      throw new Error(`${e.message}. This builds on a proposal the person hasn’t accepted yet`);
+    }
+    store.save(after);
+    return 'Done.';
+  }
+  CG.apply(view, ops);   // refuse what couldn't be accepted
+  g.proposals.push({ id: CG.uid('p_'), by: 'agent', summary: why || ops.map(CG.describeOp).join('; ').slice(0, 200), ops });
+  store.save(g);
+  return `Proposed (${g.proposals.length} waiting). The person will accept or reject it in the editor.`;
+}
+
+function folderArgument(p) {
+  if (!path.isAbsolute(p)) throw new Error(`Give an absolute path, not “${p}”`);
+  if (!fs.existsSync(p) || !fs.statSync(p).isDirectory()) throw new Error(`There’s no folder at ${p}`);
+  return path.resolve(p);
+}
+
+function openProject(state, args) {
+  const { path: target } = clean(args, ['path']);
+  const store = openStore(folderArgument(target));
+  if (!store.exists()) throw new Error(`There’s no graph.json in ${store.root}. Use start_project with this path to create one`);
+  const g = store.load();
+  state.root = store.root;
+  return `Opened ${g.name} in ${store.root}.`;
+}
+
+function startProject(state, args) {
+  const a = clean(args, ['from']);
+  if (!['code', 'blank'].includes(a.from)) throw new Error('from must be "code" or "blank"');
+  if (a.language && !['python', 'julia'].includes(a.language)) throw new Error('language must be "python" or "julia"');
+  const store = openStore(folderArgument(!state.pinned && a.path ? a.path : state.root));
+  if (store.exists()) throw new Error(`${store.root} already has a graph.json.${state.pinned || store.root === state.root ? ' Call get_overview' : ' Call open_project'}`);
+
+  let done;
+  if (a.from === 'blank') {
+    store.createBlank({ language: a.language, name: a.name });
+    done = `Created a blank project in ${store.root}.`;
+  } else {
+    const { warnings, counts } = store.createFromCode({ name: a.name });
+    done = `Created ${store.file} from the code: ${counts}${warnings.length ? '\nWarnings:\n' + warnings.map(w => '  ' + w).join('\n') : ''}`;
+  }
+  state.root = store.root;
+  return done;
+}
+
+function callTool(state, name, args = {}) {
+  if (name === 'open_project') return openProject(state, args);
+  if (name === 'start_project') return startProject(state, args);
+
+  if (name === 'propose_changes') {
+    const a = clean(args, ['ops']);
+    if (!Array.isArray(a.ops)) throw new Error('ops must be a list of changes');
+    const ops = a.ops.map(o => ({ ...cleanOp(o?.op, o), op: o?.op }));
+    return change(state, ops, a.summary);
+  }
+  if (EDITS[name]) {
+    const { summary: why, ...o } = cleanOp(name, args);
+    return change(state, [{ op: name, ...o }], why);
+  }
+
+  const store = project(state);
+  if (name === 'check_code') {
+    const r = store.check(store.load());
+    const lines = a => a.map(x => '- ' + x).join('\n') || 'none';
+    return `${r.done} of ${r.total} implemented.\n\nDrift:\n${lines(r.errors)}\n\nUnfinished:\n${lines(r.notes)}`;
+  }
+  if (name === 'next_function') {
+    const r = store.check(store.load());
+    const h = store.load(), u = CG.topo(h).order.find(u => r.status[u.id] === '');
+    if (u) return `Next: ${sig(h, u.n, u.m)} in ${CG.fileOf(h, u.n, u.m)}\n\n` + callTool(state, 'get_function', { function: u.n.id });
+    // A function with no code at all has no status. It still needs writing.
+    const absent = CG.units(h).filter(u => r.status[u.id] === undefined).map(u => CG.methodLabel(h, u.n, u.m));
+    if (absent.length) return `Not in the code yet: ${absent.join(', ')}. Ask the person to run \`codegraph sync\` in the project folder (or, in the editor, Code > Write code to disk), then call next_function again.`;
+    return 'Every function is implemented.';
+  }
+
+  const g = CG.withProposals(store.load());
+  if (name === 'get_overview') {
+    const { file } = clean(args, []);
+    return overview(g, file && fileTag(store.root, g, file, g.language));
+  }
+  if (name === 'get_function') return functionDetail(g, clean(args, ['function']).function);
+  if (name === 'get_problems') return problems(g);
+  throw new Error(`Unknown tool ${name}`);
+}
+
+// Accept whatever arrives and check it in the handlers, which are more forgiving than a schema.
+const lenient = { getValidator: () => data => ({ valid: true, data, errorMessage: undefined }) };
+
+function buildServer(state) {
+  const server = new McpServer({ name: 'codegraph', version }, { instructions: INSTRUCTIONS });
+  for (const { name, description, inputSchema, annotations } of toolDefs(state)) {
+    server.registerTool(name, { description, inputSchema: fromJsonSchema(inputSchema, lenient), annotations },
+      async args => ({ content: [{ type: 'text', text: String(callTool(state, name, args)) }] }));
+  }
+  return server;
+}
+
+module.exports = { buildServer, createState, resolveRoot, toolDefs, callTool, INSTRUCTIONS };
