@@ -186,6 +186,12 @@ It waits either by calling the `wait_for_chat` MCP tool in a loop, which works i
 
 ---
 
+## Rebuilds
+
+A rebuild is planned and submitted in the editor (**Plan rebuild**), and there is no command for it. An agent running `codegraph listen` is given the job when you press **Submit to agent**. Without one, tell an agent session "Do the Code Graph rebuild". It uses the [rebuild tools](./mcp-integration#rebuilds), which don't need the editor to be open. The state is kept in `.codegraph/rebuild.json` and `.codegraph/rebuild-source.json`.
+
+---
+
 ## `connect`
 
 ```

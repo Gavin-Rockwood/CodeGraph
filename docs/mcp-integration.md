@@ -121,6 +121,57 @@ Edits are proposals that you accept or reject. With `--apply` they are written d
 
 ---
 
+## Rebuilds
+
+A rebuild is a set of graph edits that you [submit from the editor](./guide#plan-a-rebuild) for an agent to apply to the code. The agent edits the code with its own tools.
+
+| Tool | Arguments | Description |
+|---|---|---|
+| `get_rebuild` | none | The submitted rebuild: your note, the changes to make and the rules for making them. Otherwise it says there is none, that you are still planning, or what the last one did. |
+| `write_rebuild_skeletons` | none | Optional. Runs `sync` for the planned graph, writing the new signatures and placeholder functions. |
+| `finish_rebuild` | `rebuild_id`, `summary`, `reason` (optional) | Checks the code, records the result and answers in the chat. |
+
+`write_rebuild_skeletons` writes files, with or without `--apply`. It refuses if the code already differed from the graph before the rebuild, or if something was renamed and `sync` would add it a second time. The agent then makes the changes by hand. It doesn't delete code.
+
+### How an agent gets the job
+
+- **Attached to the chat:** submitting sends a message, and `wait_for_chat` or `codegraph listen` returns it with the changes. A very long list is cut, and the agent calls `get_rebuild` for the rest.
+- **Not attached:** say "Do the Code Graph rebuild". The agent calls `get_rebuild`, edits the code, then calls `finish_rebuild`. The editor doesn't need to be open.
+
+### What finish_rebuild checks
+
+The code is compared with a copy taken when you submitted, and with the planned graph.
+
+These are always refused, with or without a `reason`:
+
+- a changed file that can't be parsed
+- an added or changed function that is missing or still a placeholder
+
+It also refuses a rebuild that you have taken back.
+
+These are refused unless the call gives a `reason`:
+
+- **Not done as planned:** a planned function whose signature, file or calls differ from the graph, a new call that isn't made, a new type that isn't in the code, or something removed or renamed that is still there
+- **Changed outside the plan:** a function or type heading added, removed or changed that the plan doesn't cover, or other text changed in a file the plan doesn't touch
+
+Callers of functions that were removed, renamed or given new inputs or outputs may change. So may functions at either end of a changed data arrow, and functions that use a changed or removed type. A file the plan doesn't touch may also gain lines that load a new planned file by its file name, such as a Julia `include`.
+
+The agent is told to put such things back, or, if they were necessary or weren't its change, to call again with `reason`. The reason is shown to you with the list.
+
+### Limits of the check
+
+- Data arrows can't be checked in code.
+- A changed function counts as done if it exists and isn't a placeholder, whatever its body does. Only the generator's own placeholder, under a `# node` comment, is recognised as one.
+- A changed type or class isn't checked for its new fields.
+- In files the plan touches, imports, constants and other text outside functions may change freely.
+- Tests, docs, examples and other files the code reader skips aren't checked at all.
+
+### Files
+
+The rebuild is kept in `.codegraph/rebuild.json` in the project folder, and the copy of the code taken at submission in `.codegraph/rebuild-source.json`. The folder ignores itself in git.
+
+---
+
 ## Which folder the server uses
 
 The first of these that applies:

@@ -136,6 +136,20 @@ It waits for messages in one of two ways:
 
 The history is kept in `.codegraph/chat.json` in the project folder. The folder ignores itself in git.
 
+## Planning a rebuild
+
+A rebuild is for reshaping code that already exists: you change the graph, and an agent changes the code for those edits only.
+
+1. Press **Plan rebuild** in the top bar.
+2. Edit the graph as usual. Old connections stay faded beside the new ones, and the panel lists each change.
+3. Press **Submit to agent**. An attached agent gets the job in the chat. Otherwise, tell an agent you have open in the project:
+
+> Do the Code Graph rebuild
+
+When the agent says it is done, the tool checks the code: planned functions must exist, and changes outside the plan need a stated reason. The check has [limits](docs/mcp-integration.md#limits-of-the-check), so review the changes as you would any other.
+
+See [planning a rebuild](docs/guide.md#plan-a-rebuild).
+
 ## Which folder the model works on
 
 The first of these that applies:
@@ -159,7 +173,7 @@ Generated functions carry a `# node` comment. It lets `sync` follow a function t
 - Moving an existing type to another file, and changing one-line Python functions, are left to you.
 - After a move, check the file's imports.
 - In mixed projects, class methods can't be called from the other language.
-- A model can't run `sync`. Run it yourself, or use Code > Write code to disk in the editor, before asking it to implement new functions.
+- A model can't run `sync`, apart from the narrow [`write_rebuild_skeletons`](docs/mcp-integration.md#rebuilds) during a rebuild. Run it yourself, or use Code > Write code to disk in the editor, before asking it to implement new functions.
 - No project is made in your home folder or at the root of a disk.
 - `codegraph` in a subfolder of a project starts a new project for that subfolder.
 - On Windows, if a client's command is a `.cmd` script, `connect` prints the command for you to run.

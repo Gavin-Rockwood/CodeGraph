@@ -29,8 +29,10 @@ header label{display:flex;align-items:center;gap:6px;font-size:13px;color:#b4b7b
 header select{background:#26282c;color:#fff;border:0;border-radius:7px;min-height:36px;padding:0 6px;font-size:14px;color-scheme:dark}
 #codeBtn{background:var(--hot);color:#160700;font-weight:600}header #codeBtn:hover{background:#ff6a26}
 @media(max-width:1150px){#chatBtn .long{display:none}}#chatBtn{display:flex;align-items:center;white-space:pre}#chatDot{width:9px;height:9px;border-radius:50%;border:1.5px solid #8b8f97;margin-right:7px}#chatDot.listening{background:#5ad27f;border-color:#5ad27f}#chatDot.working{background:#eab84b;border-color:#eab84b}#chatCount{background:var(--hot);color:#160700;border-radius:9px;min-width:18px;padding:0 5px;margin-left:6px;font-size:12px;line-height:18px;text-align:center}
+#planBtn{border:1px solid #ffffff40}#planBtn[data-state=planning],#planBtn[data-state=sent]{border-color:var(--hot);color:#ffb18a}#planBtn[data-state=done]{border-color:#5ad27f;color:#8ee6a9}#planBtn.unread::after{content:"";display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:var(--hot)}
 #propBtn{background:#ffffff;color:#101113}header #propBtn:hover{background:#dfe1e5}
-@media(max-width:860px){header{flex-wrap:wrap;gap:2px 4px}header h1{max-width:40vw}#undo,#redo,#findBtn,#chatBtn{order:1;padding:0 8px}header::after{content:"";flex-basis:100%;order:2}header label,#probBtn,#propBtn,header #codeBtn{order:3}header label span{display:none}header select{max-width:102px}#probBtn{margin-left:auto}#probBtn,#propBtn{padding:0 8px}}
+@media(max-width:860px){header{flex-wrap:wrap;gap:2px 4px}header h1{max-width:40vw}#undo,#redo,#findBtn,#chatBtn{order:1;padding:0 8px}header::after{content:"";flex-basis:100%;order:2}header label,#probBtn,#propBtn,header #codeBtn{order:3}header label span{display:none}header select{max-width:102px}#probBtn{margin-left:auto}#probBtn,#propBtn{padding:0 8px}#planBtn{order:1;padding:0 8px}}
+@media(max-width:520px){header{column-gap:2px;padding-inline:4px}header #projBtn{flex:1 1 48px;display:flex;align-items:center;gap:4px;padding:0 4px;overflow:hidden}header h1{max-width:none}#status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}header #planBtn,header #undo,header #redo,header #findBtn,header #chatBtn{padding:0 4px;font-size:14px}}
 </style>
 <header>
   <button class="menu" id="projBtn" aria-haspopup="dialog"><h1 id="title">Loading</h1><span aria-hidden="true">▾</span></button>
@@ -39,7 +41,7 @@ header select{background:#26282c;color:#fff;border:0;border-radius:7px;min-heigh
   <button id="findBtn">Find</button><button id="undo">Undo</button><button id="redo">Redo</button>
   <label><span>View</span><select id="view" aria-label="View"></select></label>
   <label><span>Colour by</span><select id="overlay" aria-label="Colour by"></select></label>
-  <button id="chatBtn" hidden aria-haspopup="dialog"><i id="chatDot" aria-hidden="true"></i><span class="long">Agent </span>Chat<b id="chatCount" hidden></b></button><button id="propBtn" hidden></button><button id="probBtn">No problems</button><button id="codeBtn">Code</button>
+  <button id="planBtn" hidden>Plan rebuild</button><button id="chatBtn" hidden aria-haspopup="dialog"><i id="chatDot" aria-hidden="true"></i><span class="long">Agent </span>Chat<b id="chatCount" hidden></b></button><button id="propBtn" hidden></button><button id="probBtn">No problems</button><button id="codeBtn">Code</button>
 </header>
 
 <style>
@@ -82,6 +84,10 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .node .folded{position:absolute;left:0;right:0;height:24px;min-height:0;border-radius:0;padding:0 12px;text-align:left;background:var(--bg);font:12px/24px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 .node .fold:hover,.node .folded:hover{color:var(--hotink);background:color-mix(in srgb,var(--hot) 12%,var(--bg))}
 .node .open{position:absolute;right:4px;height:24px;min-height:0;padding:0 8px;font-size:12.5px;color:var(--hotink)}.node .open::before{content:"";position:absolute;inset:-8px -4px}
+.node.ghost{opacity:.4;border:2px dashed var(--del);box-shadow:none}.node.ghost.sel{opacity:.85;box-shadow:0 0 0 2px var(--hot)}.node.ghost.hit{opacity:.85;box-shadow:0 0 0 2px var(--chg)}.edit .node.ghost{cursor:pointer}
+.box.ghost{opacity:.4;border-style:dashed}.box.ghost.sel{opacity:.85}.box.ed.ghost .tag,.box.ghost .tag{cursor:pointer}.box.added{--c:var(--add);border-width:2px}.box.changed{--c:var(--chg);border-width:2px}
+.node.ghost *{pointer-events:none}.node.aim{box-shadow:0 0 0 3px var(--hot)}
+.handle{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);border:3px solid var(--hot);box-shadow:0 1px 4px #0006;cursor:grab;touch-action:none;z-index:2}.handle::before{content:"";position:absolute;inset:-8px;border-radius:50%}
 #ghost{position:absolute;border:2px dashed var(--hot);border-radius:10px;pointer-events:none}
 #tools{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;max-width:calc(100% - 20px)}
 #tools button[aria-pressed=true]{background:var(--ink);color:var(--bg)}#tools select{border:0;background:var(--bg);border-radius:6px;min-height:40px;padding:0 6px;font-weight:600}
@@ -106,7 +112,7 @@ main{flex:1;display:flex;min-height:0;position:relative}
 </style>
 <main>
   <div id="stage" tabindex="0" aria-label="Graph canvas">
-    <div id="world"><svg id="halo" aria-hidden="true"></svg><div id="boxes"></div></div><canvas id="wires" aria-hidden="true"></canvas><div id="world2"><div id="nodes"></div><div id="ghost" hidden></div></div>
+    <div id="world"><svg id="halo" aria-hidden="true"></svg><div id="boxes"></div></div><canvas id="wires" aria-hidden="true"></canvas><div id="world2"><div id="nodes"></div><div id="handles"></div><div id="ghost" hidden></div></div>
     <div id="hint" hidden></div>
     <div id="tools" role="toolbar" aria-label="Tools"></div>
     <div id="zoom"><button id="zout" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="zin" aria-label="Zoom in">+</button></div>
@@ -138,6 +144,12 @@ aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mo
 .meth{border:1px solid var(--line);border-radius:9px;padding:4px 12px 14px;margin-top:14px}.meth h4{margin-top:12px;font-family:var(--mono);font-weight:500;overflow-wrap:anywhere}
 .links button{display:block;width:100%;text-align:left;font:13.5px var(--mono);padding:0 8px;overflow:hidden;text-overflow:ellipsis}.links button:hover{background:var(--bg)}
 #closeSide{display:none}.chatrow{margin:0 0 4px}
+#plan .sub{margin-top:4px}#plan .none{color:var(--mute);margin:16px 0 0}#plan h4{margin:16px 0 4px}#plan ul{list-style:none;margin:0;padding:0}
+#plan .changes li{display:flex;align-items:stretch;gap:2px;border-left:3px solid var(--add);margin-bottom:3px}#plan .changes.changed li{border-color:var(--chg)}#plan .changes.moved li{border-color:var(--add)}#plan .changes.removed li{border-color:var(--del);border-left-style:dashed}
+#plan .pick{flex:1;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 8px;border-radius:0 6px 6px 0;font:13.5px/1.35 var(--mono)}#plan .pick small{display:block;color:var(--mute);font:12.5px/1.35 Geist,system-ui,sans-serif}#plan .back{flex:none;align-self:center;min-height:36px;padding:0 8px;font-size:12.5px;color:var(--mute)}#plan .pick:hover,#plan .back:hover{background:var(--bg)}
+#plan .acts{margin-top:10px}#plan>.acts{margin-top:6px}#plan .summary{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}#plan .plain li{font:13px/1.45 var(--mono);overflow-wrap:anywhere;margin-bottom:4px}
+#plan .agent{font-weight:600;margin:0 0 8px}#plan .agent[data-state=working]{color:var(--chg)}#plan .agent[data-state=listening],#plan .agent[data-state=answered]{color:var(--add)}
+#plan .say{display:flex;align-items:center;gap:6px}#plan .say q{flex:1;font-weight:500}#plan .later{color:var(--hotink);font-size:13.5px}
 @media(max-width:860px){aside{position:absolute;left:0;right:0;bottom:0;width:auto;max-height:64%;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0003;padding-top:8px}aside.shut{display:none}#closeSide{display:block;float:right;border:1px solid var(--line)}}
 </style>
   <aside id="side" class="shut" aria-label="Details"></aside>
@@ -191,5 +203,6 @@ dialog h2{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}dialog h3{margin
 <script src="core.js"></script>
 <script src="gen.js"></script>
 <script src="views.js"></script>
+<script src="changes.js"></script>
 <script src="app.js"></script>
 </body></html>

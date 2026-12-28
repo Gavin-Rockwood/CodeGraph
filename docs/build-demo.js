@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 
 const root = path.join(__dirname, '..'), out = path.resolve(process.argv[2] || path.join(__dirname, 'public', 'demo'));
-const EDITOR = ['core.js', 'gen.js', 'views.js', 'app.js'], FILES = ['index.html', ...EDITOR, 'demo.js', 'sample.js'];
+const EDITOR = ['core.js', 'gen.js', 'views.js', 'changes.js', 'app.js'], FILES = ['index.html', ...EDITOR, 'demo.js', 'sample.js'];
 const fail = why => { console.error('Demo build failed: ' + why); process.exit(1); };
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 

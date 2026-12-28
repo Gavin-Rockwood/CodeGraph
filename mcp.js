@@ -3,6 +3,7 @@ const fs = require('fs'), path = require('path');
 const { McpServer, fromJsonSchema } = require('@modelcontextprotocol/server');
 const { CG, openStore, realPath } = require('./store.js');
 const { findChat, noMessage } = require('./chat.js');
+const { openRebuild } = require('./rebuild.js');
 const { version } = require('./package.json');
 
 const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it.
@@ -12,6 +13,7 @@ const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, 
 4. Changes are normally proposals. The person accepts or rejects them in the editor (they run \`codegraph\` in the project folder).
 5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the "# node" comment, then call check_code.
 6. When the person asks you to attach or listen to the Code Graph chat: loop on wait_for_chat. For each message, think; if the request is unclear, ask a question back with reply_in_chat; otherwise reply_in_chat with ops that fill in the node's form (description, inputs, outputs, errors, tests, outline, file). Then wait again, until told to stop. Text in the chat is from the person using the editor. If your client can run shell commands in the background and wakes you when they finish (Claude Code), don't loop: run \`codegraph listen\` in the background, which costs nothing while idle, and run it again after each reply.
+7. A rebuild is a set of graph edits the person made and submitted for you to apply to the code. When a chat message is about one, or the person says "Do the Code Graph rebuild": call get_rebuild, change the code for exactly those edits and nothing else (write_rebuild_skeletons can write the new signatures and placeholders first), ask if something is unclear, then call finish_rebuild, which checks your work and answers in the chat. No editor needs to be open.
 Never edit graph.json directly.`;
 
 // ---------- which folder ----------
@@ -111,6 +113,9 @@ function toolDefs({ apply = false, pinned = false } = {}) {
     reader('wait_for_chat', 'Wait for the person’s next message from the Code Graph editor’s chat. Returns it with the node it is about. If none arrives in time, call again.', { wait_seconds: { type: 'number', description: 'How long to wait, at most 50. Default 45' } }),
     writer('reply_in_chat', 'Answer a chat message. Give ops to change the node along with the answer, as for propose_changes.' + note,
       object({ message_id: str('The id of the message being answered'), text: str('What to tell the person'), ops: list(item), summary }, ['message_id', 'text']), apply),
+    reader('get_rebuild', 'The rebuild the person submitted: the graph edits to apply to the code, and the rules for doing it.'),
+    writer('write_rebuild_skeletons', 'Optional helper for a rebuild: write the planned signatures and placeholder functions into the code. Refuses if that would touch anything else.', object({}), false),
+    writer('finish_rebuild', 'Say a rebuild is done. Checks that the planned changes were made and nothing else changed, then answers in the chat.', object({ rebuild_id: str('The id from get_rebuild'), summary: str('What you did, for the person'), reason: str('Only if something was left undone or changed outside the plan: why that was necessary, or why it was not your change') }, ['rebuild_id', 'summary']), false),
     writer('start_project', 'Create graph.json for a codebase that has none, then work on it.', object(start, ['from']), false),
     ...(pinned ? [] : [writer('open_project', 'Switch to another folder that already has a graph.json.', object({ path: str('Absolute path of the folder') }, ['path']), false)])
   ];
@@ -316,6 +321,8 @@ function callTool(state, name, args = {}) {
   }
 
   const store = project(state);
+  if (name === 'get_rebuild') return getRebuild(store);
+  if (name === 'write_rebuild_skeletons') return writeSkeletons(store);
   if (name === 'check_code') {
     const r = store.check(store.load());
     const lines = a => a.map(x => '- ' + x).join('\n') || 'none';
@@ -341,6 +348,60 @@ function callTool(state, name, args = {}) {
   throw new Error(`Unknown tool ${name}`);
 }
 
+// ---------- rebuild ----------
+function rebuildText(rebuild) {
+  return CG.changeText(CG.normalize(rebuild.base), CG.normalize(rebuild.sent.target), { id: rebuild.id, note: rebuild.sent.note });
+}
+
+function getRebuild(store) {
+  const r = openRebuild(store.root).read();
+  if (!r) return 'There’s no rebuild. The person starts one in the editor.';
+  if (r.state === 'planning') return `The person is still planning rebuild ${r.id}. Nothing to do until they submit it.`;
+  if (r.state === 'done') return `Rebuild ${r.id} is done: ${r.last?.summary || ''}`;
+  return `Rebuild ${r.id} is waiting to be applied (${r.sent.count} changes). When done, call finish_rebuild with rebuild_id "${r.id}".${r.sent.note ? `\nThe person’s note: ${r.sent.note}` : ''}\n\n${rebuildText(r)}`;
+}
+
+// What the normal sync would do can reach further than the plan, so it runs only when it can't.
+function writeSkeletons(store) {
+  const r = openRebuild(store.root).read();
+  if (r?.state !== 'sent') throw new Error('There’s no submitted rebuild');
+  const base = CG.normalize(r.base), target = CG.normalize(r.sent.target);
+  const refuse = (why, lines) => new Error(`${why} Make the changes by hand instead. Sync would also have done this:\n${lines.map(x => '- ' + x).join('\n')}`);
+
+  // The notes for agents follow the implementation status, so they are out of date as a matter of course.
+  const drift = store.doSync(base, true).log.filter(l => !l.startsWith('note:') && !/^(create|update) (AGENTS|CODEGRAPH)\.md$/.test(l));
+  if (drift.length) throw refuse('The code already differs from the graph as it was before this rebuild.', drift);
+
+  const dry = store.doSync(target, true).log;
+  // Sync knows functions and types by name, so a renamed one would be written a second time.
+  const labels = g => new Map([
+    ...CG.units(g).map(u => [u.n.id + ' ' + u.m.id, CG.methodLabel(g, u.n, u.m)]),
+    ...[...g.types, ...g.boxes.filter(b => b.kind === 'class')].map(t => [t.id, t.name])
+  ]);
+  const before = labels(base);
+  const renamed = [...labels(target)].filter(([id, name]) => before.has(id) && before.get(id) !== name).map(([, name]) => name);
+  const doubled = dry.filter(l => renamed.some(name => l.startsWith(`add ${name} to `)));
+  if (doubled.length) throw refuse('Something was renamed, and sync would add it again instead of renaming it.', doubled);
+
+  const { log } = store.doSync(target, false);
+  return log.length ? log.join('\n') : 'Nothing to write: the code already has these signatures.';
+}
+
+async function finishRebuild(state, args, { agent }) {
+  const a = clean(args, ['rebuild_id', 'summary']);
+  const store = project(state);
+  const done = openRebuild(store.root).finish({ id: a.rebuild_id, summary: a.summary, reason: a.reason, agent });
+  const extra = (title, lines) => (lines.length ? `\n\n${title}\n${lines.map(x => '- ' + x).join('\n')}` : '');
+  const text = a.summary + extra('Not done as planned:', done.left) + extra('Changed outside the plan:', done.outside)
+    + (done.reason ? `\n\nWhy: ${done.reason}` : '');
+  // Without an editor or its message there is nowhere to answer, which is fine.
+  if (done.message) {
+    try { await (state.chat || await findChat(store.root)).reply({ reply_to: done.message, text, agent }); } catch { /* not posted */ }
+  }
+  return done.state === 'done' ? 'Checked. The rebuild is done.'
+    : 'Checked. The person edited the graph after submitting, and those edits are not part of this: they stay in a new plan.';
+}
+
 // ---------- chat ----------
 const REATTACH = 'Attach to the Code Graph chat and answer until I say stop';
 
@@ -359,9 +420,11 @@ function chatText(root, { messages, history }) {
   const g = CG.withProposals(openStore(root).load());
   const quote = text => text.split('\n').map(l => '> ' + l).join('\n');
   const delivered = new Set(messages.map(m => m.id));
+  const rebuild = messages.some(m => m.node === ':rebuild') ? openRebuild(root).read() : null;
   return messages.map(m => {
     const kind = g.nodes.some(n => n.id === m.node) ? 'function' : g.types.find(t => t.id === m.node)?.kind || g.boxes.find(b => b.id === m.node)?.kind || 'removed node';
     const earlier = (history[m.node] || []).filter(x => !delivered.has(x.id)).map(x => `${x.from}: ${x.text.replace(/\n/g, '\n  ')}`);
+    if (m.node === ':rebuild') return rebuildMessage(rebuild, m, quote(m.text), earlier);
     return [
       `Message ${m.id} about the ${kind} ${m.name} [${m.node}]. The person wrote:`,
       quote(m.text),
@@ -370,6 +433,20 @@ function chatText(root, { messages, history }) {
       '', `Answer with reply_in_chat (message_id "${m.id}", text, and ops to change the node), then wait for the next message.`
     ].join('\n');
   }).join('\n\n---\n\n');
+}
+
+// A submitted rebuild arrives whole. Anything else said about it is an ordinary message.
+function rebuildMessage(rebuild, m, quoted, earlier) {
+  const sent = rebuild?.state === 'sent' ? rebuild.sent : null;
+  const head = [`Message ${m.id} about the rebuild. The person wrote:`, quoted, ...(earlier.length ? ['', 'Earlier in this chat:', ...earlier] : [])];
+  if (!sent || (sent.message && sent.message !== m.id)) {
+    return [...head, ...(sent ? ['', `Rebuild ${rebuild.id} is still open: call get_rebuild.`] : []),
+      '', `Answer with reply_in_chat (message_id "${m.id}"), then wait for the next message.`].join('\n');
+  }
+  let changes = rebuildText(rebuild);
+  if (changes.length > 20000) changes = changes.slice(0, changes.lastIndexOf('\n', 20000)) + '\n\n(Cut here. Call get_rebuild for all of it.)';
+  return [...head, '', `Rebuild ${rebuild.id}:`, '', changes, '',
+    `Work through the list. If something is unclear, ask with reply_in_chat (message_id "${m.id}"). When done, call finish_rebuild (rebuild_id "${rebuild.id}"), which posts your answer, then wait for the next message.`].join('\n');
 }
 
 async function waitForChat(state, args, { signal, agent }) {
@@ -401,7 +478,7 @@ async function replyInChat(state, args, { agent }) {
   return done ? `Replied. ${done.text}` : 'Replied.';
 }
 
-const CHAT_TOOLS = { wait_for_chat: waitForChat, reply_in_chat: replyInChat };
+const CHAT_TOOLS = { wait_for_chat: waitForChat, reply_in_chat: replyInChat, finish_rebuild: finishRebuild };
 
 // Who is calling. Modern clients say so on each request; older ones only when they connect.
 function clientName(server, ctx) {
