@@ -134,6 +134,11 @@
     for (const id of ids) add(all.get(id));
     return [...out];
   }
+  function groupMembers(g, id) {           // everything inside a group box; null when id is anything else
+    const box = g.boxes.find(b => b.id === id); if (box?.kind !== 'group') return null;
+    const within = t => { const s = CG.anchorOf(g, t); return holds(box, { x: t.x + s.w / 2, y: t.y + s.h / 2, w: 0, h: 0 }); };   // types have no parent
+    return new Set([...moveSet(g, [id]), ...g.types.filter(within)].map(i => i.id));
+  }
   function tally(g, ids) {                 // '2 functions, 1 type, 1 box'
     const all = everything(g), n = { function: 0, type: 0, box: 0 };
     for (const id of ids) { const i = all.get(id); if (i) n[i.kind === 'function' ? 'function' : CG.isType(i) ? 'type' : 'box']++; }
@@ -167,6 +172,6 @@
     return best;
   }
 
-  Object.assign(CG, { within, moveSet, tally, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { within, moveSet, groupMembers, tally, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

@@ -79,7 +79,8 @@ const css = c => { let v = rgb.get(c); if (!v) { probe.style.color = c; rgb.set(
 let pre = [], moving = false, frameId = 0, settleT = 0, seen = '', last = null, shownLite = false, pending = false;
 function prepWires() {
   const compare = vname === 'compare', act = sel && (scene.wires.some(w => w.ends.includes(sel)) ? sel : null), crowd = scene.wires.length > 60;
-  pre = scene.wires.map(w => {
+  const kept = scene.boxes.some(b => b.id === sel) && CG.groupMembers(shown, sel);   // a selected group shows only its own connections
+  pre = (kept ? scene.wires.filter(w => w.ends.every(i => kept.has(i))) : scene.wires).map(w => {
     const gh = !!w.ghost, fresh = !compare && w.mark === 'added', sub = w.kind === 'sub', call = w.kind === 'call', pts = sub && !w.flip ? CG.curvePts(w.b, w.a) : CG.curvePts(w.a, w.b), on = !!w.id && (sel === w.id || hits.has(w.id)), faint = !!act && crowd && !gh && !fresh && !w.ends.includes(act);
     let bad = false; if (w.e && !gh) { const a = findPort(g, w.e.from), b = findPort(g, w.e.to); bad = !CG.fits(a?.p.type, b?.p.type, CG.withVars(env, a?.m.params || [], b?.m.params || [])); }
     const mark = compare && cmp?.marks.get(w.id); let stroke;
@@ -238,7 +239,7 @@ function zoomAt(k, cx, cy) { k = Math.max(.05, Math.min(2.5, k)); view.x = cx - 
 // ---------- views ----------
 const VIEWS = [['default', 'Default'], ['file', 'Files'], ['focus', 'Focus'], ['call', 'Calls'], ['type', 'Types'], ['deps', 'Dependencies'], ['compare', 'Compare'], ['flow', 'Data flow']], OVER = [['none', 'Nothing'], ['language', 'Language'], ['file', 'File'], ['status', 'Build status'], ['review', 'Review']];
 $('view').replaceChildren(...VIEWS.map(([v, n]) => el('option', { value: v, textContent: n }))); $('overlay').replaceChildren(...OVER.map(([v, n]) => el('option', { value: v, textContent: n })));
-function setView(v, keep) { chosen.clear(); if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; vname = v; $('view').value = v; if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); draw(); if (!keep) home(); if (v === 'compare') { only(null); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
+function setView(v, keep) { chosen.clear(); if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; vname = v; $('view').value = v; if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
 $('view').onchange = e => setView(e.target.value); $('overlay').value = overlay; $('overlay').onchange = e => { overlay = e.target.value; store.set('codegraph:overlay', overlay); draw(); };
 function compareTo() { const own = cmpWith === 'plan' && plan?.base, saved = cmpWith === 'baseline' && g.baseline, base = own ? plan.base : saved ? g.baseline.graph : g, to = own || saved ? g : CG.withProposals(g); return { ...CG.diff(base, to), base, to }; }
 
@@ -325,7 +326,7 @@ function up(e) {
   if (a.kind === 'rewire') return a.moved ? rewireDrop(a, e) : undefined;
   if (wire) { const shut = !a.moved && a.kind !== 'fold' && shutAt(e); if (shut && shut.id !== wire.ref.node) shutHint(shut); wire = null; markPorts(); drawWires(); }
   if (a.kind === 'fold' && !a.moved) return toggleFold(a.id, a.key);
-  if (a.kind === 'open' && !a.moved) { if (chosen.size) select(a.id, false); only(a.id); if (vname === 'compare') return select(a.id); return openFn(a.id, a.m); }
+  if (a.kind === 'open' && !a.moved) { if (chosen.size) select(a.id, false); only(a.id); drawWires(); if (vname === 'compare') return select(a.id); return openFn(a.id, a.m); }
   if (a.kind === 'refile' && a.moved) { const c = cards.get(a.key), n = nodeOf(g, a.id), l = langOf(g, n); if (a.to && a.to.key !== c.key.slice(c.id.length + 1)) { if (a.to.lang !== l) toast(`${n.name} is ${label(l)}, so it can’t go in a ${label(a.to.lang)} file`); else if (LANG(l).rules.classes === 'scope' && classOf(g, n)) toast(`${n.name} is a method. Move its class instead`); else { if (c.ms.length === n.methods.length) { n.file = a.to.file; n.methods.forEach(m => m.file = ''); } else c.ms.forEach(m => m.file = a.to.file === n.file ? '' : a.to.file); commit(); side(); return toast(`${n.name} now lives in ${a.to.file || 'the default file'}`); } } return draw(); }
   if (a.moved) { if (a.kind === 'move' || a.kind === 'size') { if (!a.many) only(a.id); commit(); side(false); } return; }
   if (a.kind === 'move' && a.shift) return toggle(a.id);

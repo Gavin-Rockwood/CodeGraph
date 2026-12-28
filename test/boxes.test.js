@@ -102,3 +102,20 @@ test('putting back a class box keeps its layer, and drops a group’s colour', (
   const ix = CG.changeBase(base), item = CG.changes(ix, g).items.find(i => i.id === 'k');
   assert.equal(CG.putBack(g, ix, item), true); assert.equal(g.boxes[0].kind, 'class'); assert.deepEqual(keys(g.boxes[0]), []);
 });
+
+test('a selected group keeps only the connections with both ends inside it', () => {
+  const p = id => [{ id, name: 'x', type: 'int' }];
+  const fn = (id, x, y) => ({ id, name: id, inputs: p(id + '_i'), outputs: p(id + '_o'), x, y });
+  const edge = (a, b) => ({ id: a + b, from: { node: a, port: a + '_o' }, to: { node: b, port: b + '_i' } });
+  const g = CG.normalize({ version: 2, name: 'W', language: 'python',
+    boxes: [box('g', 0, 0, 2000, 1000), box('nest', 500, 20, 500, 600), box('cls', 1100, 20, 400, 600, { kind: 'class', lang: 'python' }), box('other', 3000, 0, 800, 600)],
+    types: [{ id: 'tin', name: 'In', x: 40, y: 800 }, { id: 'tout', name: 'Out', x: 3000, y: 800 }],
+    nodes: [fn('a', 40, 60), fn('b', 540, 60), fn('m', 1150, 60), fn('out', 3100, 60), fn('far', 3400, 60)],
+    edges: [edge('a', 'b'), edge('b', 'm'), edge('a', 'out'), edge('out', 'far')] });
+  const inside = CG.groupMembers(g, 'g'), kept = () => g.edges.filter(e => inside.has(e.from.node) && inside.has(e.to.node)).map(e => e.id);
+  assert.deepEqual(kept(), ['ab', 'bm']);   // inside; not the one crossing the edge or the one wholly outside
+  for (const id of ['nest', 'b', 'cls', 'm', 'tin']) assert.ok(inside.has(id), id);
+  for (const id of ['out', 'far', 'other', 'tout']) assert.ok(!inside.has(id), id);
+  assert.deepEqual([...CG.groupMembers(g, 'nest')].filter(id => id !== 'nest'), ['b']);
+  for (const id of ['cls', 'a', 'tin', 'ab', 'nope', null]) assert.equal(CG.groupMembers(g, id), null, String(id));
+});
