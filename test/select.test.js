@@ -38,6 +38,41 @@ test('the count by kind', () => {
   assert.equal(CG.tally(g, ['a', 'k']), '1 function, 1 box');
 });
 
+const calling = (id, ...to) => ({ ...fn(id, 0, 0), methods: [{ id: 'm_' + id, calls: to.map(node => ({ node })) }] });
+
+test('nothing to ask about without a function', () => {
+  const g = graph([box('k', 0, 0, 300, 200)], [fn('a', 1000, 0)], [{ id: 't', name: 'T', x: 3000, y: 0 }]);
+  assert.equal(CG.removal(g, ['k', 't']), null);
+  assert.equal(CG.removal(g, ['gone']), null);
+  assert.equal(CG.removal(g, []), null);
+});
+
+test('one function is asked about by name', () => {
+  const g = graph([], [fn('a', 0, 0)]);
+  assert.deepEqual(CG.removal(g, ['a']), { title: 'Delete “a”?', names: [], note: '' });
+  g.nodes[0].name = '';
+  assert.equal(CG.removal(g, ['a']).title, 'Delete this function?');
+});
+
+test('several things are counted, and the functions among them listed in graph order', () => {
+  const g = graph([box('k', 0, 0, 300, 200)], [fn('a', 1000, 0), fn('b', 2000, 0)], [{ id: 't', name: 'T', x: 3000, y: 0 }]);
+  assert.deepEqual(CG.removal(g, new Set(['t', 'b', 'k', 'a'])), { title: 'Delete 2 functions, 1 type, 1 box?', names: ['a', 'b'], note: '' });
+});
+
+test('functions that lose a call are counted once each, leaving out the deleted ones', () => {
+  const g = graph([], [fn('a', 0, 0), calling('b', 'a'), calling('c', 'a', 'b'), calling('d', 'b')]);
+  assert.equal(CG.removal(g, ['a']).note, '2 other functions call it, and will lose that call.');
+  assert.equal(CG.removal(g, ['a', 'b']).note, '2 other functions call them, and will lose those calls.');
+  assert.equal(CG.removal(g, ['a', 'b', 'd']).note, '1 other function calls them, and will lose those calls.');
+  assert.equal(CG.removal(g, ['b', 'c', 'd']).note, '');
+});
+
+test('one caller is worded in the singular', () => {
+  const g = graph([box('k', 0, 0, 300, 200)], [fn('a', 1000, 0), calling('b', 'a')]);
+  assert.equal(CG.removal(g, ['a']).note, '1 other function calls it, and will lose that call.');
+  assert.equal(CG.removal(g, ['a', 'k']).note, '1 other function calls it, and will lose that call.');
+});
+
 const grouped = (g, sel) => { const scene = CG.scene(g, 'default'), r = CG.groupRect(g, scene, sel), b = CG.newBox({ id: 'new', ...r }); g.boxes.push(b); CG.reparent(g); return b; };
 const parents = g => Object.fromEntries([...g.boxes, ...g.nodes].map(i => [i.id, i.parent]));
 

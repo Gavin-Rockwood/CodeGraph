@@ -164,6 +164,7 @@ aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mo
 <style>
 dialog{border:0;border-radius:12px;background:var(--card);color:var(--ink);padding:16px;width:min(520px,calc(100vw - 20px));max-height:88vh;overflow:auto}
 dialog::backdrop{background:#0007}
+#del{width:min(400px,calc(100vw - 20px))}#delList{overflow-wrap:anywhere}
 dialog h2{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}dialog h3{margin:18px 0 4px;font-size:15px}
 .list button{display:block;width:100%;text-align:left;border-top:1px solid var(--line);border-radius:0;white-space:normal;padding:9px 4px;overflow-wrap:anywhere}
 .list button:hover{background:var(--bg)}.list small{color:var(--mute);font-size:13px}
@@ -199,6 +200,7 @@ dialog h2{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}dialog h3{margin
   <div class="acts"><button id="exJson">Export JSON</button><button id="imJson">Import JSON</button><button id="baseBtn">Save a baseline to compare with</button><button id="delProj" class="danger">Delete this project</button><button data-close>Close</button></div><input type="file" id="fileIn" accept=".json,application/json" hidden></dialog>
 <dialog id="probs" aria-labelledby="probH"><h2 id="probH">Problems and review</h2><div id="probList"></div><div class="acts"><button data-close>Close</button></div></dialog>
 <dialog id="props" aria-labelledby="propH"><h2 id="propH">Proposed changes</h2><p class="sub">From a coding agent or Claude. Nothing changes until you accept it.</p><div id="propList"></div><div class="acts"><button id="propCmp">Show on the canvas</button><button id="propAll">Accept all</button><button data-close>Close</button></div></dialog>
+<dialog id="del" aria-labelledby="delH" aria-describedby="delText"><h2 id="delH"></h2><p id="delText"></p><ul id="delList"></ul><div class="acts"><button data-close autofocus>Cancel</button><button id="delGo" class="danger">Delete</button></div></dialog>
 <dialog id="find" aria-labelledby="findH"><h2 id="findH">Find</h2><input id="findIn" placeholder="Function, type or file" aria-label="Find a function, type or file" autocomplete="off" autocapitalize="off"><div class="list" id="findList"></div><div class="acts"><button data-close>Close</button></div></dialog>
 <dialog id="fn" aria-labelledby="fnH"><div class="bar"><h2 id="fnH" class="mono"></h2><select id="fnMeth" aria-label="Method" style="width:auto"></select><button id="fnAsk" hidden>Draft with Claude</button><button data-close>Done</button></div>
   <div class="body"><div id="pal"></div><div id="flowp"></div></div></dialog>

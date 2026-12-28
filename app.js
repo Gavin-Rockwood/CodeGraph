@@ -259,11 +259,14 @@ function addType(kind, x, y, name) { const names = [...g.types, ...g.boxes].map(
 function addBox(kind, r) { const names = [...g.boxes, ...g.types].map(b => b.name), b = CG.newBox({ kind, name: kind === 'class' ? fresh('NewClass', names) : kind === 'module' ? fresh('NewModule', names) : fresh('New group', names), lang, ...r }, lang); g.boxes.push(b); added(b.id); }
 function added(id) { only(id); setTool('select', true); commit(); side(true); focusName(); }   // commit draws it selected
 function focusName() { const i = $('f-name'); if (i && matchMedia('(pointer:fine)').matches) { i.focus(); i.select(); } }
-function remove(id) { if (find(id)?.ghost) return; const c = callOf(id); if (c) CG.OPS.remove_call(g, { function: c.n.id, method: c.m.id, call: c.t.id }); else { g.nodes = g.nodes.filter(n => n.id !== id); g.boxes = g.boxes.filter(b => b.id !== id); g.types = g.types.filter(t => t.id !== id); g.edges = g.edges.filter(e => e.id !== id); CG.prune(g); } only(null); commit(); side(false); }
+let doomed = null;                         // ids waiting for the popup's Delete; looked up again then, as g may have been replaced
+function remove(id) { if (!find(id)?.ghost) askDelete([id]); }
+function askDelete(ids) { const r = CG.removal(g, ids); if (!r) return destroy(ids); doomed = ids; const n = r.names.length; $('delH').textContent = r.title; $('delText').textContent = [r.note, 'You can undo this.'].filter(Boolean).join(' '); $('delList').replaceChildren(...r.names.slice(0, 8).map(t => el('li', { textContent: t || 'Unnamed function' })), ...(n > 8 ? [el('li', { textContent: `and ${n - 8} more` })] : [])); $('delList').hidden = !n; $('del').showModal(); }
+function destroy(ids) { const c = ids.length === 1 && callOf(ids[0]); if (c) CG.OPS.remove_call(g, { function: c.n.id, method: c.m.id, call: c.t.id }); else { const s = new Set(ids); for (const k of ['nodes', 'boxes', 'types', 'edges']) g[k] = g[k].filter(i => !s.has(i.id)); CG.prune(g); } only(null); commit(); side(false); }
 function copyOf(n) { const c = clone(n); c.id = CG.uid('n_'); c.name = fresh(n.name, g.nodes.map(x => x.name)); c.x += 30; c.y += 30; c.methods.forEach(m => m.status = ''); g.nodes.push(c); return c.id; }
 function duplicate(id) { const n = nodeOf(g, id); if (!n) return; only(copyOf(n)); commit(); side(true); }
 function duplicateChosen() { const list = g.nodes.filter(n => chosen.has(n.id)); if (!list.length) return; const ids = list.map(copyOf); commit(); selectMany(ids); }
-function removeChosen() { const ids = new Set(chosen); for (const k of ['nodes', 'boxes', 'types']) g[k] = g[k].filter(i => !ids.has(i.id)); CG.prune(g); only(null); commit(); side(false); }
+function removeChosen() { askDelete([...chosen]); }
 function groupChosen() { flushDraw(); addBox('group', CG.groupRect(g, scene, chosen)); }
 function join(a, b) { const no = why(a, b); if (no) return toast(no); const o = a.out ? a : b, i = a.out ? b : a; if (o.fn) { const n = nodeOf(g, i.node), m = n.methods.find(x => x.id === i.calls), c = m.calls.find(c => c.node === o.node); if (c && !c.uncertain) return toast('That call is already listed'); if (c) delete c.uncertain; else m.calls.push({ node: o.node }); commit(); return toast(`${n.name} can call ${nodeOf(g, o.node).name}. Open ${n.name} to place it`); } g.edges = g.edges.filter(e => !(e.to.node === i.node && e.to.port === i.port)); g.edges.push({ id: CG.uid('e_'), from: { node: o.node, port: o.port }, to: { node: i.node, port: i.port } }); commit(); }
 
@@ -514,6 +517,7 @@ $('probBtn').onclick = () => {
 
 // ---------- code dialog ----------
 document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+$('del').addEventListener('close', () => { doomed = null; }); $('delGo').onclick = () => { const ids = doomed; $('del').close(); if (ids && CG.tally(g, ids)) destroy(ids); };
 $('undo').onclick = () => step(undo, redo); $('redo').onclick = () => step(redo, undo); $('zin').onclick = () => zoomAt(view.k * 1.25, stage.clientWidth / 2, stage.clientHeight / 2); $('zout').onclick = () => zoomAt(view.k / 1.25, stage.clientWidth / 2, stage.clientHeight / 2); $('fit').onclick = fit;
 let files = {}, cur = '', downloads = null; const noteCode = t => { $('codeNote').hidden = !t; $('codeNote').textContent = t; };
 $('codeBtn').onclick = () => { checked(); files = CG.generate(g); if (!files[cur]) cur = 'AGENTS.md'; const E = probs.filter(p => p.level === 'error').length; noteCode(E ? `${E} problem${E > 1 ? 's' : ''} in the graph. Fix ${E > 1 ? 'them' : 'it'} before handing this to an agent, or the code may not run.` : g.packages?.imported && mode !== 'disk' ? 'This graph came from existing code. These are fresh skeletons: to change the real code, use the command-line tool’s sync, which keeps finished function bodies.' : ''); showFile(); $('code').showModal(); };

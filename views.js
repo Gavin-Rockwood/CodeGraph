@@ -144,6 +144,13 @@
     for (const id of ids) { const i = all.get(id); if (i) n[i.kind === 'function' ? 'function' : CG.isType(i) ? 'type' : 'box']++; }
     return Object.entries(n).filter(([, k]) => k).map(([w, k]) => `${k} ${w}${k > 1 ? w === 'box' ? 'es' : 's' : ''}`).join(', ');
   }
+  function removal(g, ids) {               // what to ask before deleting, or null when no function is among them
+    const all = everything(g), list = [...ids].filter(id => all.has(id)), gone = new Set(list), fns = g.nodes.filter(n => gone.has(n.id));
+    if (!fns.length) return null;
+    const one = list.length === 1, k = g.nodes.filter(n => !gone.has(n.id) && n.methods.some(m => m.calls.some(c => gone.has(c.node)))).length;
+    return { title: one ? fns[0].name ? `Delete “${fns[0].name}”?` : 'Delete this function?' : `Delete ${tally(g, list)}?`, names: one ? [] : fns.map(n => n.name),
+      note: k ? `${k} other function${k > 1 ? 's call' : ' calls'} ${fns.length > 1 ? 'them' : 'it'}, and will lose ${fns.length > 1 ? 'those calls' : 'that call'}.` : '' };
+  }
   // Where a new group box goes so that it holds the selection, as drawn.
   function groupRect(g, scene, ids) {
     const sel = new Set(ids), drawn = [...scene.boxes, ...scene.cards].filter(i => sel.has(i.id));
@@ -172,6 +179,6 @@
     return best;
   }
 
-  Object.assign(CG, { within, moveSet, groupMembers, tally, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { within, moveSet, groupMembers, tally, removal, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');
