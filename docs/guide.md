@@ -88,7 +88,7 @@ Press **Function** in the toolbar and click the canvas, or double-click an empty
 
 ![The form for a function, with its name, description, file, inputs and outputs](/inspector.png)
 
-The toolbar also adds data types, enums, and boxes for classes, modules and groups. The menu at its left end sets the language of new nodes.
+The toolbar also adds data types, enums, and boxes for classes, modules and groups. The menu at its left end sets the language of new nodes. Select a group box to give it a colour and background opacity, or to move it in front of or behind other boxes.
 
 ### Draw an arrow
 

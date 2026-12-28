@@ -450,7 +450,7 @@ function nodeDetail(g, id) {
   if (g.nodes.some(n => n.id === id)) return functionDetail(g, id);
   const t = g.types.find(t => t.id === id) || g.boxes.find(b => b.id === id && b.kind === 'class');
   if (!t) return 'This node is no longer in the graph.';
-  const { x, y, w, h, parent, ...fields } = t;
+  const { x, y, w, h, parent, z, ...fields } = t;
   const methods = g.nodes.filter(n => CG.classOf(g, n)?.id === id).map(n => ({ id: n.id, signature: sig(g, n, n.methods[0]) }));
   return JSON.stringify(t.kind === 'class' ? { ...fields, methods } : fields, null, 2);
 }

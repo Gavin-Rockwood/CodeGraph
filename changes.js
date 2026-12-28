@@ -410,9 +410,13 @@
     if (item.mark === 'added') { if (isType) g.types = g.types.filter(t => t !== now); else g.boxes = g.boxes.filter(b => b !== now); return; }
     if (!was) return;
     if (!now) { all.push(clone(was)); return; }
-    const { x, y, w, h, parent } = now;
+    const { x, y, w, h, parent, z } = now;
     Object.assign(now, clone(was), isType ? { x, y } : { x, y, w, h, parent });
-    if (!isType) place(g, ix, now, was);
+    if (!isType) {                         // the layer stays where it is now, like the position; only groups have a colour
+      if (z) now.z = z; else delete now.z;
+      if (now.kind !== 'group') { delete now.color; delete now.opacity; }
+      place(g, ix, now, was);
+    }
   }
 
   function restoreConnection(g, ix, item) {

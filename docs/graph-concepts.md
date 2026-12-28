@@ -129,6 +129,8 @@ Records support: named typed fields, `default` values, `mutable` flag, generic p
 | `module` | Yes | A Julia submodule. Can be nested to produce a module hierarchy. |
 | `group` | Comments only | Emits a section comment in the output file around the group's contents. |
 
+A group box can have its own colour (a preset or a custom one) and background opacity, set in its form. Under **Layer**, **To front**, **Forward**, **Backward** and **To back** change which box is drawn on top; **Forward** and **Backward** step past the nearest box that overlaps it. Until you set a layer, smaller boxes are drawn above larger ones. These are saved with the graph, and a compare or rebuild doesn't count them as changes.
+
 Modules can be nested. The file and folder boxes in the Files view are drawn from each function's file, and aren't stored in the graph.
 
 ---

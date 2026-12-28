@@ -31,7 +31,7 @@
 
   const V = {
     default(g, o) {
-      const cards = [...g.nodes.map(n => fnCard(g, n, n.x, n.y, n.methods, '', o)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, lang: b.lang, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
+      const cards = [...g.nodes.map(n => fnCard(g, n, n.x, n.y, n.methods, '', o)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, lang: b.lang, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true, ...(b.z && { z: b.z }), ...(b.kind === 'group' && b.color && { color: b.color }), ...(b.kind === 'group' && b.opacity !== undefined && { opacity: b.opacity }) })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
       for (const t of g.types) for (const s of up(t)) { const A = by.get(t.id), B = by.get(s.id) || bb.get(s.id); if (B) wires.push({ key: 's' + t.id + s.id, id: null, kind: 'sub', a: { x: A.x, y: A.y + 17 }, b: { x: B.x + B.w, y: B.y + 17 }, ends: [t.id, s.id] }); } return { boxes, cards, wires, edit: true };
     },
     file(g, o) {
@@ -80,7 +80,7 @@
   };
 
   // ---------- compare ----------
-  const strip = i => { const { x, y, w, h, parent, ...r } = clone(i); if (r.methods) r.methods.forEach(m => { delete m.status; m.inputs.concat(m.outputs).forEach(p => delete p.id); CG.steps(m.outline, s => delete s.id); }); return r; };
+  const strip = i => { const { x, y, w, h, parent, z, color, opacity, ...r } = clone(i); if (r.methods) r.methods.forEach(m => { delete m.status; m.inputs.concat(m.outputs).forEach(p => delete p.id); CG.steps(m.outline, s => delete s.id); }); return r; };
   function diff(a, b) {                    // from a to b
     const D = [], say = (id, mark, kind, name, what) => D.push({ id, mark, kind, name, what }), cmp = (x, y, kind, label) => { const A = new Map(x.map(i => [i.id, i])), B = new Map(y.map(i => [i.id, i])); for (const [id, i] of A) if (!B.has(id)) say(id, 'removed', kind, label(a, i), []); for (const [id, i] of B) { const o = A.get(id); if (!o) { say(id, 'added', kind, label(b, i), []); continue; } const p = strip(o), q = strip(i), w = []; for (const k of Object.keys(q)) if (k !== 'methods' && JSON.stringify(p[k]) !== JSON.stringify(q[k])) w.push(k === 'name' ? `renamed from ${p.name}` : k); if (q.methods) { const pm = new Map(p.methods.map(m => [m.id, m])); q.methods.forEach(m => { const z = pm.get(m.id); if (!z) return w.push('new method'); for (const k of Object.keys(m)) if (JSON.stringify(z[k]) !== JSON.stringify(m[k])) w.push(k); }); if (p.methods.some(m => !q.methods.some(z => z.id === m.id))) w.push('method removed'); } if (w.length) say(id, 'changed', kind, label(b, i), [...new Set(w)]); } };
     cmp(a.nodes, b.nodes, 'function', (g, n) => methodLabel(g, { ...n, methods: [n.methods[0]] }, n.methods[0])); cmp(a.types, b.types, 'type', (g, t) => t.name); cmp(a.boxes, b.boxes, 'box', (g, t) => `${t.kind} ${t.name}`);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--dot:light-dark(#c6c8cd,#2b2d31);--card:light-dark(#fff,#212327);--ink:light-dark(#101113,#eeeff1);--mute:light-dark(#5b5e66,#a2a6ae);--line:light-dark(#d3d5d9,#383b41);--head:light-dark(#101113,#0b0c0d);--hot:#ff4f00;--hotink:light-dark(#c23c00,#ff8a57);--class:light-dark(#1d5fd1,#7fb0ff);--module:light-dark(#101113,#d5d8dd);--group:light-dark(#8a5a00,#e0b154);--add:light-dark(#15803d,#5ad27f);--chg:light-dark(#a16207,#eab84b);--del:light-dark(#c4261d,#ff8078);--mono:"Geist Mono",ui-monospace,Menlo,monospace}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--dot:light-dark(#c6c8cd,#2b2d31);--card:light-dark(#fff,#212327);--ink:light-dark(#101113,#eeeff1);--mute:light-dark(#5b5e66,#a2a6ae);--line:light-dark(#d3d5d9,#383b41);--head:light-dark(#101113,#0b0c0d);--hot:#ff4f00;--hotink:light-dark(#c23c00,#ff8a57);--class:light-dark(#1d5fd1,#7fb0ff);--module:light-dark(#101113,#d5d8dd);--group:light-dark(#8a5a00,#e0b154);--add:light-dark(#15803d,#5ad27f);--chg:light-dark(#a16207,#eab84b);--del:light-dark(#c4261d,#ff8078);--box-red:light-dark(#b3123b,#ff8095);--box-olive:light-dark(#566500,#c3d45c);--box-green:light-dark(#12703a,#62d38a);--box-teal:light-dark(#006d69,#4fd3cc);--box-blue:light-dark(#1d5fd1,#7fb0ff);--box-purple:light-dark(#6b3fc4,#b79cff);--box-pink:light-dark(#a3217a,#ff8ed4);--box-grey:light-dark(#4d5563,#b6bdc9);--mono:"Geist Mono",ui-monospace,Menlo,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -53,13 +53,14 @@ main{flex:1;display:flex;min-height:0;position:relative}
 #wires{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}#stage.onwire,#stage.onwire .box *{cursor:pointer}
 #halo g{opacity:.24}
 .box{position:absolute;border:1.5px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 5%,transparent)}
-.box.class{--c:var(--class);background:color-mix(in srgb,var(--c) 9%,transparent)}.box.module{--c:var(--module)}.box.group{--c:var(--group);border-style:dashed}
+.box.class{--c:var(--class);background:color-mix(in srgb,var(--c) 9%,transparent)}.box.module{--c:var(--module)}.box.group{--c:var(--group);border-style:dashed;background:color-mix(in srgb,var(--c) var(--a,5%),transparent)}
+.box.group.custom .tag{color:color-mix(in srgb,var(--c) 40%,var(--ink))}.box.group.solid .tag{left:4px;top:4px;max-width:calc(100% - 8px);padding:2px 8px;border-radius:6px;background:var(--card)}
 .box.file{--c:var(--ink);background:color-mix(in srgb,var(--card) 55%,transparent)}.box.folder,.box.note{--c:var(--mute);border-style:solid;border-width:1px}
 .box .tag{position:absolute;left:0;top:0;max-width:100%;padding:6px 12px;color:var(--c);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 .box.ed .tag{cursor:move}.box .tag small{font-weight:400;font-size:13px;margin-right:6px}
 .box.sel{box-shadow:0 0 0 2px var(--hot)}.box.over{background:color-mix(in srgb,var(--c) 22%,transparent)}
 .box .rs{position:absolute;right:-6px;bottom:-6px;width:32px;height:32px;cursor:nwse-resize}
-.box .rs::after{content:"";position:absolute;right:10px;bottom:10px;width:10px;height:10px;border:solid var(--c);border-width:0 2.5px 2.5px 0}
+.box .rs::after{content:"";position:absolute;right:10px;bottom:10px;width:10px;height:10px;border:solid var(--c);border-width:0 2.5px 2.5px 0}.box.solid .rs::after{border-color:var(--ink)}
 .node{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 1px 3px #0002;cursor:pointer}
 .edit .node{cursor:move}.node.sel{box-shadow:0 0 0 2px var(--hot)}.node.hit{box-shadow:0 0 0 2px var(--chg)}
 .node.added{border:2px solid var(--add)}.node.removed{border:2px dashed var(--del);opacity:.7}.node.changed{border:2px solid var(--chg)}
@@ -144,6 +145,10 @@ aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mo
 .meth{border:1px solid var(--line);border-radius:9px;padding:4px 12px 14px;margin-top:14px}.meth h4{margin-top:12px;font-family:var(--mono);font-weight:500;overflow-wrap:anywhere}
 .links button{display:block;width:100%;text-align:left;font:13.5px var(--mono);padding:0 8px;overflow:hidden;text-overflow:ellipsis}.links button:hover{background:var(--bg)}
 #closeSide{display:none}.chatrow{margin:0 0 4px}
+.swatches{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.swatches button{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:var(--sw);border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}.swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
+.swatches label{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute)}aside .swatches input{width:48px;min-height:36px;height:36px;margin:0;padding:3px;cursor:pointer}
+.alpha{display:flex;align-items:center;gap:10px}.alpha output{flex:none;width:4ch;text-align:right;color:var(--ink)}aside .alpha input{flex:1;width:auto;padding:0;border:0;background:none;accent-color:var(--ink);cursor:pointer}
+@media(pointer:coarse){.swatches button{width:40px;height:40px}}
 #plan .sub{margin-top:4px}#plan .none{color:var(--mute);margin:16px 0 0}#plan h4{margin:16px 0 4px}#plan ul{list-style:none;margin:0;padding:0}
 #plan .changes li{display:flex;align-items:stretch;gap:2px;border-left:3px solid var(--add);margin-bottom:3px}#plan .changes.changed li{border-color:var(--chg)}#plan .changes.moved li{border-color:var(--add)}#plan .changes.removed li{border-color:var(--del);border-left-style:dashed}
 #plan .pick{flex:1;text-align:left;white-space:normal;overflow-wrap:anywhere;padding:5px 8px;border-radius:0 6px 6px 0;font:13.5px/1.35 var(--mono)}#plan .pick small{display:block;color:var(--mute);font:12.5px/1.35 Geist,system-ui,sans-serif}#plan .back{flex:none;align-self:center;min-height:36px;padding:0 8px;font-size:12.5px;color:var(--mute)}#plan .pick:hover,#plan .back:hover{background:var(--bg)}

@@ -423,7 +423,34 @@ const CG = (() => {
   const newNode = (q = {}, lang) => ({ id: S(q.id) || uid('n_'), kind: 'function', name: S(q.name), lang: L(q.lang) || lang || IDS[0], file: S(q.file), description: S(q.description), decorators: A(q.decorators).map(S), async: !!q.async, exported: !!q.exported, methods: (A(q.methods).length ? q.methods : [{ ...q, id: 'm1', description: '', file: '' }]).map(newMethod), parent: null, x: N(q.x, 0), y: N(q.y, 0) });
   const newField = f => ({ name: S(f.name), type: S(f.type), default: S(f.default) });
   const newType = (q = {}) => ({ id: S(q.id) || uid('t_'), kind: ['record', 'abstract', 'enum', 'alias'].includes(q.kind) ? q.kind : 'record', name: S(q.name), lang: L(q.lang), file: S(q.file), description: S(q.description), params: A(q.params).map(S), super: S(q.super), fields: A(q.fields).map(newField), values: A(q.values).map(S), target: S(q.target), mutable: !!q.mutable, decorators: q.decorators === undefined ? null : q.decorators === null ? null : A(q.decorators).map(S), x: N(q.x, null), y: N(q.y, null) });
-  const newBox = (q = {}, lang) => ({ id: S(q.id) || uid('b_'), kind: ['class', 'module', 'group'].includes(q.kind) ? q.kind : 'group', name: S(q.name), description: S(q.description), lang: q.kind === 'module' ? (LANGS.get(q.lang)?.nodes.module ? q.lang : moduleLang()) : q.kind === 'class' ? L(q.lang) || lang || IDS[0] : '', file: S(q.file), super: S(q.super), params: A(q.params).map(S), fields: A(q.fields).map(newField), decorators: q.decorators == null ? null : A(q.decorators).map(S), parent: null, x: N(q.x, 0), y: N(q.y, 0), w: Math.max(120, N(q.w, 340)), h: Math.max(80, N(q.h, 240)) });
+  // A group box's own colour and background opacity, and any box's place in the layer order. Each key is there only when set.
+  const BOX_COLORS = ['red', 'olive', 'green', 'teal', 'blue', 'purple', 'pink', 'grey'];
+  function boxLook(b, q) {
+    if (b.kind === 'group') {               // the colour reaches a style attribute, so only these forms get through
+      const c = q.color, o = q.opacity;
+      if (BOX_COLORS.includes(c)) b.color = c; else if (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) b.color = c.toLowerCase();
+      if ((typeof o === 'number' || typeof o === 'string' && o.trim()) && Number.isFinite(+o)) b.opacity = Math.min(100, Math.max(0, Math.round(+o)));
+    }
+    const z = N(q.z, 0); if (z) b.z = z; return b;
+  }
+  const newBox = (q = {}, lang) => boxLook({ id: S(q.id) || uid('b_'), kind: ['class', 'module', 'group'].includes(q.kind) ? q.kind : 'group', name: S(q.name), description: S(q.description), lang: q.kind === 'module' ? (LANGS.get(q.lang)?.nodes.module ? q.lang : moduleLang()) : q.kind === 'class' ? L(q.lang) || lang || IDS[0] : '', file: S(q.file), super: S(q.super), params: A(q.params).map(S), fields: A(q.fields).map(newField), decorators: q.decorators == null ? null : A(q.decorators).map(S), parent: null, x: N(q.x, 0), y: N(q.y, 0), w: Math.max(120, N(q.w, 340)), h: Math.max(80, N(q.h, 240)) }, q);
+  const boxArea = b => b.w * b.h;
+  // Bottom to top: by z, then large boxes first, then as listed.
+  const boxOrder = boxes => [...boxes].sort((a, b) => (a.z || 0) - (b.z || 0) || boxArea(b) - boxArea(a));
+  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  function moveBox(g, id, where) {         // 'front', 'forward', 'backward' or 'back'; true if anything changed
+    const order = boxOrder(g.boxes), i = order.findIndex(b => b.id === id), me = order[i]; if (!me) return false;
+    const over = b => b !== me && overlaps(me, b);
+    const to = where === 'front' ? order.length - 1 : where === 'back' ? 0 : where === 'forward' ? order.findIndex((b, k) => k > i && over(b)) : order.findLastIndex((b, k) => k < i && over(b));
+    if (to < 0 || to === i) return false;   // a step past a box it doesn't touch would look like nothing happened
+    order.splice(i, 1); order.splice(to, 0, me);
+    let z = 0, last = null;                // as little z as gives this order: none where size and listing already do
+    for (const b of order) {
+      if (last && (boxArea(last) - boxArea(b) || g.boxes.indexOf(b) - g.boxes.indexOf(last)) < 0) z++;
+      if (z) b.z = z; else delete b.z; last = b;
+    }
+    return true;
+  }
   // Relabelling a language that isn't here would quietly break the project, so say so instead.
   function installed(x) {
     const need = (v, what) => { if (typeof v === 'string' && v && !LANGS.has(v)) throw Object.assign(new Error(`${what} uses the language “${v}”, which isn’t installed`), { code: 'LANGUAGE' }); };
@@ -536,6 +563,6 @@ const CG = (() => {
         { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
       edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
   }
-  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, cleanSource, graphFile, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, BOX_COLORS, boxOrder, moveBox, cleanSource, graphFile, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
 })();
 if (typeof module !== 'undefined') module.exports = CG;
