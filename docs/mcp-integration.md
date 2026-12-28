@@ -83,7 +83,7 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Cli
 
 | Tool | Description |
 |---|---|
-| `start_project` | Create `graph.json` from existing code or as blank. |
+| `start_project` | Create `graph.json` from existing code or as blank. From code, a `path` to a folder inside a project makes a graph of just that folder. |
 | `add_function` | Add a new function node. |
 | `update_function` | Change a function's name, inputs, outputs, errors, tests, or type parameters. |
 | `add_method` | Add another overload to a function. |
@@ -117,7 +117,7 @@ There are two ways of waiting:
 - Calling `wait_for_chat` in a loop works in every client. It uses some tokens while idle, so after 30 minutes without a message from you the agent is told to stop.
 - Running `codegraph listen` as a background command suits clients that are woken when it finishes, such as Claude Code. It costs nothing while idle, and the agent runs it again after each reply.
 
-Edits are proposals that you accept or reject. With `--apply` they are written directly. The history is kept in `.codegraph/chat.json` (the last 500 messages); the folder ignores itself in git.
+Edits are proposals that you accept or reject. With `--apply` they are written directly. The history is kept in `.codegraph/chat.json`, or `.codegraph/codegraph_src/chat.json` for a graph of `src` (the last 500 messages); the folder ignores itself in git.
 
 ---
 
@@ -168,7 +168,7 @@ The agent is told to put such things back, or, if they were necessary or weren't
 
 ### Files
 
-The rebuild is kept in `.codegraph/rebuild.json` in the project folder, and the copy of the code taken at submission in `.codegraph/rebuild-source.json`. The folder ignores itself in git.
+The rebuild is kept in `.codegraph/rebuild.json` in the project folder, and the copy of the code taken at submission in `.codegraph/rebuild-source.json`. A graph of `src` keeps them in `.codegraph/codegraph_src/`. The folder ignores itself in git.
 
 ---
 
@@ -179,8 +179,19 @@ The first of these that applies:
 1. The folder given to `codegraph mcp <folder>` or `connect --root <folder>`. The server stays on it.
 2. `CODEGRAPH_ROOT` environment variable.
 3. `CLAUDE_PROJECT_DIR`, which Claude Code sets automatically.
-4. The nearest folder at or above the working directory that contains a `graph.json`.
+4. The nearest folder at or above the working directory that contains a `graph.json` or a `codegraph_*.json`.
 5. The working directory.
+
+### Which graph
+
+A project can have a graph of the whole of it (`graph.json`) and graphs of single folders (`codegraph_src.json`, made by `codegraph src`).
+
+- A folder named by 1, 2, 3 or `open_project` that has a graph of its own in a project above it means that graph.
+- With several graphs in the folder, the server uses the one opened last in the editor, otherwise `graph.json`. It looks again on every tool call, so it follows you when you open another.
+- After `open_project` or `start_project` the choice stays. `open_project` on a project folder opens its `graph.json`.
+- The server inside an editor (`/mcp`) always uses that editor's graph.
+
+`get_overview` says when a graph covers only one folder, and how to open the others. `codegraph listen` picks its graph the same way.
 
 If there's no graph in the resolved folder, the agent can create one with `start_project` or switch to another with `open_project`.
 

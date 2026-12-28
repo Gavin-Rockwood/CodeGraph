@@ -34,6 +34,17 @@ This opens the editor in your browser at `http://localhost:4177`, or the next fr
 
 ![The editor with the sample weather station project: function cards joined by data arrows, with a class box and a group box](/canvas.png)
 
+## Open one folder of a project
+
+To work on part of a project, name the folder from the project folder:
+
+```bash
+cd MyPackage.jl
+codegraph src
+```
+
+The graph holds only the code in `src`, and is saved as `codegraph_src.json` beside where `graph.json` would be. The title shows the folder, as in **MyPackage · src**. Commands take the folder too, such as `codegraph check src` and `codegraph sync src`. See [which graph a folder stands for](./cli-reference#which-graph-a-folder-stands-for).
+
 ## Find your way around
 
 | To | Do this |

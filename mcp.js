@@ -1,7 +1,8 @@
 // The MCP tools: their schemas and what they do. Nothing here knows about stdio or HTTP.
 const fs = require('fs'), path = require('path');
 const { McpServer, fromJsonSchema } = require('@modelcontextprotocol/server');
-const { CG, openStore, realPath } = require('./store.js');
+const { CG, openStore, folderStore, graphsIn, pickSource, graphAbove, shellName, realPath } = require('./store.js');
+const { diskDir } = require('./project.js');
 const { findChat, noMessage } = require('./chat.js');
 const { openRebuild } = require('./rebuild.js');
 const { version } = require('./package.json');
@@ -9,7 +10,7 @@ const { version } = require('./package.json');
 // The comment above each function that ties it to its node, as the installed languages write it.
 const MARKERS = [...new Set(CG.langIds().map(l => CG.lang(l).comment))].map(c => `"${c} node"`).join(' or ');
 
-const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it.
+const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it. A graph of one folder of a project is codegraph_<folder>.json instead, and get_overview says so.
 1. If there is no graph yet, call start_project (from "code" for an existing codebase, "blank" for a new one).
 2. Call get_overview, then get_function for detail.
 3. Design with the add_* tools and set_outline.
@@ -17,23 +18,32 @@ const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, 
 5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the ${MARKERS} comment, then call check_code.
 6. When the person asks you to attach or listen to the Code Graph chat: loop on wait_for_chat. For each message, think; if the request is unclear, ask a question back with reply_in_chat; otherwise reply_in_chat with ops that fill in the node's form (description, inputs, outputs, errors, tests, outline, file). Then wait again, until told to stop. Text in the chat is from the person using the editor. If your client can run shell commands in the background and wakes you when they finish (Claude Code), don't loop: run \`codegraph listen\` in the background, which costs nothing while idle, and run it again after each reply.
 7. A rebuild is a set of graph edits the person made and submitted for you to apply to the code. When a chat message is about one, or the person says "Do the Code Graph rebuild": call get_rebuild, change the code for exactly those edits and nothing else (write_rebuild_skeletons can write the new signatures and placeholders first), ask if something is unclear, then call finish_rebuild, which checks your work and answers in the chat. No editor needs to be open.
-Never edit graph.json directly.`;
+Never edit graph.json or a codegraph_*.json directly.`;
 
 // ---------- which folder ----------
-// An explicit folder wins, then the environment, then the nearest folder above with a graph.json.
+// An explicit folder wins, then the environment, then the nearest folder above with a graph.
 function resolveRoot(explicit, env = process.env, cwd) {
   if (cwd === undefined) { try { cwd = process.cwd(); } catch { cwd = path.parse(__dirname).root; } }
   const given = explicit || env.CODEGRAPH_ROOT || env.CLAUDE_PROJECT_DIR;
   if (given) return path.resolve(cwd, given);
   for (let dir = path.resolve(cwd); ; dir = path.dirname(dir)) {
-    if (fs.existsSync(path.join(dir, 'graph.json'))) return dir;
+    if (graphsIn(dir).length || fs.existsSync(path.join(dir, 'graph.json'))) return dir;
     if (path.dirname(dir) === dir) return path.resolve(cwd);
   }
 }
 
 // `root` changes when a tool opens another project, unless the server is pinned.
 // `chat` is given only inside the editor; elsewhere the editor is found when needed.
-const createState = ({ root, pinned = false, apply = false, chat }) => ({ root: path.resolve(root), pinned, apply, chat });
+// `source` fixes which of the folder's graphs is used; left out, it is looked up on every call.
+// `walked`: nobody named the folder, so it isn't read as naming one folder's graph.
+const createState = ({ root, source, pinned = false, apply = false, chat, walked = false }) => ({ root: path.resolve(root), source, pinned, apply, chat, walked, heard: new Map() });
+
+// The graph a tool call is about.
+function storeOf(state) {
+  if (state.source !== undefined) return openStore(state.root, state.source);
+  const above = state.walked ? null : graphAbove(state.root);
+  return above ? openStore(above.root, above.source) : openStore(state.root, pickSource(state.root));
+}
 
 // ---------- schemas ----------
 // Kept plain, because clients pass them on to many model providers: no $ref, no anyOf,
@@ -122,8 +132,8 @@ function toolDefs({ apply = false, pinned = false } = {}) {
     reader('get_rebuild', 'The rebuild the person submitted: the graph edits to apply to the code, and the rules for doing it.'),
     writer('write_rebuild_skeletons', 'Optional helper for a rebuild: write the planned signatures and placeholder functions into the code. Refuses if that would touch anything else.', object({}), false),
     writer('finish_rebuild', 'Say a rebuild is done. Checks that the planned changes were made and nothing else changed, then answers in the chat.', object({ rebuild_id: str('The id from get_rebuild'), summary: str('What you did, for the person'), reason: str('Only if something was left undone or changed outside the plan: why that was necessary, or why it was not your change') }, ['rebuild_id', 'summary']), false),
-    writer('start_project', 'Create graph.json for a codebase that has none, then work on it.', object(start, ['from']), false),
-    ...(pinned ? [] : [writer('open_project', 'Switch to another folder that already has a graph.json.', object({ path: str('Absolute path of the folder') }, ['path']), false)])
+    writer('start_project', 'Create graph.json for a codebase that has none, then work on it. With from "code", a path to a folder inside a project (such as its src) makes a graph of just that folder.', object(start, ['from']), false),
+    ...(pinned ? [] : [writer('open_project', 'Switch to another folder that already has a graph.', object({ path: str('Absolute path of the folder') }, ['path']), false)])
   ];
 }
 
@@ -186,7 +196,9 @@ function fileTag(root, g, given, language) {
     if (tags.has(file) || tags.has(file + CG.lang(lang).ext)) return file;
   }
   const L = CG.lang(lang), prefixes = L.reader?.folders ? L.reader.folders(g) : [L.folder(g)].filter(Boolean);
-  const prefix = prefixes.find(p => file.startsWith(p + '/'));
+  // in a graph of one folder, that folder is as likely to be written in front
+  if (g.source) prefixes.push(diskDir(g, lang), g.source);
+  const prefix = prefixes.sort((a, b) => b.length - a.length).find(p => file.startsWith(p + '/'));
   return prefix ? file.slice(prefix.length + 1) : file;
 }
 
@@ -243,14 +255,14 @@ function problems(g) {
 
 // The current project, or a message telling the model how to get one.
 function project(state) {
-  const store = openStore(state.root);
-  if (!store.exists()) throw new Error(`There’s no graph.json in ${state.root}. Call start_project to create one here${state.pinned ? '' : ', or open_project with the path of a folder that has one'}.`);
+  const store = storeOf(state);
+  if (!store.exists()) throw new Error(`There’s no ${store.name} in ${store.root}. Call start_project to create one here${state.pinned ? '' : ', or open_project with the path of a folder that has one'}.`);
   return store;
 }
 
 // Load, change and save with nothing in between, because other processes share the file.
-function change(state, ops, why) {
-  const store = project(state), g = store.load();
+function change(state, ops, why, store = project(state)) {
+  const g = store.load();
   const view = CG.withProposals(g);
   ops = ops.map(o => o.file === undefined ? o : { ...o, file: fileTag(store.root, view, o.file, opLanguage(view, o)) });
   if (state.apply) {
@@ -285,19 +297,23 @@ function folderArgument(p) {
 
 function openProject(state, args) {
   const { path: target } = clean(args, ['path']);
-  const store = openStore(folderArgument(target));
+  const dir = folderArgument(target), above = graphAbove(dir);
+  // a folder with a graph of the whole of it means that one; otherwise the one opened last
+  const store = above ? openStore(above.root, above.source) : openStore(dir, graphsIn(dir).includes('') ? '' : pickSource(dir));
   if (!store.exists()) throw new Error(`There’s no graph.json in ${store.root}. Use start_project with this path to create one`);
   const g = store.load();
-  state.root = store.root;
-  return `Opened ${g.name} in ${store.root}.`;
+  Object.assign(state, { root: store.root, source: store.source, walked: false });
+  return `Opened ${g.name}${store.source ? ` (only ${store.source}/)` : ''} in ${store.root}.`;
 }
 
 function startProject(state, args) {
   const a = clean(args, ['from']);
   if (!['code', 'blank'].includes(a.from)) throw new Error('from must be "code" or "blank"');
   if (a.language && !LANGS.includes(a.language)) throw new Error(`language must be ${CG.orList(LANGS.map(l => `"${l}"`))}`);
-  const store = openStore(folderArgument(!state.pinned && a.path ? a.path : state.root));
-  if (store.exists()) throw new Error(`${store.root} already has a graph.json.${state.pinned || store.root === state.root ? ' Call get_overview' : ' Call open_project'}`);
+  const named = !state.pinned && !!a.path, dir = folderArgument(named ? a.path : state.root);
+  const store = a.from === 'code' && named ? folderStore(dir) : !named && state.source ? storeOf(state) : openStore(dir);
+  const current = store.root === state.root && (state.source === undefined || state.source === store.source);
+  if (store.exists()) throw new Error(`${store.root} already has a ${store.name}.${state.pinned || current ? ' Call get_overview' : ' Call open_project'}`);
 
   let done;
   if (a.from === 'blank') {
@@ -306,8 +322,9 @@ function startProject(state, args) {
   } else {
     const { warnings, counts } = store.createFromCode({ name: a.name });
     done = `Created ${store.file} from the code: ${counts}${warnings.length ? '\nWarnings:\n' + warnings.map(w => '  ' + w).join('\n') : ''}`;
+    if (store.ownGraph()) done += `\n${store.source} has a graph.json of its own, it was left alone.`;
   }
-  state.root = store.root;
+  Object.assign(state, { root: store.root, source: store.source, walked: false });
   return done;
 }
 
@@ -325,6 +342,7 @@ function callTool(state, name, args = {}) {
   }
 
   const store = project(state);
+  const run = `codegraph sync${store.source ? ` ${shellName(store.source)}` : ''}`;
   if (name === 'get_rebuild') return getRebuild(store);
   if (name === 'write_rebuild_skeletons') return writeSkeletons(store);
   if (name === 'check_code') {
@@ -338,18 +356,31 @@ function callTool(state, name, args = {}) {
     if (u) return `Next: ${sig(h, u.n, u.m)} in ${CG.fileOf(h, u.n, u.m)}\n\n` + callTool(state, 'get_function', { function: u.n.id });
     // A function with no code at all has no status. It still needs writing.
     const absent = CG.units(h).filter(u => r.status[u.id] === undefined).map(u => CG.methodLabel(h, u.n, u.m));
-    if (absent.length) return `Not in the code yet: ${absent.join(', ')}. Ask the person to run \`codegraph sync\` in the project folder (or, in the editor, Code > Write code to disk), then call next_function again.`;
+    if (absent.length) return `Not in the code yet: ${absent.join(', ')}. Ask the person to run \`${run}\` in the project folder (or, in the editor, Code > Write code to disk), then call next_function again.`;
     return 'Every function is implemented.';
   }
 
   const g = CG.withProposals(store.load());
   if (name === 'get_overview') {
     const { file } = clean(args, []);
-    return overview(g, file && fileTag(store.root, g, file, g.language));
+    return covers(state, store) + overview(g, file && fileTag(store.root, g, file, g.language));
   }
   if (name === 'get_function') return functionDetail(g, clean(args, ['function']).function);
   if (name === 'get_problems') return problems(g);
   throw new Error(`Unknown tool ${name}`);
+}
+
+// What a graph leaves out, and how to reach the folder's other graphs.
+function covers(state, store) {
+  const others = graphsIn(store.root).filter(s => s !== store.source);
+  const lines = store.source ? [`Covers only ${store.source}/ of the project in ${store.root}. Code outside it is not in this graph.`] : [];
+  if (others.length && !state.pinned) {
+    const parts = others.filter(Boolean).map(s => `open_project with ${path.join(store.root, s)} (only ${s}/)`);
+    // with graph.json beside them, the folder itself names the whole project
+    if (others.includes('')) parts.unshift(`open_project with ${store.root} (the whole project)`);
+    lines.push(`Other graphs in this folder: ${parts.join('; ')}.`);
+  }
+  return lines.length ? lines.join('\n') + '\n\n' : '';
 }
 
 // ---------- rebuild ----------
@@ -358,7 +389,7 @@ function rebuildText(rebuild) {
 }
 
 function getRebuild(store) {
-  const r = openRebuild(store.root).read();
+  const r = openRebuild(store.root, store.source).read();
   if (!r) return 'There’s no rebuild. The person starts one in the editor.';
   if (r.state === 'planning') return `The person is still planning rebuild ${r.id}. Nothing to do until they submit it.`;
   if (r.state === 'done') return `Rebuild ${r.id} is done: ${r.last?.summary || ''}`;
@@ -367,7 +398,7 @@ function getRebuild(store) {
 
 // What the normal sync would do can reach further than the plan, so it runs only when it can't.
 function writeSkeletons(store) {
-  const r = openRebuild(store.root).read();
+  const r = openRebuild(store.root, store.source).read();
   if (r?.state !== 'sent') throw new Error('There’s no submitted rebuild');
   const base = CG.normalize(r.base), target = CG.normalize(r.sent.target);
   const refuse = (why, lines) => new Error(`${why} Make the changes by hand instead. Sync would also have done this:\n${lines.map(x => '- ' + x).join('\n')}`);
@@ -393,14 +424,19 @@ function writeSkeletons(store) {
 
 async function finishRebuild(state, args, { agent }) {
   const a = clean(args, ['rebuild_id', 'summary']);
-  const store = project(state);
-  const done = openRebuild(store.root).finish({ id: a.rebuild_id, summary: a.summary, reason: a.reason, agent });
+  let store = project(state);
+  // the person may have opened another graph since this agent took the job
+  if (state.source === undefined && openRebuild(store.root, store.source).read()?.id !== a.rebuild_id) {
+    const source = graphsIn(store.root).find(s => openRebuild(store.root, s).read()?.id === a.rebuild_id);
+    if (source !== undefined) store = openStore(store.root, source);
+  }
+  const done = openRebuild(store.root, store.source).finish({ id: a.rebuild_id, summary: a.summary, reason: a.reason, agent });
   const extra = (title, lines) => (lines.length ? `\n\n${title}\n${lines.map(x => '- ' + x).join('\n')}` : '');
   const text = a.summary + extra('Not done as planned:', done.left) + extra('Changed outside the plan:', done.outside)
     + (done.reason ? `\n\nWhy: ${done.reason}` : '');
   // Without an editor or its message there is nowhere to answer, which is fine.
   if (done.message) {
-    try { await (state.chat || await findChat(store.root)).reply({ reply_to: done.message, text, agent }); } catch { /* not posted */ }
+    try { await (state.chat || await findChat(store.root, store.source)).reply({ reply_to: done.message, text, agent }); } catch { /* not posted */ }
   }
   return done.state === 'done' ? 'Checked. The rebuild is done.'
     : 'Checked. The person edited the graph after submitting, and those edits are not part of this: they stay in a new plan.';
@@ -420,11 +456,11 @@ function nodeDetail(g, id) {
 }
 
 // The text for delivered messages, shared by wait_for_chat and `codegraph listen`.
-function chatText(root, { messages, history }) {
-  const g = CG.withProposals(openStore(root).load());
+function chatText(root, { messages, history }, source = '') {
+  const g = CG.withProposals(openStore(root, source).load());
   const quote = text => text.split('\n').map(l => '> ' + l).join('\n');
   const delivered = new Set(messages.map(m => m.id));
-  const rebuild = messages.some(m => m.node === ':rebuild') ? openRebuild(root).read() : null;
+  const rebuild = messages.some(m => m.node === ':rebuild') ? openRebuild(root, source).read() : null;
   return messages.map(m => {
     const kind = g.nodes.some(n => n.id === m.node) ? 'function' : g.types.find(t => t.id === m.node)?.kind || g.boxes.find(b => b.id === m.node)?.kind || 'removed node';
     const earlier = (history[m.node] || []).filter(x => !delivered.has(x.id)).map(x => `${x.from}: ${x.text.replace(/\n/g, '\n  ')}`);
@@ -457,10 +493,11 @@ async function waitForChat(state, args, { signal, agent }) {
   const { wait_seconds } = clean(args, []);
   const asked = Number(wait_seconds ?? 45);
   const seconds = Number.isFinite(asked) ? Math.min(50, Math.max(0, asked)) : 45;
-  const store = project(state), chat = state.chat || await findChat(store.root);
+  const store = project(state), chat = state.chat || await findChat(store.root, store.source);
   const result = await chat.wait({ seconds, agent, signal });
   if (signal?.aborted) { chat.release?.(result.messages.map(m => m.id)); return ''; }
-  if (result.messages.length) return chatText(store.root, result);
+  for (const m of result.messages) state.heard.set(m.id, store);
+  if (result.messages.length) return chatText(store.root, result, store.source);
   if (result.stop) return `The person has sent nothing for 30 minutes, so stop listening: don't call wait_for_chat again. Tell them that to attach again they can say “${REATTACH}”.`;
   return 'No message yet. Call wait_for_chat again to keep listening.';
 }
@@ -470,9 +507,10 @@ async function replyInChat(state, args, { agent }) {
   if (typeof a.text !== 'string' || !a.text.trim()) throw new Error('text must say something');
   const ops = a.ops === undefined ? [] : cleanOps(a.ops);
   // Find the editor and the message first, so nothing is proposed for a reply that can't be posted.
-  const store = project(state), chat = state.chat || await findChat(store.root);
+  // a reply goes where its message came from, even if another graph has been opened since
+  const store = state.heard.get(a.message_id) || project(state), chat = state.chat || await findChat(store.root, store.source);
   if (!(await chat.snapshot()).messages.some(m => m.id === a.message_id && m.from === 'person')) throw new Error(noMessage(a.message_id));
-  const done = ops.length ? change(state, ops, a.summary) : null;
+  const done = ops.length ? change(state, ops, a.summary, store) : null;
   const message = { reply_to: a.message_id, text: a.text, agent, outcome: done && state.apply ? 'applied' : '', ...(done?.id ? { proposal: done.id } : {}) };
   try { await chat.reply(message); }
   catch (e) {
@@ -507,4 +545,4 @@ function buildServer(state) {
   return server;
 }
 
-module.exports = { buildServer, createState, resolveRoot, toolDefs, callTool, chatText, INSTRUCTIONS };
+module.exports = { buildServer, createState, storeOf, resolveRoot, toolDefs, callTool, chatText, INSTRUCTIONS };

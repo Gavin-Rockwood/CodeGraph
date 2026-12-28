@@ -194,10 +194,12 @@ Three members are required. The rest have defaults that suit simple languages, s
 ```js
 module.exports = {
   command: { env: 'CODEGRAPH_RUST', program: 'rust-parser' },
-  locate,   // (root, g) -> { dir, name } or null
+  locate,   // (root, g, project) -> { dir, name } or null
   parse     // (list, run) -> one parsed file for each [name, text]
 };
 ```
+
+`project` is only given when `root` is one folder of a project, graphed on its own (`codegraph src`). It is the project folder, so a reader can look at its manifest. A reader may ignore it.
 
 The top of [reader-tools.js](reader-tools.js) lists every field a parser returns, and what each optional member receives. Rules for the parser:
 

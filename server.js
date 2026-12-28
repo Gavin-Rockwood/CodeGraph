@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto');
 const { createMcpHandler } = require('@modelcontextprotocol/server');
 const { toNodeHandler } = require('@modelcontextprotocol/node');
-const { CG, openStore, sameFolder, realPath } = require('./store.js');
+const { CG, openStore, stateDir, sameFolder, realPath } = require('./store.js');
 const { buildServer, createState } = require('./mcp.js');
 const { createChat, probe, DEFAULT_PORT, EXTRA_PORTS } = require('./chat.js');
 const { openRebuild } = require('./rebuild.js');
@@ -28,7 +28,7 @@ function createEditor(store) {
   try { last = now().rev; } catch { /* reported when the page asks */ }
   const announce = () => subscribers.forEach(s => s.write(`data: ${last}\n\n`));
 
-  const rebuild = openRebuild(store.root);
+  const rebuild = openRebuild(store.root, store.source);
   let stamp = rebuild.stamp();
   const lookRebuild = () => {
     const now = rebuild.stamp();
@@ -52,12 +52,12 @@ function createEditor(store) {
     return (g.nodes.find(n => n.id === id) || g.types.find(t => t.id === id) || g.boxes.find(b => b.kind === 'class' && b.id === id))?.name ?? null;
   };
   const chat = createChat({
-    root: store.root, exists: nodeName,
+    root: store.root, dir: store.state, exists: nodeName,
     // The graph goes first, so a proposal is there by the time the reply that names it arrives.
     onChange: seen => { look(); subscribers.forEach(s => s.write(`event: chat\ndata: ${JSON.stringify(seen)}\n\n`)); }
   });
 
-  const state = createState({ root: store.root, pinned: true, apply: false, chat });
+  const state = createState({ root: store.root, source: store.source, pinned: true, apply: false, chat });
   const mcp = createMcpHandler(() => buildServer(state));
   const mcpNode = toNodeHandler(mcp);
 
@@ -128,7 +128,7 @@ function createEditor(store) {
         s.writeHead(200, { 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store' });
         return s.end(fs.readFileSync(path.join(base, file)));
       }
-      if (url === '/info') return send(200, { app: 'codegraph', root: realPath(store.root), version });
+      if (url === '/info') return send(200, { app: 'codegraph', root: realPath(store.root), source: store.source, version });
       if (url === '/chat') return send(200, chat.snapshot());
       if (url === '/rebuild') {
         try { return send(200, { rebuild: rebuild.read() }); } catch (e) { return send(500, { error: e.message }); }
@@ -175,20 +175,33 @@ const listen = (server, port) => new Promise((done, fail) => {
   server.listen(port, '127.0.0.1');
 });
 
-// Start the editor, or find the one already running for this folder.
+// Note which of a folder's graphs was opened last, for agents started in that folder.
+function remember(store) {
+  if (!store.exists()) return;
+  try {
+    const dir = stateDir(store.root), ignore = path.join(dir, '.gitignore');
+    fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(ignore)) fs.writeFileSync(ignore, '*\n');
+    fs.writeFileSync(path.join(dir, 'last'), store.name + '\n');
+  } catch { /* a folder that can't be written to just has no last graph */ }
+}
+
+// Start the editor, or find the one already running for this graph. Takes a store, or a folder and `source`.
 // `port` is what the person asked for (undefined: try the default and the next ones).
-async function startEditor(folder, { port, basePort = DEFAULT_PORT } = {}) {
-  const store = openStore(folder), explicit = port !== undefined;
+async function startEditor(folder, { source = '', port, basePort = DEFAULT_PORT } = {}) {
+  const store = typeof folder === 'string' ? openStore(folder, source) : folder, explicit = port !== undefined;
   const ports = explicit ? [port] : Array.from({ length: EXTRA_PORTS + 1 }, (_, i) => basePort + i).filter(p => p < 65536);
 
   const found = await Promise.all(ports.map(p => (p ? probe(p) : null)));
-  const i = found.findIndex(info => info && typeof info.root === 'string' && sameFolder(info.root, store.root));
+  const i = found.findIndex(info => info && typeof info.root === 'string' && sameFolder(info.root, store.root) && (info.source || '') === store.source);
+  if (i >= 0) remember(store);
   if (i >= 0) return { url: `http://localhost:${ports[i]}`, reused: true, store };
 
   const editor = createEditor(store);
   for (const p of ports) {
     try {
       const actual = await listen(editor.server, p);
+      remember(store);
       return { url: `http://localhost:${actual}`, reused: false, store, close: editor.close };
     } catch (e) {
       if (e.code !== 'EADDRINUSE') { await editor.close(); throw e; }

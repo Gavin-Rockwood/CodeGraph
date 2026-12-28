@@ -9,6 +9,26 @@ codegraph <command> [folder] [options]
 
 ---
 
+## Which graph a folder stands for
+
+`codegraph src`, run in a project folder, makes a graph of only the code in `src`. It is saved in the project folder as `codegraph_src.json` (`src/models` gives `codegraph_src_models.json`). Plain `codegraph` still graphs the whole project in `graph.json`.
+
+A `[folder]` argument is read this way, by every command except `init` and `connect`:
+
+1. No folder, or the current one: the whole project.
+2. A folder that already has a graph of its own in a project above it: that graph. This also works with an absolute path, from anywhere.
+3. A folder that is a project of its own: its `graph.json`. That is one with `Project.toml`, `pyproject.toml`, `setup.py`, `setup.cfg` or `.git`, or one with a `graph.json` when the current folder has none of those.
+4. A folder inside the current one: a graph of just that folder. The current folder has to look like a project (one of the files above, or a graph), unless the folder is `src` or inside it. Never in your home folder or at the root of a disk.
+5. Anything else: its `graph.json`.
+
+`init` and `open --blank` always make a project in the folder itself.
+
+If the folder already had a `graph.json` when rule 4 applies, it is left alone, and `cd src && codegraph` still opens it. Two folders that give one file name, such as `src/models` and `src_models`, can't both have a graph.
+
+A graph of one folder reads and writes only that folder. The exception is `AGENTS.md` or `CODEGRAPH.md`, which `sync` writes in the project folder. A Julia folder with no main file of its own gets none: `sync` tells you which `include` to add.
+
+---
+
 ## `open` (default)
 
 ```
@@ -17,9 +37,9 @@ codegraph [open] [folder] [options]
 
 Opens the browser-based graph editor. Running `codegraph` with no command is equivalent to `codegraph open`.
 
-If `graph.json` does not exist in the target folder:
+If the graph does not exist yet:
 - If the folder contains Python or Julia source files, they are imported automatically.
-- Otherwise (or with `--blank`), an empty graph is created.
+- Otherwise (or with `--blank`), an empty `graph.json` is created. A graph of one folder is never empty: with no code to read, you get an error and nothing is created.
 
 A browser tab is opened automatically. Press Ctrl-C to stop the server.
 
@@ -33,7 +53,7 @@ An MCP server is also started at `http://localhost:4177/mcp` for agent integrati
 | `--no-open` | Start the server without opening a browser tab. |
 | `--name` | Name for a new project. Defaults to the folder's name. |
 
-If the editor is already running for that folder, `codegraph` opens that one. A folder inside a project counts as its own project. CodeGraph won't create a project in your home folder or at the root of a disk.
+If the editor is already running for that graph, `codegraph` opens that one. CodeGraph won't create a project in your home folder or at the root of a disk.
 
 ---
 
@@ -62,7 +82,7 @@ Reads Python or Julia source files in the folder and builds `graph.json` from th
 
 | Option | Description |
 |---|---|
-| `--force` | Overwrite an existing `graph.json`. |
+| `--force` | Overwrite an existing graph of the same folder. |
 | `--name` | Project name. |
 
 ---
@@ -73,7 +93,7 @@ Reads Python or Julia source files in the folder and builds `graph.json` from th
 codegraph serve [folder] [options]
 ```
 
-Starts the editor without opening a browser. If there's no `graph.json`, it starts an empty one, even if the folder has code; run `codegraph import` first to build it from the code. The editor only answers requests from the same computer.
+Starts the editor without opening a browser. If there's no `graph.json`, it starts an empty one, even if the folder has code; run `codegraph import` first to build it from the code. A graph of one folder, as in `serve src`, is imported from the code instead. The editor only answers requests from the same computer.
 
 | Option | Description |
 |---|---|
@@ -170,7 +190,7 @@ By default, agent edits arrive as *proposals* that must be accepted in the brows
 codegraph listen [folder] [options]
 ```
 
-Waits for a message in the chat of the editor running for this folder, prints it (with the node it is about) and exits with code `0`. It exits with `1` if no editor is open, or if the editor closes while it waits. Without `folder`, the folder is chosen as for `mcp`.
+Waits for a message in the chat of the editor running for this folder, prints it (with the node it is about) and exits with code `0`. It exits with `1` if no editor is open, or if the editor closes while it waits. The folder and graph are chosen as for `mcp`.
 
 | Option | Description |
 |---|---|
@@ -182,13 +202,13 @@ Waits for a message in the chat of the editor running for this folder, prints it
 
 A chat on a function, type or class box in the editor, answered by an agent session you already have running. Tell the agent: "Attach to the Code Graph chat and answer until I say stop".
 
-It waits either by calling the `wait_for_chat` MCP tool in a loop, which works in every client but uses some tokens while idle, or by running `codegraph listen` in the background, which costs nothing while idle and needs a client that is woken when the command finishes. Its edits are proposals unless the server has `--apply`. The history is kept in `.codegraph/chat.json`.
+It waits either by calling the `wait_for_chat` MCP tool in a loop, which works in every client but uses some tokens while idle, or by running `codegraph listen` in the background, which costs nothing while idle and needs a client that is woken when the command finishes. Its edits are proposals unless the server has `--apply`. The history is kept in `.codegraph/chat.json`, or in `.codegraph/codegraph_src/chat.json` for a graph of `src`.
 
 ---
 
 ## Rebuilds
 
-A rebuild is planned and submitted in the editor (**Plan rebuild**), and there is no command for it. An agent running `codegraph listen` is given the job when you press **Submit to agent**. Without one, tell an agent session "Do the Code Graph rebuild". It uses the [rebuild tools](./mcp-integration#rebuilds), which don't need the editor to be open. The state is kept in `.codegraph/rebuild.json` and `.codegraph/rebuild-source.json`.
+A rebuild is planned and submitted in the editor (**Plan rebuild**), and there is no command for it. An agent running `codegraph listen` is given the job when you press **Submit to agent**. Without one, tell an agent session "Do the Code Graph rebuild". It uses the [rebuild tools](./mcp-integration#rebuilds), which don't need the editor to be open. The state is kept in `.codegraph/rebuild.json` and `.codegraph/rebuild-source.json`, or under `.codegraph/codegraph_src/` for a graph of `src`.
 
 ---
 

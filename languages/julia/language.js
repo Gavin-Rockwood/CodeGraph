@@ -98,7 +98,7 @@
     names: { keywords: KEYWORDS, exceptions: Object.keys(EXCEPTIONS), valid: s => /^(?:[\p{L}_][\p{L}\p{N}_]*\.)*(?:[\p{L}_\p{So}][\p{L}\p{N}\p{M}\p{So}_′″‴]*!*|:?\(?[^\s\p{L}\p{N}_(),;:]+\)?)$/u.test(s) },
     rules: { methods: 'dispatch', classes: 'argument', exportList: true, functionMayShareTypeName: true, untypedKwargs: true, reservedEverywhere: true },
     folder: () => 'src',
-    title: () => 'src/  (Julia)',
+    title: g => ((g.packages?.jldir ?? g.source ?? 'src') || '.') + '/  (Julia)',
     type: jlType,
     header: jlHeader,
     fn: (g, n, m) => jlFunction(g, n, m),

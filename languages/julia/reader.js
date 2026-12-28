@@ -4,11 +4,25 @@ const { CG, walk, read, has, docSections, importFiles: addAll } = require('../re
 const { tryType } = CG;
 const { moduleName } = CG.lang('julia').internals;
 
-function locate(root, g) {
-  if (g) return has(root, 'src') ? { dir: 'src', name: moduleName(g) } : null;
-  const toml = has(root, 'Project.toml') ? /^name\s*=\s*"([^"]+)"/m.exec(read(root, 'Project.toml'))?.[1] : null, jl = has(root, 'src') ? walk(path.join(root, 'src'), '.jl') : [];
-  if (jl.length) return { dir: 'src', name: toml || jl.find(f => !f.includes('/') && new RegExp(`module\\s+${f.slice(0, -3)}\\b`).test(read(path.join(root, 'src'), f)))?.slice(0, -3) || '' };
-  return walk(root, '.jl').length ? { dir: '', name: toml || '' } : null;
+const srcDir = g => g.packages?.jldir ?? g.source ?? 'src';
+const tomlName = root => has(root, 'Project.toml') ? /^name\s*=\s*"([^"]+)"/m.exec(read(root, 'Project.toml'))?.[1] : null;
+// the files at the top of `dir` that declare a module of their own name
+const roots = (dir, files) => files.filter(f => !f.includes('/') && new RegExp(`module\\s+${f.slice(0, -3)}\\b`).test(read(dir, f))).map(f => f.slice(0, -3));
+
+// `project` is given when `root` is one folder of a project, to graph that folder alone.
+function locate(root, g, project) {
+  if (g) {
+    const dir = srcDir(g);
+    // only the usual layout may guess the main file's name: elsewhere '' means there isn't one
+    return has(root, dir || '.') ? { dir, name: dir === 'src' && !g.source ? moduleName(g) : g.packages?.julia ?? moduleName(g) } : null;
+  }
+  const toml = tomlName(root), jl = has(root, 'src') ? walk(path.join(root, 'src'), '.jl') : [];
+  if (jl.length) return { dir: 'src', name: toml || roots(path.join(root, 'src'), jl)[0] || '' };
+  const flat = walk(root, '.jl');
+  if (!flat.length) return null;
+  if (!project) return { dir: '', name: toml || '' };
+  const name = tomlName(project), only = name ? [] : roots(root, flat);
+  return { dir: '', name: name ? (flat.includes(name + '.jl') ? name : '') : only.length === 1 ? only[0] : '' };
 }
 
 function julModules(files, { name: main }) {   // follow include() from the main file to learn each file's module
@@ -24,9 +38,9 @@ function doc(text) {
 }
 
 function importFiles(ctx) {
-  const { g, files, root, warn } = ctx;
+  const { g, files, where, root, warn } = ctx;
   if (has(root, 'Project.toml')) { const u = /^uuid\s*=\s*"([0-9a-f-]{36})"/m.exec(read(root, 'Project.toml')); if (u) g.uuid = u[1]; }
-  files.forEach(f => { if (f.orphan) warn(`src/${f.file} isn’t included by the main file`); });
+  files.forEach(f => { if (f.orphan) warn(`${path.posix.join(where.dir, f.file)} isn’t included by the main file`); });
   addAll(ctx, {
     // `const A = B` is only an alias when B is a type.
     type: t => !(t.kind === 'alias' && t.bare && !files.some(q => q.types.some(x => x.name === t.target && x !== t)) && !CG.ABSTRACT[t.target] && !tryType(t.target)?.n.match(/^(float|int|str|bool|complex)$/)),
@@ -46,9 +60,18 @@ function resolver(files, info) {
 
 // New `include` lines aren't written into an imported package's main file; say which are needed.
 function includeNotes({ g, file, target, files, planned, exists, note }) {
-  if (file !== `src/${moduleName(g)}.jl`) return false;
+  const main = `src/${moduleName(g)}.jl`;
+  // A folder graphed on its own may have no main file. Sync mustn't invent one, or files only it would include.
+  const rootless = g.source && !g.packages?.julia && !exists(target);
+  if (rootless && (file === 'src/errors.jl' || file === 'src/wiring.jl')) { note(`${target} wasn’t created: ${g.source}/ has no main file to include it`); return true; }
+  if (file !== main) return false;
   const have = new Set(files.flatMap(x => x.includes.map(i => path.posix.normalize(path.posix.join(path.posix.dirname(x.file), i.path)))));
-  for (const u of planned) if (u.startsWith('src/') && !exists(u) && !have.has(u.slice(4))) note(`add include("${u.slice(4)}") to ${target}`);
+  for (const u of planned) {
+    if (!u.startsWith('src/') || !u.endsWith('.jl')) continue;
+    const rel = u.slice(4), real = path.posix.join(srcDir(g), rel);
+    if (exists(real) || have.has(rel)) continue;
+    note(rootless ? `${real} is new, and ${g.source}/ has no main file: add include("${rel}") where its files are loaded` : `add include("${rel}") to ${target}`);
+  }
   return true;
 }
 
@@ -62,6 +85,8 @@ const expandInline = ({ x, head, rest }) => x.decorators.length ? null : head + 
 //   link          learns each function's module from the include() calls
 //   doc           description, tests and errors from a docstring
 //   packages      what graph.json remembers about the package
+//   srcDir        the folder on disk that holds the sources, when they aren't in src
+//   folders       prefixes people type before a file name
 //   sources       what `import` says it looked for
 //   importFiles   the shared import, plus the uuid, orphan files and Julia's kinds of const
 //   resolver      finds the method in this module or an outer one
@@ -74,7 +99,9 @@ module.exports = {
   parse: (list, run) => run(['--startup-file=no', '-O1', path.join(__dirname, 'parse.jl')], list.map(([p, t]) => `${p}\n${Buffer.byteLength(t)}\n${t}\n`).join('')),
   link: julModules,
   doc,
-  packages: where => ({ julia: where?.name || '' }),
+  packages: where => ({ julia: where?.name || '', ...(where && where.dir !== 'src' ? { jldir: where.dir } : {}) }),
+  srcDir,
+  folders: g => [...new Set([srcDir(g), 'src'])].filter(Boolean),
   sources: 'Julia sources',
   importFiles,
   resolver,

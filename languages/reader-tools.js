@@ -30,7 +30,9 @@
 //   call      (calls) { name req, recv '', ref false (the name is only mentioned, not called) }
 //
 // WHAT READER MEMBERS ARE GIVEN. Only command, locate and parse are required.
-//   locate(root, g)         g is the graph, or nothing when looking for code to import -> { dir, name, others? } or null
+//   locate(root, g, project)  g is the graph, or nothing when looking for code to import -> { dir, name, others? } or null
+//                           project is given when root is one folder of a project being graphed on its own:
+//                           it is the project folder, for things like its manifest. A reader may ignore it.
 //   parse(list, run)        list is [[name, text]]; run(args, input) starts `command` and reads its JSON
 //   files(root, where)      -> file names relative to where.dir            link(files, where)   after a whole scan
 //   doc(text)               -> { description, tests, errors }             packages(where)      -> strings to save in g.packages

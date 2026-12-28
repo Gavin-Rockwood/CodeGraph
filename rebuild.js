@@ -1,7 +1,7 @@
 // A rebuild: the person edits the graph, submits it, and an agent changes the code for those edits only.
 // Its state is kept beside the chat, so the editor and an agent's own process can both work on it.
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { CG, openStore } = require('./store.js');
+const { CG, openStore, stateDir } = require('./store.js');
 const { snapshot, verify } = require('./verify.js');
 require('./changes.js');
 
@@ -13,8 +13,8 @@ const uid = () => 'r_' + crypto.randomBytes(5).toString('hex');
 const stored = g => CG.pack({ ...g, proposals: [], baseline: null });
 const full = packed => CG.normalize(packed);
 
-function openRebuild(root) {
-  const dir = path.join(root, '.codegraph');
+function openRebuild(root, source = '') {
+  const dir = stateDir(root, source);
   const file = path.join(dir, 'rebuild.json'), sources = path.join(dir, 'rebuild-source.json');
 
   function read() {
@@ -113,7 +113,7 @@ function openRebuild(root) {
     }
 
     s = sentAs(id);   // checking takes a while
-    const store = openStore(root);
+    const store = openStore(root, source);
     try { store.checkAndRecord(); } catch { /* the graph may be half edited; the statuses can wait */ }
     let further = 0;
     try { further = CG.changes(CG.changeBase(target), store.load()).count; } catch { /* unreadable: nothing to carry on with */ }

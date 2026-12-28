@@ -1,6 +1,6 @@
 // After a rebuild: did the code change where the plan said, and nowhere else?
 const fs = require('fs'), os = require('os'), path = require('path');
-const { CG, scan, locate, check } = require('./project.js');
+const { CG, scan, locate, placer, check } = require('./project.js');
 
 // The text of every file the project reader reads: { language: { file: text } }, files as the graph names them.
 function snapshot(root, g) {
@@ -58,12 +58,8 @@ function onlyLoads(before, after, names) {
 // Files the generator owns may be rewritten, as long as they now say exactly what it would write.
 function generatedMatch(g) {
   const F = CG.generate(g);
-  // a reader can say its source folder is really elsewhere on disk (a package under src/)
-  const moved = CG.langIds().flatMap(l => (CG.lang(l).reader?.srcDir ? [[CG.lang(l).folder(g), CG.lang(l).reader.srcDir(g)]] : []));
-  const real = f => {
-    const [dir, disk] = moved.find(([dir]) => dir && f.startsWith(dir + '/')) || [];
-    return dir ? path.posix.join(disk, f.slice(dir.length + 1)) : f;
-  };
+  // the source folder can really be elsewhere on disk (a package under src/)
+  const { real } = placer(g);
   return new Map(CG.generatedOnly(g, F).map(f => [real(f), F[f]]));
 }
 

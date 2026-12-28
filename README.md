@@ -39,7 +39,20 @@ codegraph --lang julia            # language of an empty graph
 codegraph --no-open               # print the address, don't open a browser
 ```
 
-It uses port 4177, or the next free one. If the editor is already running for that folder, it opens that one.
+It uses port 4177, or the next free one. If the editor is already running for that graph, it opens that one.
+
+### Graph one folder
+
+```
+cd MyPackage.jl
+codegraph src              # only the code in src, saved as codegraph_src.json
+codegraph src/models       # codegraph_src_models.json
+codegraph                  # the whole project, in graph.json
+```
+
+The graph is saved in the project folder, and both kinds can sit side by side, each with its own chat and rebuild. Every command that takes a folder works the same way, such as `codegraph check src`. `sync` on such a graph writes only inside that folder, apart from the notes for agents (`AGENTS.md` or `CODEGRAPH.md`).
+
+A folder with its own `Project.toml`, `pyproject.toml`, `setup.py`, `setup.cfg` or `.git` is a separate project, and gets its own `graph.json`. So does any folder you pass to `init` or `--blank`. See [which graph a folder stands for](docs/cli-reference.md#which-graph-a-folder-stands-for).
 
 Commit your code before the first `sync`.
 
@@ -65,8 +78,8 @@ See [graph concepts](docs/graph-concepts.md) for a full reference.
 | Command | What it does |
 |---|---|
 | `open` | The same as plain `codegraph` |
-| `init` | Starts an empty `graph.json` |
-| `import` | Builds `graph.json` from Python or Julia code |
+| `init` | Starts an empty `graph.json`, in the folder itself |
+| `import` | Builds `graph.json`, or the graph of one folder, from Python or Julia code |
 | `serve` | Runs the editor without opening a browser |
 | `sync` | Writes code from the graph. Finished function bodies are kept. `--dry-run` shows what would change |
 | `check` | Lists differences between the code and the graph. Exits with 1 if there are any, so it works in CI |
@@ -157,8 +170,10 @@ The first of these that applies:
 1. The folder given to `codegraph mcp <folder>` (or `connect --root <folder>`). The server then stays on it.
 2. `CODEGRAPH_ROOT`
 3. `CLAUDE_PROJECT_DIR`, which Claude Code sets automatically
-4. The nearest folder at or above the current one that has a `graph.json`
+4. The nearest folder at or above the current one that has a `graph.json` or a `codegraph_*.json`
 5. The current folder
+
+In a folder with several graphs, the model works on the one you opened last in the editor. If you name a folder that has a graph of its own above it, such as `<project>/src`, it uses that graph.
 
 If there's no graph there, the model can make one (`start_project`) or switch to another (`open_project`). Desktop apps such as Claude Desktop and LM Studio aren't started inside a codebase, so tell the model the folder's path, or use `--root`.
 
@@ -183,7 +198,7 @@ Each language is its own folder in [`languages/`](languages/), with its rules, c
 - In mixed projects, class methods can't be called from the other language.
 - A model can't run `sync`, apart from the narrow [`write_rebuild_skeletons`](docs/mcp-integration.md#rebuilds) during a rebuild. Run it yourself, or use Code > Write code to disk in the editor, before asking it to implement new functions.
 - No project is made in your home folder or at the root of a disk.
-- `codegraph` in a subfolder of a project starts a new project for that subfolder.
+- `cd src && codegraph` starts a separate project in `src`. To graph `src` as part of the project, run `codegraph src` from the project folder.
 - On Windows, if a client's command is a `.cmd` script, `connect` prints the command for you to run.
 
 ## Tests

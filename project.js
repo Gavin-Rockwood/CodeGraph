@@ -15,8 +15,38 @@ function parseTexts(lang, list) {          // [[name, text]] -> parsed files (se
   const r = readerOf(lang), run = (args, input) => tools.run(r.command, CG.lang(lang).label, args, input);
   return tools.complete(r.parse(list, run), list);
 }
+const within = (file, folder) => file === folder || file.startsWith(folder + '/');
 function locate(root, g) {                 // where each language's sources are
-  return Object.fromEntries(CG.langIds().map(l => [l, readerOf(l)?.locate(root, g) || null]));
+  return Object.fromEntries(CG.langIds().map(l => {
+    let at = readerOf(l)?.locate(root, g) || null;
+    // a graph of one folder never reads outside it, wherever the reader would look
+    if (g?.source && readerOf(l) && !(at && within(at.dir, g.source))) at = fs.existsSync(path.join(root, g.source)) ? { dir: g.source, name: at?.name || '' } : null;
+    return [l, at];
+  }));
+}
+// The same for a graph of one folder, when looking for code to import: paths stay relative to the project folder.
+function locateIn(root, source) {
+  const under = d => path.posix.join(source, d);
+  return Object.fromEntries(CG.langIds().map(l => {
+    const at = readerOf(l)?.locate(path.join(root, source), undefined, root);
+    return [l, at ? { ...at, dir: under(at.dir), ...(at.others ? { others: at.others.map(under) } : {}) } : null];
+  }));
+}
+// the folder on disk that holds what a language's code is generated into
+function diskDir(g, l) {
+  const d = readerOf(l)?.srcDir ? readerOf(l).srcDir(g) : CG.lang(l).folder(g);
+  return g.source && !within(d, g.source) ? g.source : d;
+}
+// Where a generated file really goes. Two languages may generate into one folder, so the file's own extension decides first.
+function placer(g) {
+  const folders = new Map(CG.langIds().map(l => [l, CG.lang(l).folder(g)])), disk = new Map(CG.langIds().map(l => [l, diskDir(g, l)]));
+  const real = f => {
+    const own = CG.langOfFile(f);
+    // a package with no name generates into '', so its paths start with a slash
+    for (const [l, d] of [...(own ? [[own, folders.get(own)]] : []), ...folders]) if (typeof d === 'string' && f.startsWith(d + '/')) return path.posix.join(disk.get(l), f.slice(d.length + 1));
+    return f.replace(/^\//, '');
+  };
+  return { real, disk };
 }
 function scan(root, where) {
   const P = {};
@@ -35,11 +65,13 @@ function resolvers(P, info) {
 }
 
 // ---------- import ----------
-function importProject(root) {
-  const ids = CG.langIds(), where = locate(root), P = scan(root, where), warn = []; for (const l of ids) P[l] = P[l].filter(f => !/Generated from graph\.json\. Do not edit/.test(f.text.slice(0, 200)) || f.types.length);
+function importProject(root, source = '') {
+  const ids = CG.langIds(), where = source ? locateIn(root, source) : locate(root), P = scan(root, where), warn = []; for (const l of ids) P[l] = P[l].filter(f => !/Generated from (graph|codegraph_.*?)\.json\. Do not edit/.test(f.text.slice(0, 200)) || f.types.length);
+  if (source && !ids.some(l => P[l].length)) throw new Error(`There’s no ${CG.orList(ids.filter(readerOf).map(l => CG.lang(l).label))} code in ${source} to show`);
   if (!ids.some(l => P[l].length)) throw new Error(`No ${CG.orList(ids.filter(readerOf).map(l => readerOf(l).sources || CG.lang(l).label + ' sources'))} found in ${root}`);
   for (const l of ids) if (where[l]?.others?.length) warn.push(`Read the package ${where[l].name}; skipped ${where[l].others.join(', ')}`);
   const count = l => P[l].reduce((a, f) => a + f.functions.length, 0), lang = ids.reduce((best, l) => count(l) > count(best) ? l : best), g = CG.blank(where[lang]?.name || where[ids[0]]?.name || path.basename(path.resolve(root)), lang);
+  if (source) g.source = source;
   g.packages = Object.assign({}, ...ids.filter(l => readerOf(l) && (where[l] || CG.lang(l).rules.reservedEverywhere)).map(l => readerOf(l).packages ? readerOf(l).packages(where[l]) : { [l]: where[l]?.name || '' }), { imported: true }); const taken = new Set(), idOf = x => { const i = (x.node || '').split('/')[0]; if (!i || taken.has(i)) return undefined; taken.add(i); return i; }, info = [];
   for (const f of everyFile(P)) if (f.error) warn.push(`${f.file}: ${f.error}`);
   for (const l of ids) if (where[l]) (readerOf(l).importFiles || tools.importFiles)({ g, lang: l, files: P[l], where: where[l], root, warn: m => warn.push(m), info, idOf });
@@ -98,15 +130,15 @@ function check(g, root) {
 function sync(g, root, { dry = false } = {}) {
   readable(g);
   const F = CG.generate(g), where = locate(root, g), P = scan(root, where), { M, U } = match(g, P), log = [], out = new Map(), imported = g.packages?.imported, used = CG.languages(g); const bad = everyFile(P).filter(f => f.error); if (bad.length) throw new Error(`Fix these files first, they can’t be parsed: ${bad.map(f => `${f.file} (${f.error})`).join('; ')}`);
-  // the folder a language's code is generated into, and where that folder really is
-  const folders = new Map(CG.langIds().map(l => [l, CG.lang(l).folder(g)])), disk = new Map(CG.langIds().map(l => [l, readerOf(l)?.srcDir ? readerOf(l).srcDir(g) : folders.get(l)]));
-  // two languages may generate into one folder, so the file's own extension decides first
-  const real = f => { const own = CG.langOfFile(f); for (const [l, d] of [...(own ? [[own, folders.get(own)]] : []), ...folders]) if (d && f.startsWith(d + '/')) return path.posix.join(disk.get(l), f.slice(d.length + 1)); return f.replace(/^\//, ''); }, exists = f => fs.existsSync(path.join(root, f)), put = (f, t, why) => { if (exists(f) && read(root, f) === t) return; out.set(f, t); log.push(`${exists(f) ? 'update' : 'create'} ${f}${why ? ': ' + why : ''}`); };
+  const { real, disk } = placer(g);
+  // a graph of one folder writes only there, apart from the notes for agents
+  const covered = f => !g.source || ['AGENTS.md', 'CODEGRAPH.md'].includes(f) || within(path.posix.normalize(f), g.source);
+  const exists = f => fs.existsSync(path.join(root, f)), put = (f, t, why) => { if (!covered(f)) return void log.push(`note: ${f} is outside ${g.source}/, so it wasn’t written`); if (exists(f) && read(root, f) === t) return; out.set(f, t); log.push(`${exists(f) ? 'update' : 'create'} ${f}${why ? ': ' + why : ''}`); };
   const genOnly = new Set(CG.generatedOnly(g, F)), unitFiles = new Set(), typeFiles = new Set(); U.forEach(u => unitFiles.add(CG.outPath(g, u.n, u.m, F)));
   for (const l of used) CG.allTypes(g, l).forEach(t => typeFiles.add(CG.lang(l).typePath(g, t, F)));
   // true when a reader would rather tell the person what to change than write the file
   const noted = (f, r) => CG.langIds().some(l => readerOf(l)?.includeNotes?.({ g, file: f, target: r, files: P[l], planned: [...unitFiles, ...typeFiles], exists, note: m => log.push(`note: ${m}`) }));
-  for (const [f, t] of Object.entries(F)) { const r = real(f); if (f === 'graph.json' || unitFiles.has(f) || typeFiles.has(f)) continue; if (f === 'AGENTS.md') { if (imported && U.every(u => M.get(u.id) && !M.get(u.id).x.stub) && !exists('CODEGRAPH.md')) continue; const mine = !exists(r) || /instructions for the coding agent/.test(read(root, r)); put(mine ? r : 'CODEGRAPH.md', t); continue; } if (genOnly.has(f)) { if (imported && exists(r) && noted(f, r)) continue; put(r, t); continue; } if (!exists(r) && !(imported && used.some(l => CG.lang(l).scaffold(f)))) put(r, t); }
+  for (const [f, t] of Object.entries(F)) { const r = real(f); if (f === 'graph.json' || unitFiles.has(f) || typeFiles.has(f)) continue; if (f === 'AGENTS.md') { if (imported && U.every(u => M.get(u.id) && !M.get(u.id).x.stub) && !exists('CODEGRAPH.md')) continue; const mine = !exists(r) || /instructions for the coding agent/.test(read(root, r)); put(mine ? r : 'CODEGRAPH.md', t); continue; } if (genOnly.has(f)) { if (imported && (exists(r) || g.source) && noted(f, r)) continue; put(r, t); continue; } if (!exists(r) && !(imported && used.some(l => CG.lang(l).scaffold(f)))) put(r, t); }
   // function and type files: rewrite only the parts the graph changed
   const onDisk = (l, f) => path.posix.join(disk.get(l) || '.', f), parsed = new Map(Object.entries(P).flatMap(([lang, files]) => files.map(f => [onDisk(lang, f.file), { f, lang }]))), edits = new Map(), edit = (file, a, b, text) => { if (!edits.has(file)) edits.set(file, []); edits.get(file).push({ a, b, text }); }, pathOf = e => onDisk(e.lang, e.f.file), slice = (e, a, b) => e.f.cp.slice(a, b).join('');
   const indentOf = l => readerOf(l).indent ?? '    ', indent = n => rulesOf(g, n).classes === 'scope' && classOf(g, n) ? indentOf(langOf(g, n)) : '';
@@ -144,6 +176,7 @@ function sync(g, root, { dry = false } = {}) {
   // never write a file that no longer parses
   for (const l of CG.langIds().filter(readerOf)) { const t = parseTexts(l, [...out].filter(([f]) => f.endsWith(CG.lang(l).ext) && exists(f))); const e = t.filter(f => f.error); if (e.length) throw new Error(`Nothing was written: ${e.map(f => f.file + ' would not parse (' + f.error + ')').join('; ')}`); }
   for (const f of out.keys()) if (path.relative(root, path.resolve(root, f)).split(path.sep)[0] === '..') throw new Error(`Nothing was written: ${f} is outside the project`);   // a graph from elsewhere can name any path
+  for (const f of out.keys()) if (!covered(f)) throw new Error(`Nothing was written: ${f} is outside ${g.source}/`);
   if (!dry) for (const [f, t] of out) { const p = path.join(root, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); } return { log: [...new Set(log)], files: [...out.keys()] };
 }
-module.exports = { CG, importProject, check, sync, scan, locate, read };
+module.exports = { CG, importProject, check, sync, scan, locate, placer, diskDir, read };

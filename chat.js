@@ -1,7 +1,7 @@
 // The chat between the person in the editor and an agent. The running editor owns it (createChat);
 // other processes find that editor and talk to it over HTTP (findChat).
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto');
-const { sameFolder } = require('./store.js');
+const { sameFolder, shellName } = require('./store.js');
 
 const DEFAULT_PORT = 4177, EXTRA_PORTS = 20;
 const KEEP = 500, HISTORY = 10, MAX_TEXT = 20000, DELIVERIES = 2;
@@ -21,9 +21,9 @@ const uid = () => 'c_' + crypto.randomBytes(5).toString('hex');
 const shown = ({ taken, tries, taker, ...m }) => m;
 
 // `exists(nodeId)` gives the node's name, or null. `clock` and `times` are for the tests.
-function createChat({ root, exists, onChange = () => {}, clock = Date.now, times = {} }) {
+function createChat({ root, dir = path.join(root, '.codegraph'), exists, onChange = () => {}, clock = Date.now, times = {} }) {
   const T = { ...TIMES, ...times };
-  const dir = path.join(root, '.codegraph'), file = path.join(dir, 'chat.json');
+  const file = path.join(dir, 'chat.json');
   let messages = load(), closed = false;
   const waiters = new Set();
   let lastSend = 0, session = null, lastWaitEnd = 0, empty = null, replied = null, timer = null, announced = 'none:';
@@ -246,15 +246,17 @@ function probe(port) {
 }
 
 // The editor's chat, over HTTP. http.request has no time limit of its own, so long waits last.
-async function findChat(root) {
+async function findChat(root, source = '') {
+  // the folder the editor is for, and what to run to open it there
+  const what = source ? `${source} in ${root}` : root, run = source ? `codegraph ${shellName(source)}` : 'codegraph';
   const base = +process.env.CODEGRAPH_PORT || DEFAULT_PORT;
   const ports = Array.from({ length: EXTRA_PORTS + 1 }, (_, i) => base + i).filter(p => p < 65536);
   const found = await Promise.all(ports.map(probe));
-  const port = ports[found.findIndex(info => info && typeof info.root === 'string' && sameFolder(info.root, root))];
-  if (!port) throw new Error(`The Code Graph editor isn't open for ${root}. Ask the person to run \`codegraph\` there, then try again`);
+  const port = ports[found.findIndex(info => info && typeof info.root === 'string' && sameFolder(info.root, root) && (info.source || '') === source)];
+  if (!port) throw new Error(`The Code Graph editor isn't open for ${what}. Ask the person to run \`${run}\` ${source ? `in ${root}` : 'there'}, then try again`);
 
   const call = (url, body, signal) => new Promise((done, fail) => {
-    const closed = () => fail(new Error(`The Code Graph editor for ${root} has closed. Ask the person to run \`codegraph\` there, then try again`));
+    const closed = () => fail(new Error(`The Code Graph editor for ${what} has closed. Ask the person to run \`${run}\` ${source ? `in ${root}` : 'there'}, then try again`));
     const data = body === undefined ? null : JSON.stringify(body);
     const request = http.request({
       host: '127.0.0.1', port, path: url, method: data === null ? 'GET' : 'POST', agent: false, signal,
@@ -265,7 +267,7 @@ async function findChat(root) {
       response.on('data', d => { text += d; });
       response.on('error', closed);
       response.on('end', () => {
-        if (response.statusCode === 404) return fail(new Error(`The Code Graph editor running for ${root} is an older one without the chat. Ask the person to restart \`codegraph\``));
+        if (response.statusCode === 404) return fail(new Error(`The Code Graph editor running for ${what} is an older one without the chat. Ask the person to restart \`${run}\``));
         let o;
         try { o = JSON.parse(text); } catch { return closed(); }
         if (response.statusCode === 200) done(o);

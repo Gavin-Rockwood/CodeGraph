@@ -437,10 +437,14 @@ const CG = (() => {
     const own = ['python', 'julia', 'pydir', 'imported', 'known'], more = [...new Set([...IDS, ...Object.keys(p)])].filter(k => !own.includes(k) && typeof p[k] === 'string' && (!LANGS.has(k) || slot(k, p[k])));
     return { python: p.python == null ? null : S(p.python), julia: S(p.julia), pydir: S(p.pydir), ...Object.fromEntries(more.map(k => [k, p[k]])), imported: !!p.imported, known: A(p.known).map(S) };
   }
+  // A graph of one folder names it, relative to the project folder. Anything that could point outside is dropped.
+  const cleanSource = v => { const s = typeof v === 'string' ? v.replace(/\\/g, '/') : '', p = s.split('/').filter(q => q && q !== '.'); return s.startsWith('/') || /^[A-Za-z]:/.test(s) || p.includes('..') ? '' : p.join('/'); };
+  const graphFile = source => source ? `codegraph_${source.replace(/\//g, '_')}.json` : 'graph.json';
   function normalize(x, inner) {           // accepts version 1 and 2; fills gaps and drops what doesn't belong
     if (!x || typeof x !== 'object' || !Array.isArray(x.nodes)) throw new Error('This file isn’t a code graph');
     installed(x);
     const lang = L(x.language) || IDS[0], g = blank(S(x.name), lang), old = !(x.version >= 2); if (/^[0-9a-f-]{36}$/.test(S(x.uuid))) g.uuid = x.uuid;
+    const source = cleanSource(x.source); if (source) g.source = source;   // no key at all for a whole project
     g.description = S(x.description); g.imports = emptyImports(); for (const [k, v] of Object.entries(x.imports || {})) if (!LANGS.has(k) || slot(k, S(v))) g.imports[k] = S(v); g.externals = A(x.externals).map(S); if (x.packages && typeof x.packages === 'object') g.packages = newPackages(x.packages);
     g.types = A(x.types).map(newType); g.boxes = A(x.boxes).map(b => newBox(b, lang)); g.nodes = A(x.nodes).map(n => newNode(n, lang));
     g.edges = A(x.edges).filter(e => e?.from && e?.to).map(e => ({ id: S(e.id) || uid('e_'), from: { node: S(e.from.node), port: S(e.from.port) }, to: { node: S(e.to.node), port: S(e.to.port) } }));
@@ -456,7 +460,7 @@ const CG = (() => {
     return g;
   }
   function pack(g) {                       // drop empty fields for storage; normalize puts them back
-    const thin = v => Array.isArray(v) ? v.map(thin) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k === 'python' || (k === 'decorators' && x && !v.methods) || !(x === '' || x === null || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && !Object.keys(x).length)) && k !== 'parent').map(([k, x]) => [k, k === 'args' ? x : thin(x)])) : v;
+    const thin = v => Array.isArray(v) ? v.map(thin) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k === 'python' || (k === 'jldir' && x === '') || (k === 'decorators' && x && !v.methods) || !(x === '' || x === null || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && !Object.keys(x).length)) && k !== 'parent').map(([k, x]) => [k, k === 'args' ? x : thin(x)])) : v;
     const { proposals, baseline, ...rest } = g; return { ...thin(rest), nodes: thin(g.nodes), ...(proposals.length ? { proposals } : {}), ...(baseline ? { baseline: { name: baseline.name, at: baseline.at, graph: pack(baseline.graph) } } : {}) };
   }
   function placeTypes(g) {                 // types without a position go in a row under everything else
@@ -507,7 +511,7 @@ const CG = (() => {
     const h = clone(g), notes = [], to = getLang(lang), dispatch = to.rules.methods === 'dispatch';
     const exts = new RegExp(`(${IDS.map(l => '\\' + LANGS.get(l).ext).join('|')})$`), swap = f => f.replace(exts, to.ext);
     const after = item => notes.push(...(to.converted?.(h, item) || []));
-    h.uuid = uuid(); h.name = g.name + ` (${to.label})`; h.language = lang; h.proposals = []; h.baseline = null; h.packages = null;
+    h.uuid = uuid(); h.name = g.name + ` (${to.label})`; h.language = lang; h.proposals = []; h.baseline = null; h.packages = null; delete h.source;
     for (const n of h.nodes) { if (n.lang === lang && langOf(g, n) === lang) continue; n.lang = lang; n.file = swap(n.file); n.methods.forEach(m => { m.file = dispatch ? swap(m.file) : ''; m.status = ''; }); if (n.decorators.length) { notes.push(`${n.name}: dropped ${n.decorators.join(', ')}`); n.decorators = []; } after(n); }
     for (const b of h.boxes) {
       if (b.kind === 'class') { b.lang = lang; b.file = swap(b.file); b.decorators = null; after(b); }
@@ -532,6 +536,6 @@ const CG = (() => {
         { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
       edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
   }
-  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, cleanSource, graphFile, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
 })();
 if (typeof module !== 'undefined') module.exports = CG;
