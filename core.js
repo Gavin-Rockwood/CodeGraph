@@ -100,11 +100,11 @@ const CG = (() => {
   const LANGS = new Map(), IDS = [], CLEAN = new Map(), BRIDGES = [], DIRECTIONS = new Map();
   const KINDS = ['function', 'class', 'record', 'abstract', 'enum', 'alias', 'module'];
   const FIELDS = {                         // a trailing ? marks an optional field
-    id: 'string', label: 'string', tag: 'string', ext: 'string', color: 'object', 'color.light': 'string', 'color.dark': 'string', nodes: 'object',
+    id: 'string', label: 'string', tag: 'string', ext: 'string', comment: 'string', parser: 'string?', color: 'object', 'color.light': 'string', 'color.dark': 'string', nodes: 'object',
     words: 'object', 'words.decorators': 'string', 'words.decoratorExample': 'string', 'words.methodDecoratorExample': 'string', 'words.imports': 'string', 'words.importExample': 'string', 'words.methodAdded': 'string', 'words.file': 'string', 'words.countsFrom': 'string?', 'words.typesNote': 'string?', 'words.fileNote': 'string?',
     names: 'object', 'names.keywords': 'array', 'names.exceptions': 'array', 'names.valid': 'function',
     rules: 'object', 'rules.methods': 'dispatch|overloads|none', 'rules.classes': 'scope|argument', 'rules.exportList': 'boolean?', 'rules.functionMayShareTypeName': 'boolean?', 'rules.untypedKwargs': 'boolean?', 'rules.reservedEverywhere': 'boolean?',
-    unbound: 'function?', folder: 'function', title: 'function', type: 'function', header: 'function', fn: 'function', typeDef: 'function', call: 'function', blockEnd: 'string', project: 'function', typePath: 'function', outPath: 'function', generatedOnly: 'function', scaffold: 'function', checks: 'function', gap: 'number', wiringNames: 'function?',
+    unbound: 'function?', folder: 'function', title: 'function', type: 'function', header: 'function', fn: 'function', typeDef: 'function', call: 'function', blockEnd: 'string', project: 'function', typePath: 'function', outPath: 'function', generatedOnly: 'function', scaffold: 'function', checks: 'function', gap: 'number', emptyBody: 'string', wiringNames: 'function?',
     check: 'object?', 'check.type': 'function?', 'check.function': 'function?', 'check.project': 'function?', converted: 'function?', internals: 'object?'
   };
   const NODE_FIELDS = { label: 'string', as: 'string', tool: 'boolean', help: 'string?' };

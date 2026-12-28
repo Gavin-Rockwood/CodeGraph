@@ -1,7 +1,7 @@
 // Everything specific to Python. The registry checks this definition; see core.js.
 (CG => {
   const { T, show, names, tryType, snake, parseParam, classOf, langOf, fileOf, typeFile, nodeOf, steps, sortedTypes, allTypes } = CG;
-  const { GEN, line, jstr, wrap, marker, order, retOf, uniq, splitSup, byGroup, orderedNodes, flows, outlineLines, bridged } = CG.gen;
+  const { GEN, line, jstr, wrap, mark, order, retOf, uniq, splitSup, byGroup, orderedNodes, flows, outlineLines, bridged } = CG.gen;
   const KEYWORDS = 'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield self np'.split(' ');
   const EXCEPTIONS = 'Exception ValueError TypeError KeyError IndexError RuntimeError OSError IOError FileNotFoundError TimeoutError ConnectionError NotImplementedError ZeroDivisionError ArithmeticError OverflowError PermissionError LookupError AttributeError AssertionError StopIteration ImportError'.split(' ');
   // how the neutral abstract names are written here
@@ -38,13 +38,13 @@
       [...imp].sort().forEach(([k, v]) => L.push(`${b}from ${k} import ${[...v].sort().join(', ')}`)); if (imp.size) L.push('');
       const o = outlineLines(g, n, m); if (o.length) L.push(b + '# Outline:', ...o.map(x => b + '# ' + x)); L.push(`${b}raise NotImplementedError("${n.id}: ${n.name}")`); return L.join('\n');
     };
-    if (n.methods.length === 1) return `${ind}${marker(n)}\n${dec}${pyHeader(g, n, n.methods[0], ind)}\n${body(n.methods[0])}\n`;
-    return n.methods.map(m => `${ind}${marker(n, m)}\n${ind}@overload\n${pyHeader(g, n, m, ind)}\n${b}...\n`).join(ind ? '\n' : '\n\n') + (ind ? '\n' : '\n\n') + `${ind}${marker(n)}\n${dec}${ind}def ${n.name}(${classOf(g, n) ? 'self, ' : ''}*args: Any, **kwargs: Any) -> Any:\n${b}"""${pyDoc(line(n.description) || n.name)}"""\n` + n.methods.map((m, i) => { const o = outlineLines(g, n, m); return o.length ? `${b}# Outline for method ${i + 1}, (${CG.sigText(g, n, m)}):\n${o.map(x => b + '# ' + x).join('\n')}\n` : ''; }).join('') + `${b}raise NotImplementedError("${n.id}: ${n.name}")\n`;
+    if (n.methods.length === 1) return `${ind}${mark('python', n)}\n${dec}${pyHeader(g, n, n.methods[0], ind)}\n${body(n.methods[0])}\n`;
+    return n.methods.map(m => `${ind}${mark('python', n, m)}\n${ind}@overload\n${pyHeader(g, n, m, ind)}\n${b}...\n`).join(ind ? '\n' : '\n\n') + (ind ? '\n' : '\n\n') + `${ind}${mark('python', n)}\n${dec}${ind}def ${n.name}(${classOf(g, n) ? 'self, ' : ''}*args: Any, **kwargs: Any) -> Any:\n${b}"""${pyDoc(line(n.description) || n.name)}"""\n` + n.methods.map((m, i) => { const o = outlineLines(g, n, m); return o.length ? `${b}# Outline for method ${i + 1}, (${CG.sigText(g, n, m)}):\n${o.map(x => b + '# ' + x).join('\n')}\n` : ''; }).join('') + `${b}raise NotImplementedError("${n.id}: ${n.name}")\n`;
   }
   const pyField = f => `    ${f.name}: ${pyType(T(f.type))}${f.default ? ' = ' + (/^\[\s*\]$/.test(f.default) ? 'field(default_factory=list)' : /^\{\s*\}$/.test(f.default) ? 'field(default_factory=dict)' : f.default) : ''}`;
   function pyTypeDef(g, t, methods) {
     const doc = `    """${pyDoc(line(t.description) || t.name)}"""\n`, own = new Set(allTypes(g, 'python').map(x => x.name)), sup = splitSup(t.super).map(s => T(s)).filter(s => own.has(s.n) || !ABSTRACT[s.n]).map(pyType), gen = (t.params || []).length ? [`Generic[${t.params.map(p => parseParam(p).name).join(', ')}]`] : [];
-    const head = bases => `class ${t.name}${bases.length ? `(${bases.join(', ')})` : ''}:\n${doc}`, ft = (t.fields || []).map(f => f.type), mk = `# node ${t.id}\n`;
+    const head = bases => `class ${t.name}${bases.length ? `(${bases.join(', ')})` : ''}:\n${doc}`, ft = (t.fields || []).map(f => f.type), mk = mark('python', t) + '\n';
     if (t.kind === 'alias') return `${mk}${t.name}: TypeAlias = ${JSON.stringify(pyType(T(t.target)))}\n`; if (t.kind === 'enum') return `${mk}${head(['Enum'])}\n${t.values.map((v, i) => `    ${v} = ${i}\n`).join('')}`; if (t.kind === 'abstract') return mk + head([...(sup.length ? sup : ['ABC']), ...gen]);
     const cls = t.kind === 'class', frozen = !cls && !t.mutable, opt = [frozen && 'frozen=True', needsNp(ft) && 'eq=False'].filter(Boolean), hasInit = cls && methods?.some(n => n.name === '__init__');
     const dec = t.decorators ? t.decorators.map(d => '@' + d + '\n').join('') : hasInit ? '' : `@dataclass${opt.length ? `(${opt.join(', ')})` : ''}\n`; return `${mk}${dec}${head([...sup, ...gen])}${t.fields.length ? '\n' + t.fields.map(pyField).join('\n') + '\n' : ''}`;
@@ -114,7 +114,7 @@
   }
 
   CG.addLanguage({
-    id: 'python', label: 'Python', tag: 'py', ext: '.py', color: { light: '#2a6fdb', dark: '#6ea8ff' },
+    id: 'python', label: 'Python', tag: 'py', ext: '.py', comment: '#', color: { light: '#2a6fdb', dark: '#6ea8ff' },
     nodes: {
       function: { label: 'Function', as: 'a def', tool: true },
       class: { label: 'Class', as: 'a class', tool: true, help: 'Functions inside become its methods, with a self input.' },
@@ -142,6 +142,7 @@
     scaffold: p => /pyproject\.toml$|__init__\.py$|^tests?\//.test(p),
     checks: () => ['`pip install -e ".[dev]" && pytest`'],
     gap: 2,
+    emptyBody: 'return 0',
     wiringNames,
     converted: (g, n) => n.kind === 'function' && n.methods.length > 1 ? [`${n.name}: ${n.methods.length} methods become typing overloads with one shared body`] : [],
     internals: { pkgOf, mod: pyMod, doc: pyDoc, ret: pyRet, args: pyArgs, needsNp, moduleHeader }

@@ -11,7 +11,7 @@
 //               root '' (module the file declares), length (of the whole text), firstDef null }
 //             complete() adds text and cp (the text as an array of code points).
 //   function  { name req, start req, headEnd req, end req, line 1,
-//               node '' (the id in a "# node ID" or "# node ID/METHOD" comment just above; start includes it),
+//               node '' (the id in a "node ID" or "node ID/METHOD" comment just above; start includes it),
 //               cls '' (enclosing class), module '' (enclosing module path, dotted), inputs [], params [] (type parameters),
 //               returns '', hasReturn false (returns a value though no return type is written), doc '', decorators [],
 //               async false, stub false (still a generated placeholder; ignored without `node`),
