@@ -1,0 +1,563 @@
+{
+ "warnings": [],
+ "graph": {
+  "format": "code-graph",
+  "version": 2,
+  "uuid": "0f0e0d0c-0b0a-4090-8070-605040302010",
+  "name": "Crunch",
+  "language": "julia",
+  "description": "",
+  "imports": {
+   "python": "",
+   "julia": ""
+  },
+  "externals": [],
+  "types": [
+   {
+    "id": "ID1",
+    "kind": "enum",
+    "name": "Quality",
+    "lang": "python",
+    "file": "records.py",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [
+     "GOOD",
+     "BAD"
+    ],
+    "target": "",
+    "mutable": false,
+    "decorators": [],
+    "x": 0,
+    "y": 438
+   },
+   {
+    "id": "ID2",
+    "kind": "record",
+    "name": "Sample",
+    "lang": "python",
+    "file": "records.py",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [
+     {
+      "name": "time",
+      "type": "float",
+      "default": ""
+     },
+     {
+      "name": "value",
+      "type": "float",
+      "default": ""
+     },
+     {
+      "name": "quality",
+      "type": "Quality",
+      "default": ""
+     }
+    ],
+    "values": [],
+    "target": "",
+    "mutable": false,
+    "decorators": [
+     "dataclass(frozen=True)"
+    ],
+    "x": 274,
+    "y": 438
+   },
+   {
+    "id": "ID3",
+    "kind": "enum",
+    "name": "Quality",
+    "lang": "julia",
+    "file": "records.jl",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [
+     "GOOD",
+     "BAD"
+    ],
+    "target": "Any",
+    "mutable": false,
+    "decorators": null,
+    "x": 548,
+    "y": 438
+   },
+   {
+    "id": "ID4",
+    "kind": "record",
+    "name": "Sample",
+    "lang": "julia",
+    "file": "records.jl",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [
+     {
+      "name": "time",
+      "type": "float",
+      "default": ""
+     },
+     {
+      "name": "value",
+      "type": "float",
+      "default": ""
+     },
+     {
+      "name": "quality",
+      "type": "Quality",
+      "default": ""
+     }
+    ],
+    "values": [],
+    "target": "Any",
+    "mutable": false,
+    "decorators": null,
+    "x": 822,
+    "y": 438
+   }
+  ],
+  "boxes": [],
+  "nodes": [
+   {
+    "id": "ID5",
+    "kind": "function",
+    "name": "read_samples",
+    "lang": "python",
+    "file": "readers.py",
+    "description": "Read samples from a CSV file.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID6",
+        "name": "path",
+        "type": "str",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID7",
+        "name": "limit",
+        "type": "int",
+        "default": "0",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID8",
+        "name": "result",
+        "type": "list[Sample]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID16"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID9",
+        "kind": "step",
+        "text": "samples = []",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID10",
+        "kind": "step",
+        "text": "with ",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID11",
+        "kind": "for",
+        "text": "row in csv.reader(handle)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID12",
+          "kind": "step",
+          "text": "samples.append(parse_row(row))",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         },
+         {
+          "id": "ID13",
+          "kind": "if",
+          "text": "limit and len(samples) >= limit",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [
+           {
+            "id": "ID14",
+            "kind": "step",
+            "text": "break",
+            "out": "",
+            "call": "",
+            "args": {},
+            "body": [],
+            "orelse": []
+           }
+          ],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID15",
+        "kind": "return",
+        "text": "samples",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 330,
+    "y": 0
+   },
+   {
+    "id": "ID16",
+    "kind": "function",
+    "name": "parse_row",
+    "lang": "python",
+    "file": "readers.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID17",
+        "name": "row",
+        "type": "list[str]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID18",
+        "name": "result",
+        "type": "Sample",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID19",
+        "kind": "return",
+        "text": "Sample(float(row[0]), float(row[1]), Quality.GOOD)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 330,
+    "y": 168
+   },
+   {
+    "id": "ID20",
+    "kind": "function",
+    "name": "smooth",
+    "lang": "julia",
+    "file": "math.jl",
+    "description": "Moving average.",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID21",
+        "name": "values",
+        "type": "list[float]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID22",
+        "name": "width",
+        "type": "int",
+        "default": "3",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID23",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID26"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID24",
+        "kind": "step",
+        "text": "n = length(values)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID25",
+        "kind": "step",
+        "text": "[mean_of(values[max(1, i - width):min(n, i + width)]) for i = 1:n]",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "id": "ID26",
+    "kind": "function",
+    "name": "mean_of",
+    "lang": "julia",
+    "file": "math.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID27",
+        "name": "v",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID28",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID29",
+        "kind": "step",
+        "text": "sum(v) / length(v)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 168
+   },
+   {
+    "id": "ID30",
+    "kind": "function",
+    "name": "spread",
+    "lang": "julia",
+    "file": "math.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID31",
+        "name": "samples",
+        "type": "list[Sample]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID32",
+        "name": "out1",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID33",
+        "name": "out2",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID20"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID34",
+        "kind": "step",
+        "text": "v = [s.value for s = samples]",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID35",
+        "kind": "return",
+        "text": "extrema(smooth(v))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 274
+   }
+  ],
+  "edges": [],
+  "proposals": [],
+  "baseline": null,
+  "packages": {
+   "python": "tidelab",
+   "julia": "Crunch",
+   "pydir": "tidelab",
+   "imported": true,
+   "known": [
+    "Type “Quality” is defined twice",
+    "Type “Sample” is defined twice"
+   ]
+  }
+ },
+ "check": {
+  "errors": [],
+  "notes": [],
+  "status": {
+   "ID5/m1": "implemented",
+   "ID16/m1": "implemented",
+   "ID20/m1": "implemented",
+   "ID26/m1": "implemented",
+   "ID30/m1": "implemented"
+  },
+  "done": 5,
+  "total": 5
+ }
+}

@@ -1,0 +1,660 @@
+{
+ "format": "code-graph",
+ "version": 2,
+ "uuid": "11111111-2222-4333-8444-555555555555",
+ "name": "Broken",
+ "language": "python",
+ "description": "",
+ "types": [
+  {
+   "id": "t_a",
+   "kind": "record",
+   "name": "float",
+   "x": 0,
+   "y": 5000,
+   "fields": [
+    {
+     "name": "lambda",
+     "type": "int"
+    },
+    {
+     "name": "lambda",
+     "type": "Missing"
+    },
+    {
+     "name": "bad",
+     "type": "list[int"
+    }
+   ]
+  },
+  {
+   "id": "t_b",
+   "kind": "record",
+   "name": "Dup",
+   "x": 280,
+   "y": 5000,
+   "super": "Dup",
+   "fields": [
+    {
+     "name": "end",
+     "type": "int[str]"
+    }
+   ]
+  },
+  {
+   "id": "t_c",
+   "kind": "enum",
+   "name": "Dup",
+   "x": 560,
+   "y": 5000,
+   "values": [
+    "None",
+    "a b",
+    "ok",
+    "ok"
+   ]
+  },
+  {
+   "id": "t_d",
+   "kind": "enum",
+   "name": "Hollow",
+   "x": 840,
+   "y": 5000,
+   "values": [],
+   "lang": "python",
+   "file": "hollow.jl"
+  },
+  {
+   "id": "t_e",
+   "kind": "alias",
+   "name": "Nope",
+   "x": 1120,
+   "y": 5000,
+   "target": ""
+  },
+  {
+   "id": "t_f",
+   "kind": "record",
+   "name": "class",
+   "x": 1400,
+   "y": 5000,
+   "super": "Ghost, Spirit",
+   "file": "x.jl"
+  }
+ ],
+ "boxes": [
+  {
+   "id": "b_outer",
+   "kind": "class",
+   "name": "Outer",
+   "x": 0,
+   "y": 0,
+   "w": 1000,
+   "h": 900,
+   "fields": [
+    {
+     "name": "run",
+     "type": "int"
+    },
+    {
+     "name": "dict",
+     "type": "dict[int]"
+    }
+   ]
+  },
+  {
+   "id": "b_inner",
+   "kind": "class",
+   "name": "Inner",
+   "x": 500,
+   "y": 100,
+   "w": 400,
+   "h": 600,
+   "file": "inner.jl"
+  },
+  {
+   "id": "b_mod",
+   "kind": "module",
+   "name": "bad name",
+   "x": 1200,
+   "y": 0,
+   "w": 800,
+   "h": 900
+  },
+  {
+   "id": "b_jl",
+   "kind": "class",
+   "name": "JuliaThing",
+   "x": 2100,
+   "y": 0,
+   "w": 500,
+   "h": 900,
+   "lang": "julia"
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_run",
+   "name": "run",
+   "description": "",
+   "file": "",
+   "x": 25,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_run_i_self",
+       "name": "self",
+       "type": "int"
+      },
+      {
+       "id": "n_run_i_end",
+       "name": "end",
+       "type": "float"
+      },
+      {
+       "id": "n_run_i_function",
+       "name": "function",
+       "type": "x[y]"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_run_o_a",
+       "name": "a",
+       "type": "int"
+      },
+      {
+       "id": "n_run_o_a",
+       "name": "a",
+       "type": "int"
+      }
+     ],
+     "errors": [
+      "not a name"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_in",
+   "name": "def",
+   "description": "In a module.",
+   "file": "",
+   "x": 1300,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_in_i_d",
+       "name": "d",
+       "type": "int",
+       "default": "1"
+      },
+      {
+       "id": "n_in_i_e",
+       "name": "e",
+       "type": "int"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_dup1",
+   "name": "twice",
+   "description": "x",
+   "file": "a.py",
+   "x": 3000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_dup2",
+   "name": "twice",
+   "description": "x",
+   "file": "a.py",
+   "x": 3400,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_type",
+   "name": "Dup",
+   "description": "x",
+   "file": "",
+   "x": 3800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_over",
+   "name": "over",
+   "description": "x",
+   "file": "b.jl",
+   "lang": "python",
+   "x": 4200,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_over1_i_a",
+       "name": "a",
+       "type": "int"
+      }
+     ],
+     "outputs": []
+    },
+    {
+     "id": "m2",
+     "inputs": [
+      {
+       "id": "n_over2_i_b",
+       "name": "b",
+       "type": "int"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_jm",
+   "name": "poke",
+   "description": "x",
+   "file": "",
+   "lang": "julia",
+   "x": 2125,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_jm_i_n",
+       "name": "n",
+       "type": "int"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_caller",
+   "name": "caller",
+   "description": "x",
+   "file": "",
+   "x": 4600,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": [],
+     "calls": [
+      {
+       "node": "n_jm"
+      },
+      {
+       "node": "n_dup1"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_caller_s1",
+       "kind": "call",
+       "call": "n_dup1",
+       "args": {}
+      },
+      {
+       "id": "n_caller_s2",
+       "kind": "call",
+       "call": "n_in",
+       "args": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_l1",
+   "name": "ping",
+   "description": "x",
+   "file": "",
+   "x": 5000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_l1_i_a",
+       "name": "a",
+       "type": "int"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_l1_o_b",
+       "name": "b",
+       "type": "str"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_words",
+   "name": "keywords",
+   "description": "x",
+   "file": "w.py",
+   "x": 5800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_words_i_False",
+       "name": "False",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_None",
+       "name": "None",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_True",
+       "name": "True",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_and",
+       "name": "and",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_as",
+       "name": "as",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_assert",
+       "name": "assert",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_async",
+       "name": "async",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_await",
+       "name": "await",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_break",
+       "name": "break",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_class",
+       "name": "class",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_continue",
+       "name": "continue",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_def",
+       "name": "def",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_del",
+       "name": "del",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_elif",
+       "name": "elif",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_else",
+       "name": "else",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_except",
+       "name": "except",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_finally",
+       "name": "finally",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_for",
+       "name": "for",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_from",
+       "name": "from",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_global",
+       "name": "global",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_if",
+       "name": "if",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_import",
+       "name": "import",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_in",
+       "name": "in",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_is",
+       "name": "is",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_lambda",
+       "name": "lambda",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_nonlocal",
+       "name": "nonlocal",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_not",
+       "name": "not",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_or",
+       "name": "or",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_pass",
+       "name": "pass",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_raise",
+       "name": "raise",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_return",
+       "name": "return",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_try",
+       "name": "try",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_while",
+       "name": "while",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_with",
+       "name": "with",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_yield",
+       "name": "yield",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_self",
+       "name": "self",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_np",
+       "name": "np",
+       "type": "int"
+      }
+     ],
+     "outputs": [],
+     "errors": [
+      "Exception",
+      "ValueError",
+      "TypeError",
+      "KeyError",
+      "IndexError",
+      "RuntimeError",
+      "OSError",
+      "IOError",
+      "FileNotFoundError",
+      "TimeoutError",
+      "ConnectionError",
+      "NotImplementedError",
+      "ZeroDivisionError",
+      "ArithmeticError",
+      "OverflowError",
+      "PermissionError",
+      "LookupError",
+      "AttributeError",
+      "AssertionError",
+      "StopIteration",
+      "ImportError",
+      "Custom"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_l2",
+   "name": "pong",
+   "description": "x",
+   "file": "",
+   "x": 5400,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_l2_i_a",
+       "name": "a",
+       "type": "int"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_l2_o_b",
+       "name": "b",
+       "type": "int"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_1",
+   "from": {
+    "node": "n_l1",
+    "port": "n_l1_o_b"
+   },
+   "to": {
+    "node": "n_l2",
+    "port": "n_l2_i_a"
+   }
+  },
+  {
+   "id": "e_2",
+   "from": {
+    "node": "n_l2",
+    "port": "n_l2_o_b"
+   },
+   "to": {
+    "node": "n_l1",
+    "port": "n_l1_i_a"
+   }
+  },
+  {
+   "id": "e_3",
+   "from": {
+    "node": "n_l2",
+    "port": "n_l2_o_b"
+   },
+   "to": {
+    "node": "n_jm",
+    "port": "n_jm_i_n"
+   }
+  }
+ ]
+}

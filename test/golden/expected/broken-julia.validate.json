@@ -1,0 +1,312 @@
+[
+ {
+  "id": "t_rec",
+  "msg": "Concrete field “lambda” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "t_rec",
+  "msg": "Concrete field “a!” isn’t a valid Python name",
+  "level": "error"
+ },
+ {
+  "id": "t_sub",
+  "msg": "Child can’t be a subtype of Concrete: in Julia only abstract types have subtypes",
+  "level": "error"
+ },
+ {
+  "id": "t_py",
+  "msg": "OnlyPy is Python but its file is only.jl",
+  "level": "error"
+ },
+ {
+  "id": "b_m2",
+  "msg": "Two modules are both called One",
+  "level": "error"
+ },
+ {
+  "id": "b_in",
+  "msg": "Module Inside sits inside a class",
+  "level": "error"
+ },
+ {
+  "id": "n_b",
+  "msg": "same.jl holds code from two modules (One and the main module)",
+  "level": "error"
+ },
+ {
+  "id": "n_amb",
+  "msg": "clash(int, Number) is Julia but its file is c.py",
+  "level": "error"
+ },
+ {
+  "id": "n_amb",
+  "msg": "clash(Number, int) is Julia but its file is c.py",
+  "level": "error"
+ },
+ {
+  "id": "n_amb",
+  "msg": "clash(str) is Julia but its file is c.py",
+  "level": "error"
+ },
+ {
+  "id": "n_amb",
+  "msg": "clash(str) is Julia but its file is c.py",
+  "level": "error"
+ },
+ {
+  "id": "n_amb",
+  "msg": "clash(int, Number) and clash(Number, int) are ambiguous: some calls match both and neither is more specific",
+  "level": "error"
+ },
+ {
+  "id": "n_amb",
+  "msg": "clash(str) is defined twice",
+  "level": "error"
+ },
+ {
+  "id": "n_res",
+  "msg": "Function name “end” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_res",
+  "msg": "end has no file, so it goes in core.jl",
+  "level": "note"
+ },
+ {
+  "id": "n_res",
+  "msg": "end input “mutable” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_res",
+  "msg": "end input “x y” isn’t a valid Julia name",
+  "level": "error"
+ },
+ {
+  "id": "n_dup1",
+  "msg": "same has no file, so it goes in core.jl",
+  "level": "note"
+ },
+ {
+  "id": "n_dup2",
+  "msg": "same has no file, so it goes in core.jl",
+  "level": "note"
+ },
+ {
+  "id": "n_dup2",
+  "msg": "There are two same nodes. Make them methods of one function",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “baremodule” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “begin” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “break” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “catch” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “const” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “continue” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “do” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “else” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “elseif” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “end” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “export” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “false” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “finally” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “for” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “function” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “global” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “if” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “import” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “let” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “local” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “macro” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “module” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “quote” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “return” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “struct” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “true” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “try” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “using” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “while” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “mutable” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “abstract” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “primitive” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “type” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “where” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “in” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “isa” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_use",
+  "msg": "use has no file, so it goes in core.jl",
+  "level": "note"
+ },
+ {
+  "id": "n_use",
+  "msg": "use lists spin but doesn’t place it in the outline",
+  "level": "note"
+ },
+ {
+  "id": "n_use",
+  "msg": "use calls Gadget.spin, but class methods can’t be called across languages yet",
+  "level": "error"
+ },
+ {
+  "id": "e_1",
+  "msg": "Gadget.spin is a class method in the other language, which the bridge can’t call yet",
+  "level": "error"
+ },
+ {
+  "id": null,
+  "msg": "Types refer to each other in a circle, which Julia structs can’t do",
+  "level": "error"
+ },
+ {
+  "id": null,
+  "msg": "No include order works for alpha.jl, beta.jl: each needs a type from another. Move the shared types to their own file",
+  "level": "error"
+ }
+]

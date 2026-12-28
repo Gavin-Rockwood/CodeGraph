@@ -1,0 +1,1016 @@
+{
+ "python": {
+  "notes": [
+   "clash: 4 methods become typing overloads with one shared body",
+   "One: Julia module box became a group. Use file tags instead",
+   "One: Julia module box became a group. Use file tags instead",
+   "Inside: Julia module box became a group. Use file tags instead"
+  ],
+  "graph": {
+   "format": "code-graph",
+   "version": 2,
+   "uuid": "",
+   "name": "Broken Julia (Python)",
+   "language": "python",
+   "description": "",
+   "imports": {
+    "python": "",
+    "julia": ""
+   },
+   "externals": [],
+   "types": [
+    {
+     "id": "t_rec",
+     "kind": "record",
+     "name": "Concrete",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "other",
+       "type": "Loop",
+       "default": ""
+      },
+      {
+       "name": "end",
+       "type": "int",
+       "default": ""
+      },
+      {
+       "name": "lambda",
+       "type": "int",
+       "default": ""
+      },
+      {
+       "name": "a!",
+       "type": "int",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 0,
+     "y": 5000
+    },
+    {
+     "id": "t_sub",
+     "kind": "record",
+     "name": "Child",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Concrete",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 280,
+     "y": 5000
+    },
+    {
+     "id": "t_loop",
+     "kind": "record",
+     "name": "Loop",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "back",
+       "type": "Concrete",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 560,
+     "y": 5000
+    },
+    {
+     "id": "t_fa",
+     "kind": "record",
+     "name": "Alpha",
+     "lang": "",
+     "file": "alpha.py",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "b",
+       "type": "Beta",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 840,
+     "y": 5000
+    },
+    {
+     "id": "t_fb",
+     "kind": "record",
+     "name": "Beta",
+     "lang": "",
+     "file": "beta.py",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "c",
+       "type": "Gamma",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1120,
+     "y": 5000
+    },
+    {
+     "id": "t_fc",
+     "kind": "record",
+     "name": "Gamma",
+     "lang": "",
+     "file": "alpha.py",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1400,
+     "y": 5000
+    },
+    {
+     "id": "t_py",
+     "kind": "record",
+     "name": "OnlyPy",
+     "lang": "python",
+     "file": "only.py",
+     "description": "",
+     "params": [],
+     "super": "Concrete",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1680,
+     "y": 5000
+    }
+   ],
+   "boxes": [
+    {
+     "id": "b_m1",
+     "kind": "group",
+     "name": "One",
+     "description": "",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 0,
+     "y": 0,
+     "w": 500,
+     "h": 900
+    },
+    {
+     "id": "b_m2",
+     "kind": "group",
+     "name": "One",
+     "description": "",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 600,
+     "y": 0,
+     "w": 500,
+     "h": 900
+    },
+    {
+     "id": "b_cls",
+     "kind": "class",
+     "name": "Gadget",
+     "description": "",
+     "lang": "python",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 1200,
+     "y": 0,
+     "w": 500,
+     "h": 900
+    },
+    {
+     "id": "b_in",
+     "kind": "group",
+     "name": "Inside",
+     "description": "",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": "b_cls",
+     "x": 1300,
+     "y": 600,
+     "w": 250,
+     "h": 200
+    }
+   ],
+   "nodes": [
+    {
+     "id": "n_a",
+     "kind": "function",
+     "name": "alpha",
+     "lang": "python",
+     "file": "same.py",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_m1",
+     "x": 25,
+     "y": 44
+    },
+    {
+     "id": "n_b",
+     "kind": "function",
+     "name": "beta",
+     "lang": "python",
+     "file": "same.py",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3000,
+     "y": 0
+    },
+    {
+     "id": "n_amb",
+     "kind": "function",
+     "name": "clash",
+     "lang": "python",
+     "file": "c.py",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_amb1_i_a",
+         "name": "a",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_amb1_i_b",
+         "name": "b",
+         "type": "Number",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_amb2_i_a",
+         "name": "a",
+         "type": "Number",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_amb2_i_b",
+         "name": "b",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m3",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_amb3_i_a",
+         "name": "a",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m4",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_amb4_i_z",
+         "name": "z",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3400,
+     "y": 0
+    },
+    {
+     "id": "n_res",
+     "kind": "function",
+     "name": "end",
+     "lang": "python",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_res_i_lambda",
+         "name": "lambda",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_res_i_mutable",
+         "name": "mutable",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_res_i_x y",
+         "name": "x y",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3800,
+     "y": 0
+    },
+    {
+     "id": "n_dup1",
+     "kind": "function",
+     "name": "same",
+     "lang": "python",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4200,
+     "y": 0
+    },
+    {
+     "id": "n_dup2",
+     "kind": "function",
+     "name": "same",
+     "lang": "python",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4600,
+     "y": 0
+    },
+    {
+     "id": "n_meth",
+     "kind": "function",
+     "name": "spin",
+     "lang": "python",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_meth_i_n",
+         "name": "n",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_meth_o_m",
+         "name": "m",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_cls",
+     "x": 1225,
+     "y": 44
+    },
+    {
+     "id": "n_words",
+     "kind": "function",
+     "name": "keywords",
+     "lang": "python",
+     "file": "w.py",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_words_i_baremodule",
+         "name": "baremodule",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_begin",
+         "name": "begin",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_break",
+         "name": "break",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_catch",
+         "name": "catch",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_const",
+         "name": "const",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_continue",
+         "name": "continue",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_do",
+         "name": "do",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_else",
+         "name": "else",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_elseif",
+         "name": "elseif",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_end",
+         "name": "end",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_export",
+         "name": "export",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_false",
+         "name": "false",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_finally",
+         "name": "finally",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_for",
+         "name": "for",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_function",
+         "name": "function",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_global",
+         "name": "global",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_if",
+         "name": "if",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_import",
+         "name": "import",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_let",
+         "name": "let",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_local",
+         "name": "local",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_macro",
+         "name": "macro",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_module",
+         "name": "module",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_quote",
+         "name": "quote",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_return",
+         "name": "return",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_struct",
+         "name": "struct",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_true",
+         "name": "true",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_try",
+         "name": "try",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_using",
+         "name": "using",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_while",
+         "name": "while",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_mutable",
+         "name": "mutable",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_abstract",
+         "name": "abstract",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_primitive",
+         "name": "primitive",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_type",
+         "name": "type",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_where",
+         "name": "where",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_in",
+         "name": "in",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_isa",
+         "name": "isa",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [
+        "ValueError",
+        "TypeError",
+        "KeyError",
+        "IndexError",
+        "RuntimeError",
+        "ZeroDivisionError",
+        "OverflowError",
+        "Exception",
+        "AssertionError",
+        "OSError",
+        "IOError",
+        "ArgumentError",
+        "DomainError",
+        "BoundsError",
+        "DimensionMismatch",
+        "ErrorException",
+        "MethodError",
+        "Custom"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 5400,
+     "y": 0
+    },
+    {
+     "id": "n_bang",
+     "kind": "function",
+     "name": "grow!!",
+     "lang": "python",
+     "file": "w.py",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 5800,
+     "y": 0
+    },
+    {
+     "id": "n_use",
+     "kind": "function",
+     "name": "use",
+     "lang": "python",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_use_i_n",
+         "name": "n",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_meth"
+        }
+       ],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 5000,
+     "y": 0
+    }
+   ],
+   "edges": [
+    {
+     "id": "e_1",
+     "from": {
+      "node": "n_meth",
+      "port": "n_meth_o_m"
+     },
+     "to": {
+      "node": "n_use",
+      "port": "n_use_i_n"
+     }
+    }
+   ],
+   "proposals": [],
+   "baseline": null,
+   "packages": null
+  }
+ }
+}

@@ -6,7 +6,7 @@ These instructions are for people and for coding agents. Follow the steps in ord
 
 ## The steps
 
-1. **Read an example.** `test/fixtures/languages/toy/` is the smallest complete language, and the best one to copy. `python/` and `julia/` show what a full one can do.
+1. **Read an example.** [test/fixtures/languages/toy/](../test/fixtures/languages/toy/) is the smallest complete language, and the best one to copy. `python/` and `julia/` show what a full one can do.
 2. **Copy it** to `languages/<id>/`:
 
    ```
@@ -91,9 +91,10 @@ It is a plain script with no build step. It can't use `require`, `fs` or `proces
 |---|---|
 | `id`, `label`, `tag`, `ext` | `'rust'`, `'Rust'`, `'rs'`, `'.rs'`. `id` is also the folder name, and is saved in graphs, so it can't change later |
 | `comment` | What starts a line comment: `'#'` or `'//'` |
+| `parser` | Optional. The parser's file name, when it isn't `parse` plus `ext` |
 | `color` | `{ light, dark }`, as six-digit hex. Pick a hue no other language uses, readable on both card colours |
 | `nodes` | See above |
-| `words` | Wording for the editor: `decorators` (the plural, such as "Macros"), `decoratorExample`, `methodDecoratorExample`, `imports`, `importExample`, `methodAdded`, `file`. Optional: `countsFrom`, `typesNote`, `fileNote` |
+| `words` | Wording for the editor: `decorators` (the plural, such as "Macros"), `decoratorExample`, `methodDecoratorExample`, `imports`, `importExample`, `methodAdded`, `file`. Fill in every one, even if the language has no decorators or overloads. Optional: `countsFrom`, `typesNote`, `fileNote` |
 | `names` | `keywords`, `exceptions` (built-in ones, so they aren't generated) and `valid(s)` |
 | `rules` | `methods` and `classes`, from the design choices. Optional: `exportList`, `functionMayShareTypeName`, `untypedKwargs`. Don't set `reservedEverywhere`: it keeps older Python and Julia projects unchanged |
 | `unbound(n)` | Optional. True when a function in a class gets no instance, like a static method |
@@ -109,7 +110,8 @@ It is a plain script with no build step. It can't use `require`, `fs` or `proces
 | `scaffold(path)` | True for files that are written once and then belong to the person: manifests and tests |
 | `checks(g)` | Commands to test the project, for `AGENTS.md` |
 | `gap` | Blank lines between top-level items |
-| `wiringNames(g)`, `check`, `converted(g, item)` | Optional. Names the wiring already uses, extra rules for `validate`, and notes after converting to this language |
+| `emptyBody` | One statement that counts as a written body, such as `return 0`. The check uses it |
+| `wiringNames(g)`, `check`, `converted(g, item)` | Optional. Names the wiring already uses, extra rules for `validate` (`{ type, function, project }`), and notes after converting to this language |
 | `internals` | Optional. Anything else your reader or a bridge needs. Nothing outside may use it |
 
 ### Types
@@ -130,9 +132,9 @@ Keep to these, so that a project reads the same way in every language:
 
 1. **It parses, always.** An empty project, a missing description and an odd name still give a valid file.
 2. **Every function and type starts with its marker**, `mark(...)`, on the line above. `sync` uses it to follow renames and moves.
-3. **Placeholders fail loudly** when they run, and name the node: `raise NotImplementedError("n_ab12: fit_one")`.
+3. **Placeholders fail loudly** when they run. Write one line that holds the node's id: `raise NotImplementedError("n_ab12: fit_one")`. The parser reports a function that still has it as a `stub`.
 4. **Outlines are comments** above the placeholder, from `outlineLines`.
-5. **Doc comments use the language's own convention**, in this order: description, inputs, outputs, errors, acceptance tests.
+5. **Doc comments use the language's own convention**, in this order: description, inputs, outputs, errors, acceptance tests. The reader's `doc(text)` must find the description, errors and tests again.
 6. **Files that aren't edited say so** in the first lines, with the `GEN` text.
 7. **Acceptance tests become skipped tests** in the language's usual test tool.
 8. **The same graph gives the same bytes.** Sort anything that has no order, and use no dates or random names.
@@ -159,7 +161,7 @@ The top of [reader-tools.js](reader-tools.js) lists every field a parser returns
 - **Handle many files in one run**, because starting a program is the slow part.
 - **Report a file that doesn't parse** in its `error`, and carry on with the others.
 - **Count offsets in code points**, not bytes or UTF-16 units. The check tests this with an emoji.
-- **Return neutral types.** Put what can't be expressed in backticks.
+- **Return neutral types.** Put what can't be expressed in backticks. Only an output's type is read back, not its name.
 - **Say `uncertain`** when a call might mean something else. A wrong link is worse than none.
 
 ## Calling another language

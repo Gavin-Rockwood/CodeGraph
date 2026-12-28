@@ -1,0 +1,595 @@
+{
+ "format": "code-graph",
+ "version": 2,
+ "uuid": "11111111-2222-4333-8444-555555555555",
+ "name": "Broken Julia",
+ "language": "julia",
+ "description": "",
+ "types": [
+  {
+   "id": "t_rec",
+   "kind": "record",
+   "name": "Concrete",
+   "x": 0,
+   "y": 5000,
+   "fields": [
+    {
+     "name": "other",
+     "type": "Loop"
+    },
+    {
+     "name": "end",
+     "type": "int"
+    },
+    {
+     "name": "lambda",
+     "type": "int"
+    },
+    {
+     "name": "a!",
+     "type": "int"
+    }
+   ]
+  },
+  {
+   "id": "t_sub",
+   "kind": "record",
+   "name": "Child",
+   "x": 280,
+   "y": 5000,
+   "super": "Concrete"
+  },
+  {
+   "id": "t_loop",
+   "kind": "record",
+   "name": "Loop",
+   "x": 560,
+   "y": 5000,
+   "fields": [
+    {
+     "name": "back",
+     "type": "Concrete"
+    }
+   ]
+  },
+  {
+   "id": "t_fa",
+   "kind": "record",
+   "name": "Alpha",
+   "x": 840,
+   "y": 5000,
+   "file": "alpha.jl",
+   "fields": [
+    {
+     "name": "b",
+     "type": "Beta"
+    }
+   ]
+  },
+  {
+   "id": "t_fb",
+   "kind": "record",
+   "name": "Beta",
+   "x": 1120,
+   "y": 5000,
+   "file": "beta.jl",
+   "fields": [
+    {
+     "name": "c",
+     "type": "Gamma"
+    }
+   ]
+  },
+  {
+   "id": "t_fc",
+   "kind": "record",
+   "name": "Gamma",
+   "x": 1400,
+   "y": 5000,
+   "file": "alpha.jl"
+  },
+  {
+   "id": "t_py",
+   "kind": "record",
+   "name": "OnlyPy",
+   "x": 1680,
+   "y": 5000,
+   "lang": "python",
+   "file": "only.jl",
+   "super": "Concrete"
+  }
+ ],
+ "boxes": [
+  {
+   "id": "b_m1",
+   "kind": "module",
+   "name": "One",
+   "x": 0,
+   "y": 0,
+   "w": 500,
+   "h": 900
+  },
+  {
+   "id": "b_m2",
+   "kind": "module",
+   "name": "One",
+   "x": 600,
+   "y": 0,
+   "w": 500,
+   "h": 900
+  },
+  {
+   "id": "b_cls",
+   "kind": "class",
+   "name": "Gadget",
+   "x": 1200,
+   "y": 0,
+   "w": 500,
+   "h": 900,
+   "lang": "python"
+  },
+  {
+   "id": "b_in",
+   "kind": "module",
+   "name": "Inside",
+   "x": 1300,
+   "y": 600,
+   "w": 250,
+   "h": 200
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_a",
+   "name": "alpha",
+   "description": "x",
+   "file": "same.jl",
+   "x": 25,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_b",
+   "name": "beta",
+   "description": "x",
+   "file": "same.jl",
+   "x": 3000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_amb",
+   "name": "clash",
+   "description": "x",
+   "file": "c.py",
+   "x": 3400,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_amb1_i_a",
+       "name": "a",
+       "type": "int"
+      },
+      {
+       "id": "n_amb1_i_b",
+       "name": "b",
+       "type": "Number"
+      }
+     ],
+     "outputs": []
+    },
+    {
+     "id": "m2",
+     "inputs": [
+      {
+       "id": "n_amb2_i_a",
+       "name": "a",
+       "type": "Number"
+      },
+      {
+       "id": "n_amb2_i_b",
+       "name": "b",
+       "type": "int"
+      }
+     ],
+     "outputs": []
+    },
+    {
+     "id": "m3",
+     "inputs": [
+      {
+       "id": "n_amb3_i_a",
+       "name": "a",
+       "type": "str"
+      }
+     ],
+     "outputs": []
+    },
+    {
+     "id": "m4",
+     "inputs": [
+      {
+       "id": "n_amb4_i_z",
+       "name": "z",
+       "type": "str"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_res",
+   "name": "end",
+   "description": "x",
+   "file": "",
+   "x": 3800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_res_i_lambda",
+       "name": "lambda",
+       "type": "int"
+      },
+      {
+       "id": "n_res_i_mutable",
+       "name": "mutable",
+       "type": "int"
+      },
+      {
+       "id": "n_res_i_x y",
+       "name": "x y",
+       "type": "int"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_dup1",
+   "name": "same",
+   "description": "x",
+   "file": "",
+   "x": 4200,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_dup2",
+   "name": "same",
+   "description": "x",
+   "file": "",
+   "x": 4600,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_meth",
+   "name": "spin",
+   "description": "x",
+   "file": "",
+   "x": 1225,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_meth_i_n",
+       "name": "n",
+       "type": "int"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_meth_o_m",
+       "name": "m",
+       "type": "int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_words",
+   "name": "keywords",
+   "description": "x",
+   "file": "w.jl",
+   "x": 5400,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_words_i_baremodule",
+       "name": "baremodule",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_begin",
+       "name": "begin",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_break",
+       "name": "break",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_catch",
+       "name": "catch",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_const",
+       "name": "const",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_continue",
+       "name": "continue",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_do",
+       "name": "do",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_else",
+       "name": "else",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_elseif",
+       "name": "elseif",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_end",
+       "name": "end",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_export",
+       "name": "export",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_false",
+       "name": "false",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_finally",
+       "name": "finally",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_for",
+       "name": "for",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_function",
+       "name": "function",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_global",
+       "name": "global",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_if",
+       "name": "if",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_import",
+       "name": "import",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_let",
+       "name": "let",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_local",
+       "name": "local",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_macro",
+       "name": "macro",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_module",
+       "name": "module",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_quote",
+       "name": "quote",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_return",
+       "name": "return",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_struct",
+       "name": "struct",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_true",
+       "name": "true",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_try",
+       "name": "try",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_using",
+       "name": "using",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_while",
+       "name": "while",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_mutable",
+       "name": "mutable",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_abstract",
+       "name": "abstract",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_primitive",
+       "name": "primitive",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_type",
+       "name": "type",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_where",
+       "name": "where",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_in",
+       "name": "in",
+       "type": "int"
+      },
+      {
+       "id": "n_words_i_isa",
+       "name": "isa",
+       "type": "int"
+      }
+     ],
+     "outputs": [],
+     "errors": [
+      "ValueError",
+      "TypeError",
+      "KeyError",
+      "IndexError",
+      "RuntimeError",
+      "ZeroDivisionError",
+      "OverflowError",
+      "Exception",
+      "AssertionError",
+      "OSError",
+      "IOError",
+      "ArgumentError",
+      "DomainError",
+      "BoundsError",
+      "DimensionMismatch",
+      "ErrorException",
+      "MethodError",
+      "Custom"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_bang",
+   "name": "grow!!",
+   "description": "x",
+   "file": "w.jl",
+   "x": 5800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_use",
+   "name": "use",
+   "description": "x",
+   "file": "",
+   "x": 5000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_use_i_n",
+       "name": "n",
+       "type": "int"
+      }
+     ],
+     "outputs": [],
+     "calls": [
+      {
+       "node": "n_meth"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_1",
+   "from": {
+    "node": "n_meth",
+    "port": "n_meth_o_m"
+   },
+   "to": {
+    "node": "n_use",
+    "port": "n_use_i_n"
+   }
+  }
+ ]
+}

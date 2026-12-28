@@ -1,0 +1,2465 @@
+{
+ "julia": {
+  "notes": [],
+  "graph": {
+   "format": "code-graph",
+   "version": 2,
+   "uuid": "",
+   "name": "Lab bridge (Julia)",
+   "language": "julia",
+   "description": "Two languages with a \"bridge\".",
+   "imports": {
+    "python": "import numpy as np\nimport math",
+    "julia": "using FFTW"
+   },
+   "externals": [],
+   "types": [
+    {
+     "id": "t_probe",
+     "kind": "record",
+     "name": "Probe",
+     "lang": "",
+     "file": "",
+     "description": "A sensor.",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "name",
+       "type": "str",
+       "default": ""
+      },
+      {
+       "name": "gain",
+       "type": "float",
+       "default": ""
+      },
+      {
+       "name": "channel",
+       "type": "index",
+       "default": ""
+      },
+      {
+       "name": "mode",
+       "type": "Mode",
+       "default": ""
+      },
+      {
+       "name": "trace",
+       "type": "array[float, 1]",
+       "default": ""
+      },
+      {
+       "name": "tags",
+       "type": "list[str]",
+       "default": ""
+      },
+      {
+       "name": "table",
+       "type": "dict[str, index]",
+       "default": ""
+      },
+      {
+       "name": "window",
+       "type": "tuple[index, float]",
+       "default": ""
+      },
+      {
+       "name": "note",
+       "type": "Optional[str]",
+       "default": ""
+      },
+      {
+       "name": "flags",
+       "type": "set[int]",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 0,
+     "y": 5000
+    },
+    {
+     "id": "t_mode",
+     "kind": "enum",
+     "name": "Mode",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [
+      "idle",
+      "busy"
+     ],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 280,
+     "y": 5000
+    },
+    {
+     "id": "t_signal",
+     "kind": "abstract",
+     "name": "Signal",
+     "lang": "",
+     "file": "",
+     "description": "Any signal.",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 560,
+     "y": 5000
+    },
+    {
+     "id": "t_tone",
+     "kind": "record",
+     "name": "Tone",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Signal",
+     "fields": [
+      {
+       "name": "hz",
+       "type": "float",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 840,
+     "y": 5000
+    },
+    {
+     "id": "t_chirp",
+     "kind": "record",
+     "name": "Chirp",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Signal",
+     "fields": [
+      {
+       "name": "rate",
+       "type": "float",
+       "default": ""
+      },
+      {
+       "name": "probes",
+       "type": "list[Probe]",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": true,
+     "decorators": null,
+     "x": 1120,
+     "y": 5000
+    },
+    {
+     "id": "t_bank",
+     "kind": "alias",
+     "name": "Bank",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "list[Probe]",
+     "mutable": false,
+     "decorators": null,
+     "x": 1400,
+     "y": 5000
+    },
+    {
+     "id": "t_blank",
+     "kind": "record",
+     "name": "Blank",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1680,
+     "y": 5000
+    }
+   ],
+   "boxes": [
+    {
+     "id": "b_kernel",
+     "kind": "module",
+     "name": "Kernels",
+     "description": "",
+     "lang": "julia",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 3900,
+     "y": 0,
+     "w": 800,
+     "h": 900
+    }
+   ],
+   "nodes": [
+    {
+     "id": "n_read",
+     "kind": "function",
+     "name": "read_probe",
+     "lang": "julia",
+     "file": "acquire.jl",
+     "description": "Read one probe.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_read_i_name",
+         "name": "name",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_read_i_at",
+         "name": "at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_read_o_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_read_o_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_calib"
+        },
+        {
+         "node": "n_every"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_read_s1",
+         "kind": "call",
+         "text": "",
+         "out": "p",
+         "call": "n_calib",
+         "args": {
+          "probe": "name",
+          "gain": "2.0"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_read_s2",
+         "kind": "call",
+         "text": "",
+         "out": "r",
+         "call": "n_every",
+         "args": {
+          "probe": "p",
+          "at": "at"
+         },
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "n_calib",
+     "kind": "function",
+     "name": "calibrate",
+     "lang": "julia",
+     "file": "dsp.jl",
+     "description": "Calibrate \"it\" for $5.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_calib_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_gain",
+         "name": "gain",
+         "type": "float",
+         "default": "2.5",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_label",
+         "name": "label",
+         "type": "str",
+         "default": "\"k\"",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_fill",
+         "name": "fill",
+         "type": "list[float]",
+         "default": "[]",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_strict",
+         "name": "strict",
+         "type": "bool",
+         "default": "false",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_calib_o_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_o_offset",
+         "name": "offset",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_helper"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_calib_s1",
+         "kind": "call",
+         "text": "",
+         "out": "h",
+         "call": "n_helper",
+         "args": {
+          "bank": "b"
+         },
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 400,
+     "y": 0
+    },
+    {
+     "id": "n_every",
+     "kind": "function",
+     "name": "everything",
+     "lang": "julia",
+     "file": "dsp.jl",
+     "description": "Every type across.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_every_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_signal",
+         "name": "signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_bank",
+         "name": "bank",
+         "type": "Bank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_at",
+         "name": "at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_trace",
+         "name": "trace",
+         "type": "array[float, 1]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_names",
+         "name": "names",
+         "type": "list[str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_seen",
+         "name": "seen",
+         "type": "set[index]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_table",
+         "name": "table",
+         "type": "dict[str, Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_span",
+         "name": "span",
+         "type": "tuple[index, str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_maybe",
+         "name": "maybe",
+         "type": "Optional[Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_flag",
+         "name": "flag",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_x",
+         "name": "x",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_z",
+         "name": "z",
+         "type": "complex",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_k",
+         "name": "k",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_any",
+         "name": "any",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_empty",
+         "name": "empty",
+         "type": "Blank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_odd",
+         "name": "odd",
+         "type": "int | str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_every_o_out_probe",
+         "name": "out_probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_mode",
+         "name": "out_mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_signal",
+         "name": "out_signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_bank",
+         "name": "out_bank",
+         "type": "Bank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_at",
+         "name": "out_at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_trace",
+         "name": "out_trace",
+         "type": "array[float, 1]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_names",
+         "name": "out_names",
+         "type": "list[str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_seen",
+         "name": "out_seen",
+         "type": "set[index]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_table",
+         "name": "out_table",
+         "type": "dict[str, Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_span",
+         "name": "out_span",
+         "type": "tuple[index, str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_maybe",
+         "name": "out_maybe",
+         "type": "Optional[Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_flag",
+         "name": "out_flag",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_x",
+         "name": "out_x",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_z",
+         "name": "out_z",
+         "type": "complex",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_k",
+         "name": "out_k",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_any",
+         "name": "out_any",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_empty",
+         "name": "out_empty",
+         "type": "Blank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_odd",
+         "name": "out_odd",
+         "type": "int | str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 800,
+     "y": 0
+    },
+    {
+     "id": "n_store",
+     "kind": "function",
+     "name": "store",
+     "lang": "julia",
+     "file": "acquire.jl",
+     "description": "Store a probe.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_store_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_store_i_offset",
+         "name": "offset",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_store_i_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_twice"
+        },
+        {
+         "node": "n_ping"
+        },
+        {
+         "node": "n_kern"
+        }
+       ],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 1200,
+     "y": 0
+    },
+    {
+     "id": "n_helper",
+     "kind": "function",
+     "name": "helper",
+     "lang": "julia",
+     "file": "util.jl",
+     "description": "Back into the main language.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_helper_i_bank",
+         "name": "bank",
+         "type": "Bank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_helper_i_scale",
+         "name": "scale",
+         "type": "float",
+         "default": "None",
+         "kw": true,
+         "star": ""
+        },
+        {
+         "id": "n_helper_i_more",
+         "name": "more",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": "*"
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_helper_o_signal",
+         "name": "signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 1600,
+     "y": 0
+    },
+    {
+     "id": "n_twice",
+     "kind": "function",
+     "name": "transform",
+     "lang": "julia",
+     "file": "xform.jl",
+     "description": "Two methods.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "Transform a tone.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_twice1_i_s",
+         "name": "s",
+         "type": "Tone",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_twice1_o_t",
+         "name": "t",
+         "type": "Tone",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "Transform a chirp.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_twice2_i_s",
+         "name": "s",
+         "type": "Chirp",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_twice2_o_t",
+         "name": "t",
+         "type": "Chirp",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 2000,
+     "y": 0
+    },
+    {
+     "id": "n_ping",
+     "kind": "function",
+     "name": "reset!",
+     "lang": "julia",
+     "file": "xform.jl",
+     "description": "No inputs, no outputs.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 2400,
+     "y": 0
+    },
+    {
+     "id": "n_note",
+     "kind": "function",
+     "name": "annotate",
+     "lang": "julia",
+     "file": "xform.jl",
+     "description": "Wired back.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_note_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_note_i_rest",
+         "name": "rest",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": "*"
+        },
+        {
+         "id": "n_note_i_opts",
+         "name": "opts",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": "**"
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_note_o_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 2800,
+     "y": 0
+    },
+    {
+     "id": "n_done",
+     "kind": "function",
+     "name": "finish",
+     "lang": "julia",
+     "file": "acquire.jl",
+     "description": "Finish.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_done_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_done_i_signal",
+         "name": "signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_done_o_ok",
+         "name": "ok",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3200,
+     "y": 0
+    },
+    {
+     "id": "n_kern",
+     "kind": "function",
+     "name": "kernel",
+     "lang": "julia",
+     "file": "kernels.jl",
+     "description": "Inside a module.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_kern_i_x",
+         "name": "x",
+         "type": "list[float]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_kern_o_y",
+         "name": "y",
+         "type": "list[float]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_kernel",
+     "x": 4000,
+     "y": 100
+    }
+   ],
+   "edges": [
+    {
+     "id": "e_1",
+     "from": {
+      "node": "n_read",
+      "port": "n_read_o_probe"
+     },
+     "to": {
+      "node": "n_calib",
+      "port": "n_calib_i_probe"
+     }
+    },
+    {
+     "id": "e_2",
+     "from": {
+      "node": "n_calib",
+      "port": "n_calib_o_probe"
+     },
+     "to": {
+      "node": "n_store",
+      "port": "n_store_i_probe"
+     }
+    },
+    {
+     "id": "e_3",
+     "from": {
+      "node": "n_calib",
+      "port": "n_calib_o_offset"
+     },
+     "to": {
+      "node": "n_store",
+      "port": "n_store_i_offset"
+     }
+    },
+    {
+     "id": "e_4",
+     "from": {
+      "node": "n_read",
+      "port": "n_read_o_mode"
+     },
+     "to": {
+      "node": "n_store",
+      "port": "n_store_i_mode"
+     }
+    },
+    {
+     "id": "e_5",
+     "from": {
+      "node": "n_calib",
+      "port": "n_calib_o_probe"
+     },
+     "to": {
+      "node": "n_note",
+      "port": "n_note_i_probe"
+     }
+    },
+    {
+     "id": "e_6",
+     "from": {
+      "node": "n_note",
+      "port": "n_note_o_probe"
+     },
+     "to": {
+      "node": "n_done",
+      "port": "n_done_i_probe"
+     }
+    },
+    {
+     "id": "e_7",
+     "from": {
+      "node": "n_helper",
+      "port": "n_helper_o_signal"
+     },
+     "to": {
+      "node": "n_done",
+      "port": "n_done_i_signal"
+     }
+    }
+   ],
+   "proposals": [],
+   "baseline": null,
+   "packages": null
+  }
+ },
+ "python": {
+  "notes": [
+   "transform: 2 methods become typing overloads with one shared body",
+   "Kernels: Julia module box became a group. Use file tags instead"
+  ],
+  "graph": {
+   "format": "code-graph",
+   "version": 2,
+   "uuid": "",
+   "name": "Lab bridge (Python)",
+   "language": "python",
+   "description": "Two languages with a \"bridge\".",
+   "imports": {
+    "python": "import numpy as np\nimport math",
+    "julia": "using FFTW"
+   },
+   "externals": [],
+   "types": [
+    {
+     "id": "t_probe",
+     "kind": "record",
+     "name": "Probe",
+     "lang": "",
+     "file": "",
+     "description": "A sensor.",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "name",
+       "type": "str",
+       "default": ""
+      },
+      {
+       "name": "gain",
+       "type": "float",
+       "default": ""
+      },
+      {
+       "name": "channel",
+       "type": "index",
+       "default": ""
+      },
+      {
+       "name": "mode",
+       "type": "Mode",
+       "default": ""
+      },
+      {
+       "name": "trace",
+       "type": "array[float, 1]",
+       "default": ""
+      },
+      {
+       "name": "tags",
+       "type": "list[str]",
+       "default": ""
+      },
+      {
+       "name": "table",
+       "type": "dict[str, index]",
+       "default": ""
+      },
+      {
+       "name": "window",
+       "type": "tuple[index, float]",
+       "default": ""
+      },
+      {
+       "name": "note",
+       "type": "Optional[str]",
+       "default": ""
+      },
+      {
+       "name": "flags",
+       "type": "set[int]",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 0,
+     "y": 5000
+    },
+    {
+     "id": "t_mode",
+     "kind": "enum",
+     "name": "Mode",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [
+      "idle",
+      "busy"
+     ],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 280,
+     "y": 5000
+    },
+    {
+     "id": "t_signal",
+     "kind": "abstract",
+     "name": "Signal",
+     "lang": "",
+     "file": "",
+     "description": "Any signal.",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 560,
+     "y": 5000
+    },
+    {
+     "id": "t_tone",
+     "kind": "record",
+     "name": "Tone",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Signal",
+     "fields": [
+      {
+       "name": "hz",
+       "type": "float",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 840,
+     "y": 5000
+    },
+    {
+     "id": "t_chirp",
+     "kind": "record",
+     "name": "Chirp",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Signal",
+     "fields": [
+      {
+       "name": "rate",
+       "type": "float",
+       "default": ""
+      },
+      {
+       "name": "probes",
+       "type": "list[Probe]",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": true,
+     "decorators": null,
+     "x": 1120,
+     "y": 5000
+    },
+    {
+     "id": "t_bank",
+     "kind": "alias",
+     "name": "Bank",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "list[Probe]",
+     "mutable": false,
+     "decorators": null,
+     "x": 1400,
+     "y": 5000
+    },
+    {
+     "id": "t_blank",
+     "kind": "record",
+     "name": "Blank",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1680,
+     "y": 5000
+    }
+   ],
+   "boxes": [
+    {
+     "id": "b_kernel",
+     "kind": "group",
+     "name": "Kernels",
+     "description": "",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 3900,
+     "y": 0,
+     "w": 800,
+     "h": 900
+    }
+   ],
+   "nodes": [
+    {
+     "id": "n_read",
+     "kind": "function",
+     "name": "read_probe",
+     "lang": "python",
+     "file": "acquire.py",
+     "description": "Read one probe.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_read_i_name",
+         "name": "name",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_read_i_at",
+         "name": "at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_read_o_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_read_o_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_calib"
+        },
+        {
+         "node": "n_every"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_read_s1",
+         "kind": "call",
+         "text": "",
+         "out": "p",
+         "call": "n_calib",
+         "args": {
+          "probe": "name",
+          "gain": "2.0"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_read_s2",
+         "kind": "call",
+         "text": "",
+         "out": "r",
+         "call": "n_every",
+         "args": {
+          "probe": "p",
+          "at": "at"
+         },
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "n_calib",
+     "kind": "function",
+     "name": "calibrate",
+     "lang": "python",
+     "file": "dsp.py",
+     "description": "Calibrate \"it\" for $5.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_calib_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_gain",
+         "name": "gain",
+         "type": "float",
+         "default": "2.5",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_label",
+         "name": "label",
+         "type": "str",
+         "default": "\"k\"",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_fill",
+         "name": "fill",
+         "type": "list[float]",
+         "default": "[]",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_i_strict",
+         "name": "strict",
+         "type": "bool",
+         "default": "false",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_calib_o_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_calib_o_offset",
+         "name": "offset",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_helper"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_calib_s1",
+         "kind": "call",
+         "text": "",
+         "out": "h",
+         "call": "n_helper",
+         "args": {
+          "bank": "b"
+         },
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 400,
+     "y": 0
+    },
+    {
+     "id": "n_every",
+     "kind": "function",
+     "name": "everything",
+     "lang": "python",
+     "file": "dsp.py",
+     "description": "Every type across.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_every_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_signal",
+         "name": "signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_bank",
+         "name": "bank",
+         "type": "Bank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_at",
+         "name": "at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_trace",
+         "name": "trace",
+         "type": "array[float, 1]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_names",
+         "name": "names",
+         "type": "list[str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_seen",
+         "name": "seen",
+         "type": "set[index]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_table",
+         "name": "table",
+         "type": "dict[str, Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_span",
+         "name": "span",
+         "type": "tuple[index, str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_maybe",
+         "name": "maybe",
+         "type": "Optional[Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_flag",
+         "name": "flag",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_x",
+         "name": "x",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_z",
+         "name": "z",
+         "type": "complex",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_k",
+         "name": "k",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_any",
+         "name": "any",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_empty",
+         "name": "empty",
+         "type": "Blank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_odd",
+         "name": "odd",
+         "type": "int | str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_every_o_out_probe",
+         "name": "out_probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_mode",
+         "name": "out_mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_signal",
+         "name": "out_signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_bank",
+         "name": "out_bank",
+         "type": "Bank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_at",
+         "name": "out_at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_trace",
+         "name": "out_trace",
+         "type": "array[float, 1]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_names",
+         "name": "out_names",
+         "type": "list[str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_seen",
+         "name": "out_seen",
+         "type": "set[index]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_table",
+         "name": "out_table",
+         "type": "dict[str, Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_span",
+         "name": "out_span",
+         "type": "tuple[index, str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_maybe",
+         "name": "out_maybe",
+         "type": "Optional[Probe]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_flag",
+         "name": "out_flag",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_x",
+         "name": "out_x",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_z",
+         "name": "out_z",
+         "type": "complex",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_k",
+         "name": "out_k",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_any",
+         "name": "out_any",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_empty",
+         "name": "out_empty",
+         "type": "Blank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_out_odd",
+         "name": "out_odd",
+         "type": "int | str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 800,
+     "y": 0
+    },
+    {
+     "id": "n_store",
+     "kind": "function",
+     "name": "store",
+     "lang": "python",
+     "file": "acquire.py",
+     "description": "Store a probe.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_store_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_store_i_offset",
+         "name": "offset",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_store_i_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_twice"
+        },
+        {
+         "node": "n_ping"
+        },
+        {
+         "node": "n_kern"
+        }
+       ],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 1200,
+     "y": 0
+    },
+    {
+     "id": "n_helper",
+     "kind": "function",
+     "name": "helper",
+     "lang": "python",
+     "file": "util.py",
+     "description": "Back into the main language.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_helper_i_bank",
+         "name": "bank",
+         "type": "Bank",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_helper_i_scale",
+         "name": "scale",
+         "type": "float",
+         "default": "None",
+         "kw": true,
+         "star": ""
+        },
+        {
+         "id": "n_helper_i_more",
+         "name": "more",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": "*"
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_helper_o_signal",
+         "name": "signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 1600,
+     "y": 0
+    },
+    {
+     "id": "n_twice",
+     "kind": "function",
+     "name": "transform",
+     "lang": "python",
+     "file": "xform.py",
+     "description": "Two methods.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "Transform a tone.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_twice1_i_s",
+         "name": "s",
+         "type": "Tone",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_twice1_o_t",
+         "name": "t",
+         "type": "Tone",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "Transform a chirp.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_twice2_i_s",
+         "name": "s",
+         "type": "Chirp",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_twice2_o_t",
+         "name": "t",
+         "type": "Chirp",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 2000,
+     "y": 0
+    },
+    {
+     "id": "n_ping",
+     "kind": "function",
+     "name": "reset!",
+     "lang": "python",
+     "file": "xform.py",
+     "description": "No inputs, no outputs.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 2400,
+     "y": 0
+    },
+    {
+     "id": "n_note",
+     "kind": "function",
+     "name": "annotate",
+     "lang": "python",
+     "file": "xform.py",
+     "description": "Wired back.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_note_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_note_i_rest",
+         "name": "rest",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": "*"
+        },
+        {
+         "id": "n_note_i_opts",
+         "name": "opts",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": "**"
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_note_o_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 2800,
+     "y": 0
+    },
+    {
+     "id": "n_done",
+     "kind": "function",
+     "name": "finish",
+     "lang": "python",
+     "file": "acquire.py",
+     "description": "Finish.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_done_i_probe",
+         "name": "probe",
+         "type": "Probe",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_done_i_signal",
+         "name": "signal",
+         "type": "Signal",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_done_o_ok",
+         "name": "ok",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3200,
+     "y": 0
+    },
+    {
+     "id": "n_kern",
+     "kind": "function",
+     "name": "kernel",
+     "lang": "python",
+     "file": "kernels.py",
+     "description": "Inside a module.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_kern_i_x",
+         "name": "x",
+         "type": "list[float]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_kern_o_y",
+         "name": "y",
+         "type": "list[float]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_kernel",
+     "x": 4000,
+     "y": 100
+    }
+   ],
+   "edges": [
+    {
+     "id": "e_1",
+     "from": {
+      "node": "n_read",
+      "port": "n_read_o_probe"
+     },
+     "to": {
+      "node": "n_calib",
+      "port": "n_calib_i_probe"
+     }
+    },
+    {
+     "id": "e_2",
+     "from": {
+      "node": "n_calib",
+      "port": "n_calib_o_probe"
+     },
+     "to": {
+      "node": "n_store",
+      "port": "n_store_i_probe"
+     }
+    },
+    {
+     "id": "e_3",
+     "from": {
+      "node": "n_calib",
+      "port": "n_calib_o_offset"
+     },
+     "to": {
+      "node": "n_store",
+      "port": "n_store_i_offset"
+     }
+    },
+    {
+     "id": "e_4",
+     "from": {
+      "node": "n_read",
+      "port": "n_read_o_mode"
+     },
+     "to": {
+      "node": "n_store",
+      "port": "n_store_i_mode"
+     }
+    },
+    {
+     "id": "e_5",
+     "from": {
+      "node": "n_calib",
+      "port": "n_calib_o_probe"
+     },
+     "to": {
+      "node": "n_note",
+      "port": "n_note_i_probe"
+     }
+    },
+    {
+     "id": "e_6",
+     "from": {
+      "node": "n_note",
+      "port": "n_note_o_probe"
+     },
+     "to": {
+      "node": "n_done",
+      "port": "n_done_i_probe"
+     }
+    },
+    {
+     "id": "e_7",
+     "from": {
+      "node": "n_helper",
+      "port": "n_helper_o_signal"
+     },
+     "to": {
+      "node": "n_done",
+      "port": "n_done_i_signal"
+     }
+    }
+   ],
+   "proposals": [],
+   "baseline": null,
+   "packages": null
+  }
+ }
+}

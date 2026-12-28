@@ -1,0 +1,1170 @@
+{
+ "format": "code-graph",
+ "version": 2,
+ "uuid": "11111111-2222-4333-8444-555555555555",
+ "name": "fits",
+ "language": "python",
+ "description": "Which type goes into which.",
+ "nodes": [
+  {
+   "id": "n_from",
+   "name": "give",
+   "description": "x",
+   "file": "a.py",
+   "x": 0,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": [
+      {
+       "id": "n_from_o_o0",
+       "name": "o0",
+       "type": "int"
+      },
+      {
+       "id": "n_from_o_o1",
+       "name": "o1",
+       "type": "index"
+      },
+      {
+       "id": "n_from_o_o2",
+       "name": "o2",
+       "type": "Int32"
+      },
+      {
+       "id": "n_from_o_o3",
+       "name": "o3",
+       "type": "UInt8"
+      },
+      {
+       "id": "n_from_o_o4",
+       "name": "o4",
+       "type": "UInt"
+      },
+      {
+       "id": "n_from_o_o5",
+       "name": "o5",
+       "type": "bool"
+      },
+      {
+       "id": "n_from_o_o6",
+       "name": "o6",
+       "type": "Integer"
+      },
+      {
+       "id": "n_from_o_o7",
+       "name": "o7",
+       "type": "float"
+      },
+      {
+       "id": "n_from_o_o8",
+       "name": "o8",
+       "type": "Float32"
+      },
+      {
+       "id": "n_from_o_o9",
+       "name": "o9",
+       "type": "AbstractFloat"
+      },
+      {
+       "id": "n_from_o_o10",
+       "name": "o10",
+       "type": "Rational"
+      },
+      {
+       "id": "n_from_o_o11",
+       "name": "o11",
+       "type": "Real"
+      },
+      {
+       "id": "n_from_o_o12",
+       "name": "o12",
+       "type": "complex"
+      },
+      {
+       "id": "n_from_o_o13",
+       "name": "o13",
+       "type": "Complex"
+      },
+      {
+       "id": "n_from_o_o14",
+       "name": "o14",
+       "type": "int"
+      },
+      {
+       "id": "n_from_o_o15",
+       "name": "o15",
+       "type": "str"
+      },
+      {
+       "id": "n_from_o_o16",
+       "name": "o16",
+       "type": "list[int]"
+      },
+      {
+       "id": "n_from_o_o17",
+       "name": "o17",
+       "type": "AbstractVector[int]"
+      },
+      {
+       "id": "n_from_o_o18",
+       "name": "o18",
+       "type": "AbstractMatrix[int]"
+      },
+      {
+       "id": "n_from_o_o19",
+       "name": "o19",
+       "type": "dict[str, int]"
+      },
+      {
+       "id": "n_from_o_o20",
+       "name": "o20",
+       "type": "set[int]"
+      },
+      {
+       "id": "n_from_o_o21",
+       "name": "o21",
+       "type": "Callable"
+      },
+      {
+       "id": "n_from_o_o22",
+       "name": "o22",
+       "type": "array[float, 1]"
+      },
+      {
+       "id": "n_from_o_o23",
+       "name": "o23",
+       "type": "array[float, 2]"
+      },
+      {
+       "id": "n_from_o_o24",
+       "name": "o24",
+       "type": "array[float, 3]"
+      },
+      {
+       "id": "n_from_o_o25",
+       "name": "o25",
+       "type": "float"
+      },
+      {
+       "id": "n_from_o_o26",
+       "name": "o26",
+       "type": "int"
+      },
+      {
+       "id": "n_from_o_o27",
+       "name": "o27",
+       "type": "list[int]"
+      },
+      {
+       "id": "n_from_o_o28",
+       "name": "o28",
+       "type": "str"
+      },
+      {
+       "id": "n_from_o_o29",
+       "name": "o29",
+       "type": "bool"
+      },
+      {
+       "id": "n_from_o_o30",
+       "name": "o30",
+       "type": "array[float, 1]"
+      },
+      {
+       "id": "n_from_o_o31",
+       "name": "o31",
+       "type": "int"
+      },
+      {
+       "id": "n_from_o_o32",
+       "name": "o32",
+       "type": "float"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_to",
+   "name": "take",
+   "description": "x",
+   "file": "a.py",
+   "x": 600,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_to_i_i0",
+       "name": "i0",
+       "type": "Integer"
+      },
+      {
+       "id": "n_to_i_i1",
+       "name": "i1",
+       "type": "Integer"
+      },
+      {
+       "id": "n_to_i_i2",
+       "name": "i2",
+       "type": "Integer"
+      },
+      {
+       "id": "n_to_i_i3",
+       "name": "i3",
+       "type": "Integer"
+      },
+      {
+       "id": "n_to_i_i4",
+       "name": "i4",
+       "type": "Integer"
+      },
+      {
+       "id": "n_to_i_i5",
+       "name": "i5",
+       "type": "Integer"
+      },
+      {
+       "id": "n_to_i_i6",
+       "name": "i6",
+       "type": "Real"
+      },
+      {
+       "id": "n_to_i_i7",
+       "name": "i7",
+       "type": "AbstractFloat"
+      },
+      {
+       "id": "n_to_i_i8",
+       "name": "i8",
+       "type": "AbstractFloat"
+      },
+      {
+       "id": "n_to_i_i9",
+       "name": "i9",
+       "type": "Real"
+      },
+      {
+       "id": "n_to_i_i10",
+       "name": "i10",
+       "type": "Real"
+      },
+      {
+       "id": "n_to_i_i11",
+       "name": "i11",
+       "type": "Number"
+      },
+      {
+       "id": "n_to_i_i12",
+       "name": "i12",
+       "type": "Number"
+      },
+      {
+       "id": "n_to_i_i13",
+       "name": "i13",
+       "type": "Number"
+      },
+      {
+       "id": "n_to_i_i14",
+       "name": "i14",
+       "type": "Number"
+      },
+      {
+       "id": "n_to_i_i15",
+       "name": "i15",
+       "type": "AbstractString"
+      },
+      {
+       "id": "n_to_i_i16",
+       "name": "i16",
+       "type": "AbstractVector[int]"
+      },
+      {
+       "id": "n_to_i_i17",
+       "name": "i17",
+       "type": "AbstractArray[int]"
+      },
+      {
+       "id": "n_to_i_i18",
+       "name": "i18",
+       "type": "AbstractArray[int]"
+      },
+      {
+       "id": "n_to_i_i19",
+       "name": "i19",
+       "type": "AbstractDict[str, int]"
+      },
+      {
+       "id": "n_to_i_i20",
+       "name": "i20",
+       "type": "AbstractSet[int]"
+      },
+      {
+       "id": "n_to_i_i21",
+       "name": "i21",
+       "type": "Function"
+      },
+      {
+       "id": "n_to_i_i22",
+       "name": "i22",
+       "type": "AbstractVector[float]"
+      },
+      {
+       "id": "n_to_i_i23",
+       "name": "i23",
+       "type": "AbstractMatrix[float]"
+      },
+      {
+       "id": "n_to_i_i24",
+       "name": "i24",
+       "type": "AbstractArray[float]"
+      },
+      {
+       "id": "n_to_i_i25",
+       "name": "i25",
+       "type": "int"
+      },
+      {
+       "id": "n_to_i_i26",
+       "name": "i26",
+       "type": "AbstractFloat"
+      },
+      {
+       "id": "n_to_i_i27",
+       "name": "i27",
+       "type": "AbstractDict"
+      },
+      {
+       "id": "n_to_i_i28",
+       "name": "i28",
+       "type": "Number"
+      },
+      {
+       "id": "n_to_i_i29",
+       "name": "i29",
+       "type": "str"
+      },
+      {
+       "id": "n_to_i_i30",
+       "name": "i30",
+       "type": "AbstractMatrix[float]"
+      },
+      {
+       "id": "n_to_i_i31",
+       "name": "i31",
+       "type": "float"
+      },
+      {
+       "id": "n_to_i_i32",
+       "name": "i32",
+       "type": "complex"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_spell",
+   "name": "spell",
+   "description": "x",
+   "file": "a.py",
+   "x": 1200,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_spell_i_p0",
+       "name": "p0",
+       "type": "Number"
+      },
+      {
+       "id": "n_spell_i_p1",
+       "name": "p1",
+       "type": "Real"
+      },
+      {
+       "id": "n_spell_i_p2",
+       "name": "p2",
+       "type": "Integer"
+      },
+      {
+       "id": "n_spell_i_p3",
+       "name": "p3",
+       "type": "AbstractFloat"
+      },
+      {
+       "id": "n_spell_i_p4",
+       "name": "p4",
+       "type": "AbstractString"
+      },
+      {
+       "id": "n_spell_i_p5",
+       "name": "p5",
+       "type": "AbstractVector"
+      },
+      {
+       "id": "n_spell_i_p6",
+       "name": "p6",
+       "type": "AbstractMatrix"
+      },
+      {
+       "id": "n_spell_i_p7",
+       "name": "p7",
+       "type": "AbstractArray"
+      },
+      {
+       "id": "n_spell_i_p8",
+       "name": "p8",
+       "type": "AbstractDict"
+      },
+      {
+       "id": "n_spell_i_p9",
+       "name": "p9",
+       "type": "AbstractSet"
+      },
+      {
+       "id": "n_spell_i_p10",
+       "name": "p10",
+       "type": "Symbol"
+      },
+      {
+       "id": "n_spell_i_p11",
+       "name": "p11",
+       "type": "Function"
+      },
+      {
+       "id": "n_spell_i_p12",
+       "name": "p12",
+       "type": "Char"
+      },
+      {
+       "id": "n_spell_i_p13",
+       "name": "p13",
+       "type": "Float32"
+      },
+      {
+       "id": "n_spell_i_p14",
+       "name": "p14",
+       "type": "Int32"
+      },
+      {
+       "id": "n_spell_i_p15",
+       "name": "p15",
+       "type": "UInt8"
+      },
+      {
+       "id": "n_spell_i_p16",
+       "name": "p16",
+       "type": "UInt"
+      },
+      {
+       "id": "n_spell_i_p17",
+       "name": "p17",
+       "type": "Type"
+      },
+      {
+       "id": "n_spell_i_p18",
+       "name": "p18",
+       "type": "IO"
+      },
+      {
+       "id": "n_spell_i_p19",
+       "name": "p19",
+       "type": "Exception"
+      },
+      {
+       "id": "n_spell_i_p20",
+       "name": "p20",
+       "type": "Rational"
+      },
+      {
+       "id": "n_spell_i_p21",
+       "name": "p21",
+       "type": "Complex"
+      },
+      {
+       "id": "n_spell_i_p22",
+       "name": "p22",
+       "type": "Float64"
+      },
+      {
+       "id": "n_spell_i_p23",
+       "name": "p23",
+       "type": "Int"
+      },
+      {
+       "id": "n_spell_i_p24",
+       "name": "p24",
+       "type": "Int64"
+      },
+      {
+       "id": "n_spell_i_p25",
+       "name": "p25",
+       "type": "String"
+      },
+      {
+       "id": "n_spell_i_p26",
+       "name": "p26",
+       "type": "Bool"
+      },
+      {
+       "id": "n_spell_i_p27",
+       "name": "p27",
+       "type": "Nothing"
+      },
+      {
+       "id": "n_spell_i_p28",
+       "name": "p28",
+       "type": "ComplexF64"
+      },
+      {
+       "id": "n_spell_i_p29",
+       "name": "p29",
+       "type": "Dict"
+      },
+      {
+       "id": "n_spell_i_p30",
+       "name": "p30",
+       "type": "List"
+      },
+      {
+       "id": "n_spell_i_p31",
+       "name": "p31",
+       "type": "Tuple"
+      },
+      {
+       "id": "n_spell_i_p32",
+       "name": "p32",
+       "type": "Set"
+      },
+      {
+       "id": "n_spell_i_p33",
+       "name": "p33",
+       "type": "Array"
+      },
+      {
+       "id": "n_spell_i_p34",
+       "name": "p34",
+       "type": "any"
+      },
+      {
+       "id": "n_spell_i_p35",
+       "name": "p35",
+       "type": "np.ndarray"
+      },
+      {
+       "id": "n_spell_i_p36",
+       "name": "p36",
+       "type": "numpy.ndarray"
+      },
+      {
+       "id": "n_spell_i_p37",
+       "name": "p37",
+       "type": "ndarray"
+      },
+      {
+       "id": "n_spell_i_p38",
+       "name": "p38",
+       "type": "object"
+      },
+      {
+       "id": "n_spell_i_p39",
+       "name": "p39",
+       "type": "typing.Any"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_jl",
+   "name": "spell_jl",
+   "description": "x",
+   "file": "b.jl",
+   "lang": "julia",
+   "x": 1800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_jl_i_p0",
+       "name": "p0",
+       "type": "Number"
+      },
+      {
+       "id": "n_jl_i_p1",
+       "name": "p1",
+       "type": "Real"
+      },
+      {
+       "id": "n_jl_i_p2",
+       "name": "p2",
+       "type": "Integer"
+      },
+      {
+       "id": "n_jl_i_p3",
+       "name": "p3",
+       "type": "AbstractFloat"
+      },
+      {
+       "id": "n_jl_i_p4",
+       "name": "p4",
+       "type": "AbstractString"
+      },
+      {
+       "id": "n_jl_i_p5",
+       "name": "p5",
+       "type": "AbstractVector"
+      },
+      {
+       "id": "n_jl_i_p6",
+       "name": "p6",
+       "type": "AbstractMatrix"
+      },
+      {
+       "id": "n_jl_i_p7",
+       "name": "p7",
+       "type": "AbstractArray"
+      },
+      {
+       "id": "n_jl_i_p8",
+       "name": "p8",
+       "type": "AbstractDict"
+      },
+      {
+       "id": "n_jl_i_p9",
+       "name": "p9",
+       "type": "AbstractSet"
+      },
+      {
+       "id": "n_jl_i_p10",
+       "name": "p10",
+       "type": "Symbol"
+      },
+      {
+       "id": "n_jl_i_p11",
+       "name": "p11",
+       "type": "Function"
+      },
+      {
+       "id": "n_jl_i_p12",
+       "name": "p12",
+       "type": "Char"
+      },
+      {
+       "id": "n_jl_i_p13",
+       "name": "p13",
+       "type": "Float32"
+      },
+      {
+       "id": "n_jl_i_p14",
+       "name": "p14",
+       "type": "Int32"
+      },
+      {
+       "id": "n_jl_i_p15",
+       "name": "p15",
+       "type": "UInt8"
+      },
+      {
+       "id": "n_jl_i_p16",
+       "name": "p16",
+       "type": "UInt"
+      },
+      {
+       "id": "n_jl_i_p17",
+       "name": "p17",
+       "type": "Type"
+      },
+      {
+       "id": "n_jl_i_p18",
+       "name": "p18",
+       "type": "IO"
+      },
+      {
+       "id": "n_jl_i_p19",
+       "name": "p19",
+       "type": "Exception"
+      },
+      {
+       "id": "n_jl_i_p20",
+       "name": "p20",
+       "type": "Rational"
+      },
+      {
+       "id": "n_jl_i_p21",
+       "name": "p21",
+       "type": "Complex"
+      },
+      {
+       "id": "n_jl_i_p22",
+       "name": "p22",
+       "type": "Float64"
+      },
+      {
+       "id": "n_jl_i_p23",
+       "name": "p23",
+       "type": "Int"
+      },
+      {
+       "id": "n_jl_i_p24",
+       "name": "p24",
+       "type": "Int64"
+      },
+      {
+       "id": "n_jl_i_p25",
+       "name": "p25",
+       "type": "String"
+      },
+      {
+       "id": "n_jl_i_p26",
+       "name": "p26",
+       "type": "Bool"
+      },
+      {
+       "id": "n_jl_i_p27",
+       "name": "p27",
+       "type": "Nothing"
+      },
+      {
+       "id": "n_jl_i_p28",
+       "name": "p28",
+       "type": "ComplexF64"
+      },
+      {
+       "id": "n_jl_i_p29",
+       "name": "p29",
+       "type": "Dict"
+      },
+      {
+       "id": "n_jl_i_p30",
+       "name": "p30",
+       "type": "List"
+      },
+      {
+       "id": "n_jl_i_p31",
+       "name": "p31",
+       "type": "Tuple"
+      },
+      {
+       "id": "n_jl_i_p32",
+       "name": "p32",
+       "type": "Set"
+      },
+      {
+       "id": "n_jl_i_p33",
+       "name": "p33",
+       "type": "Array"
+      },
+      {
+       "id": "n_jl_i_p34",
+       "name": "p34",
+       "type": "any"
+      },
+      {
+       "id": "n_jl_i_p35",
+       "name": "p35",
+       "type": "np.ndarray"
+      },
+      {
+       "id": "n_jl_i_p36",
+       "name": "p36",
+       "type": "numpy.ndarray"
+      },
+      {
+       "id": "n_jl_i_p37",
+       "name": "p37",
+       "type": "ndarray"
+      },
+      {
+       "id": "n_jl_i_p38",
+       "name": "p38",
+       "type": "object"
+      },
+      {
+       "id": "n_jl_i_p39",
+       "name": "p39",
+       "type": "typing.Any"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_1",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o0"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i0"
+   }
+  },
+  {
+   "id": "e_2",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o1"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i1"
+   }
+  },
+  {
+   "id": "e_3",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o2"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i2"
+   }
+  },
+  {
+   "id": "e_4",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o3"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i3"
+   }
+  },
+  {
+   "id": "e_5",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o4"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i4"
+   }
+  },
+  {
+   "id": "e_6",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o5"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i5"
+   }
+  },
+  {
+   "id": "e_7",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o6"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i6"
+   }
+  },
+  {
+   "id": "e_8",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o7"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i7"
+   }
+  },
+  {
+   "id": "e_9",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o8"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i8"
+   }
+  },
+  {
+   "id": "e_10",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o9"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i9"
+   }
+  },
+  {
+   "id": "e_11",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o10"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i10"
+   }
+  },
+  {
+   "id": "e_12",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o11"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i11"
+   }
+  },
+  {
+   "id": "e_13",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o12"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i12"
+   }
+  },
+  {
+   "id": "e_14",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o13"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i13"
+   }
+  },
+  {
+   "id": "e_15",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o14"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i14"
+   }
+  },
+  {
+   "id": "e_16",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o15"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i15"
+   }
+  },
+  {
+   "id": "e_17",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o16"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i16"
+   }
+  },
+  {
+   "id": "e_18",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o17"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i17"
+   }
+  },
+  {
+   "id": "e_19",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o18"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i18"
+   }
+  },
+  {
+   "id": "e_20",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o19"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i19"
+   }
+  },
+  {
+   "id": "e_21",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o20"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i20"
+   }
+  },
+  {
+   "id": "e_22",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o21"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i21"
+   }
+  },
+  {
+   "id": "e_23",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o22"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i22"
+   }
+  },
+  {
+   "id": "e_24",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o23"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i23"
+   }
+  },
+  {
+   "id": "e_25",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o24"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i24"
+   }
+  },
+  {
+   "id": "e_26",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o25"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i25"
+   }
+  },
+  {
+   "id": "e_27",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o26"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i26"
+   }
+  },
+  {
+   "id": "e_28",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o27"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i27"
+   }
+  },
+  {
+   "id": "e_29",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o28"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i28"
+   }
+  },
+  {
+   "id": "e_30",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o29"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i29"
+   }
+  },
+  {
+   "id": "e_31",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o30"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i30"
+   }
+  },
+  {
+   "id": "e_32",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o31"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i31"
+   }
+  },
+  {
+   "id": "e_33",
+   "from": {
+    "node": "n_from",
+    "port": "n_from_o_o32"
+   },
+   "to": {
+    "node": "n_to",
+    "port": "n_to_i_i32"
+   }
+  }
+ ]
+}

@@ -1,0 +1,444 @@
+[
+ {
+  "id": "t_a",
+  "msg": "Type name “float” is built in",
+  "level": "error"
+ },
+ {
+  "id": "t_a",
+  "msg": "float field “lambda” is used twice",
+  "level": "error"
+ },
+ {
+  "id": "t_a",
+  "msg": "float field “lambda” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "t_a",
+  "msg": "float field “lambda” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "t_a",
+  "msg": "float.lambda: type Missing isn’t defined",
+  "fix": {
+   "define": "Missing"
+  },
+  "level": "error"
+ },
+ {
+  "id": "t_a",
+  "msg": "float.bad: missing \"]\"",
+  "level": "error"
+ },
+ {
+  "id": "t_b",
+  "msg": "Dup.end: int takes no parameters",
+  "level": "error"
+ },
+ {
+  "id": "t_b",
+  "msg": "Dup can’t be a subtype of Dup: in Julia only abstract types have subtypes",
+  "level": "error"
+ },
+ {
+  "id": "t_c",
+  "msg": "Type “Dup” is defined twice",
+  "level": "error"
+ },
+ {
+  "id": "t_c",
+  "msg": "Dup value “None” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "t_c",
+  "msg": "Dup value “a b” isn’t a valid Python name",
+  "level": "error"
+ },
+ {
+  "id": "t_c",
+  "msg": "Dup value “ok” is used twice",
+  "level": "error"
+ },
+ {
+  "id": "t_d",
+  "msg": "Enum Hollow has no values",
+  "level": "note"
+ },
+ {
+  "id": "t_d",
+  "msg": "Hollow is Python but its file is hollow.jl",
+  "level": "error"
+ },
+ {
+  "id": "t_e",
+  "msg": "Alias Nope has no type",
+  "level": "error"
+ },
+ {
+  "id": "t_f",
+  "msg": "Type name “class” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "t_f",
+  "msg": "class supertype: type Ghost isn’t defined",
+  "fix": {
+   "define": "Ghost"
+  },
+  "level": "error"
+ },
+ {
+  "id": "b_outer",
+  "msg": "Outer.dict: wrong number of parameters for dict",
+  "level": "error"
+ },
+ {
+  "id": "b_inner",
+  "msg": "Inner is Python but its file is inner.jl",
+  "level": "error"
+ },
+ {
+  "id": "b_inner",
+  "msg": "Class Inner sits inside another class",
+  "level": "error"
+ },
+ {
+  "id": "b_mod",
+  "msg": "Module name “bad name” isn’t valid",
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "run has no description",
+  "level": "note"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer has both a field and a method called run",
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer.run input “self” is used twice",
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer.run output “a” is used twice",
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer.run input “self” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer.run input function: type x isn’t defined",
+  "fix": {
+   "define": "x"
+  },
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer.run input function: type y isn’t defined",
+  "fix": {
+   "define": "y"
+  },
+  "level": "error"
+ },
+ {
+  "id": "n_run",
+  "msg": "Outer.run error “not a name” isn’t a valid name",
+  "level": "error"
+ },
+ {
+  "id": "n_in",
+  "msg": "Function name “def” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_in",
+  "msg": "def is Python but sits in a Julia module box",
+  "level": "error"
+ },
+ {
+  "id": "n_in",
+  "msg": "def has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "n_in",
+  "msg": "def: e needs a default, because an earlier input has one",
+  "level": "error"
+ },
+ {
+  "id": "n_dup2",
+  "msg": "twice is defined twice in a.py",
+  "level": "error"
+ },
+ {
+  "id": "n_type",
+  "msg": "Dup is also the name of a type",
+  "level": "error"
+ },
+ {
+  "id": "n_type",
+  "msg": "Dup has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "n_over",
+  "msg": "over(int) is Python but its file is b.jl",
+  "level": "error"
+ },
+ {
+  "id": "n_over",
+  "msg": "over(int) is Python but its file is b.jl",
+  "level": "error"
+ },
+ {
+  "id": "n_over",
+  "msg": "over(int) is defined twice",
+  "level": "error"
+ },
+ {
+  "id": "n_jm",
+  "msg": "poke has no file, so it goes in core.jl",
+  "level": "note"
+ },
+ {
+  "id": "n_caller",
+  "msg": "caller has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "n_caller",
+  "msg": "caller: the call to def needs e",
+  "level": "note"
+ },
+ {
+  "id": "n_caller",
+  "msg": "caller lists poke but doesn’t place it in the outline",
+  "level": "note"
+ },
+ {
+  "id": "n_caller",
+  "msg": "caller calls JuliaThing.poke, but class methods can’t be called across languages yet",
+  "level": "error"
+ },
+ {
+  "id": "n_l1",
+  "msg": "ping has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “False” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “None” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “True” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “and” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “as” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “assert” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “async” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “await” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “break” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “class” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “continue” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “def” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “del” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “elif” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “else” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “except” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “finally” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “for” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “from” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “global” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “if” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “import” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “in” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “is” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “lambda” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “nonlocal” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “not” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “or” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “pass” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “raise” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “return” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “try” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “while” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “with” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “yield” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “self” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_words",
+  "msg": "keywords input “np” is a reserved word",
+  "level": "error"
+ },
+ {
+  "id": "n_l2",
+  "msg": "pong has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "e_1",
+  "msg": "ping.b (str) no longer fits pong.a (int)",
+  "level": "error"
+ },
+ {
+  "id": "e_3",
+  "msg": "JuliaThing.poke is a class method in the other language, which the bridge can’t call yet",
+  "level": "error"
+ },
+ {
+  "id": "n_jm",
+  "msg": "The data arrows form a loop",
+  "level": "error"
+ }
+]

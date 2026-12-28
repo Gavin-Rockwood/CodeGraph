@@ -1,0 +1,22 @@
+[
+ {
+  "id": "n_read",
+  "msg": "read_probe: the call to everything needs mode, signal, bank, trace, names, seen, table, span, maybe, flag, x, z, k, any, empty, odd",
+  "level": "note"
+ },
+ {
+  "id": "n_store",
+  "msg": "store lists transform but doesn’t place it in the outline",
+  "level": "note"
+ },
+ {
+  "id": "n_store",
+  "msg": "store lists reset! but doesn’t place it in the outline",
+  "level": "note"
+ },
+ {
+  "id": "n_store",
+  "msg": "store lists kernel but doesn’t place it in the outline",
+  "level": "note"
+ }
+]

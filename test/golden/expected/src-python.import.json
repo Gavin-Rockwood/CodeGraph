@@ -1,0 +1,1917 @@
+{
+ "warnings": [],
+ "graph": {
+  "format": "code-graph",
+  "version": 2,
+  "uuid": "",
+  "name": "orchard",
+  "language": "python",
+  "description": "",
+  "imports": {
+   "python": "",
+   "julia": ""
+  },
+  "externals": [
+   "Iterable",
+   "Path"
+  ],
+  "types": [
+   {
+    "id": "ID1",
+    "kind": "record",
+    "name": "StockError",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "Something is off with the stock.",
+    "params": [],
+    "super": "Exception",
+    "fields": [],
+    "values": [],
+    "target": "",
+    "mutable": true,
+    "decorators": [],
+    "x": 0,
+    "y": 1836
+   },
+   {
+    "id": "ID2",
+    "kind": "enum",
+    "name": "Grade",
+    "lang": "python",
+    "file": "models.py",
+    "description": "How good the fruit is.",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [
+     "FIRST",
+     "SECOND",
+     "JUICE"
+    ],
+    "target": "",
+    "mutable": false,
+    "decorators": [],
+    "x": 274,
+    "y": 1836
+   },
+   {
+    "id": "ID3",
+    "kind": "record",
+    "name": "Tree",
+    "lang": "python",
+    "file": "models.py",
+    "description": "One tree in a row.",
+    "params": [],
+    "super": "",
+    "fields": [
+     {
+      "name": "species",
+      "type": "str",
+      "default": ""
+     },
+     {
+      "name": "age",
+      "type": "int",
+      "default": "0"
+     },
+     {
+      "name": "tags",
+      "type": "list[str]",
+      "default": "field(default_factory=list)"
+     },
+     {
+      "name": "notes",
+      "type": "dict[str, str]",
+      "default": "field(default_factory=dict)"
+     },
+     {
+      "name": "planted",
+      "type": "str | None",
+      "default": "None"
+     }
+    ],
+    "values": [],
+    "target": "",
+    "mutable": true,
+    "decorators": [
+     "dataclass"
+    ],
+    "x": 548,
+    "y": 1836
+   },
+   {
+    "id": "ID4",
+    "kind": "record",
+    "name": "Spot",
+    "lang": "python",
+    "file": "models.py",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [
+     {
+      "name": "row",
+      "type": "int",
+      "default": ""
+     },
+     {
+      "name": "column",
+      "type": "int",
+      "default": ""
+     }
+    ],
+    "values": [],
+    "target": "",
+    "mutable": false,
+    "decorators": [
+     "dataclass(frozen=True)"
+    ],
+    "x": 822,
+    "y": 1836
+   },
+   {
+    "id": "ID5",
+    "kind": "record",
+    "name": "Crate",
+    "lang": "python",
+    "file": "models.py",
+    "description": "",
+    "params": [
+     "T"
+    ],
+    "super": "",
+    "fields": [
+     {
+      "name": "contents",
+      "type": "list[T]",
+      "default": ""
+     },
+     {
+      "name": "weight",
+      "type": "float",
+      "default": "0.0"
+     },
+     {
+      "name": "label",
+      "type": "str | None",
+      "default": "None"
+     }
+    ],
+    "values": [],
+    "target": "",
+    "mutable": true,
+    "decorators": [
+     "dataclass"
+    ],
+    "x": 1096,
+    "y": 1836
+   },
+   {
+    "id": "ID6",
+    "kind": "alias",
+    "name": "Layout",
+    "lang": "python",
+    "file": "models.py",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [],
+    "target": "dict[Spot, Tree]",
+    "mutable": false,
+    "decorators": null,
+    "x": 0,
+    "y": 2004
+   }
+  ],
+  "boxes": [
+   {
+    "id": "ID7",
+    "kind": "class",
+    "name": "Inventory",
+    "description": "Trees that are standing.",
+    "lang": "python",
+    "file": "inventory.py",
+    "super": "",
+    "params": [],
+    "fields": [
+     {
+      "name": "capacity",
+      "type": "int",
+      "default": "100"
+     }
+    ],
+    "decorators": [],
+    "parent": null,
+    "x": 330,
+    "y": 0,
+    "w": 340,
+    "h": 1146
+   },
+   {
+    "id": "ID8",
+    "kind": "class",
+    "name": "ColdStore",
+    "description": "Picked fruit, chilled.",
+    "lang": "python",
+    "file": "inventory.py",
+    "super": "Inventory",
+    "params": [],
+    "fields": [],
+    "decorators": [],
+    "parent": null,
+    "x": 710,
+    "y": 0,
+    "w": 340,
+    "h": 474
+   },
+   {
+    "id": "ID9",
+    "kind": "class",
+    "name": "Plant",
+    "description": "Anything rooted.",
+    "lang": "python",
+    "file": "models.py",
+    "super": "",
+    "params": [],
+    "fields": [],
+    "decorators": [],
+    "parent": null,
+    "x": 0,
+    "y": 1186,
+    "w": 340,
+    "h": 176
+   }
+  ],
+  "nodes": [
+   {
+    "id": "ID10",
+    "kind": "function",
+    "name": "summarise",
+    "lang": "python",
+    "file": "__init__.py",
+    "description": "One line about what is in stock.",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID11",
+        "name": "inventory",
+        "type": "Inventory",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID12",
+        "name": "result",
+        "type": "str",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID13",
+        "kind": "return",
+        "text": "f\"{len(inventory)} trees\"",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "id": "ID14",
+    "kind": "function",
+    "name": "__init__",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "Start an inventory.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID15",
+        "name": "name",
+        "type": "str",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID16",
+        "name": "trees",
+        "type": "list[Tree] | None",
+        "default": "None",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID17",
+        "kind": "step",
+        "text": "self.name = name",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID18",
+        "kind": "step",
+        "text": "self._trees = list(trees or [])",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 44
+   },
+   {
+    "id": "ID19",
+    "kind": "function",
+    "name": "__len__",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [],
+      "outputs": [
+       {
+        "id": "ID20",
+        "name": "result",
+        "type": "int",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID21",
+        "kind": "return",
+        "text": "len(self._trees)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 212
+   },
+   {
+    "id": "ID22",
+    "kind": "function",
+    "name": "oldest",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "The oldest tree, if any.",
+    "decorators": [
+     "property"
+    ],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [],
+      "outputs": [
+       {
+        "id": "ID23",
+        "name": "result",
+        "type": "Tree | None",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID24",
+        "kind": "return",
+        "text": "max(self._trees, key=lambda t: t.age, default=None)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 318
+   },
+   {
+    "id": "ID25",
+    "kind": "function",
+    "name": "from_names",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "Make one tree per name.",
+    "decorators": [
+     "classmethod"
+    ],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID26",
+        "name": "names",
+        "type": "Iterable[str]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID27",
+        "name": "result",
+        "type": "Inventory",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID28",
+        "kind": "step",
+        "text": "inv = cls(\"imported\")",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID29",
+        "kind": "for",
+        "text": "name in names",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID30",
+          "kind": "step",
+          "text": "inv.add(Tree(name))",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID31",
+        "kind": "return",
+        "text": "inv",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 462
+   },
+   {
+    "id": "ID32",
+    "kind": "function",
+    "name": "is_valid",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "",
+    "decorators": [
+     "staticmethod"
+    ],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID33",
+        "name": "species",
+        "type": "str",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID34",
+        "name": "result",
+        "type": "bool",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID35",
+        "kind": "return",
+        "text": "bool(species.strip())",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 606
+   },
+   {
+    "id": "ID36",
+    "kind": "function",
+    "name": "add",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "Add a single tree.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID37",
+        "name": "item",
+        "type": "Tree",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID38",
+        "name": "result",
+        "type": "int",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID32"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID39",
+        "kind": "step",
+        "text": "items = item if isinstance(item, list) else [item]",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID40",
+        "kind": "for",
+        "text": "tree in items",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID41",
+          "kind": "if",
+          "text": "not self.is_valid(tree.species)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [
+           {
+            "id": "ID42",
+            "kind": "step",
+            "text": "raise StockError(tree.species)",
+            "out": "",
+            "call": "",
+            "args": {},
+            "body": [],
+            "orelse": []
+           }
+          ],
+          "orelse": []
+         },
+         {
+          "id": "ID43",
+          "kind": "step",
+          "text": "self._trees.append(tree)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID44",
+        "kind": "return",
+        "text": "len(items)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     },
+     {
+      "id": "m2",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID45",
+        "name": "item",
+        "type": "list[Tree]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID46",
+        "name": "result",
+        "type": "int",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 712
+   },
+   {
+    "id": "ID47",
+    "kind": "function",
+    "name": "grade",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "Grade one tree.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID48",
+        "name": "tree",
+        "type": "Tree",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID49",
+        "name": "strict",
+        "type": "bool",
+        "default": "False",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID50",
+        "name": "result",
+        "type": "Grade",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [
+       "ValueError"
+      ],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID51",
+        "kind": "if",
+        "text": "tree.age < 0",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID52",
+          "kind": "step",
+          "text": "raise ValueError(\"negative age\")",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": [
+         {
+          "id": "ID53",
+          "kind": "if",
+          "text": "strict and tree.age < 3",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [
+           {
+            "id": "ID54",
+            "kind": "return",
+            "text": "Grade.JUICE",
+            "out": "",
+            "call": "",
+            "args": {},
+            "body": [],
+            "orelse": []
+           }
+          ],
+          "orelse": []
+         }
+        ]
+       },
+       {
+        "id": "ID55",
+        "kind": "return",
+        "text": "Grade.FIRST",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID7",
+    "x": 355,
+    "y": 952
+   },
+   {
+    "id": "ID56",
+    "kind": "function",
+    "name": "__init__",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID57",
+        "name": "name",
+        "type": "str",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID58",
+        "name": "degrees",
+        "type": "float",
+        "default": "4.0",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID14"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID59",
+        "kind": "call",
+        "text": "",
+        "out": "",
+        "call": "ID14",
+        "args": {
+         "name": "name",
+         "self": "super()"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID60",
+        "kind": "step",
+        "text": "self.degrees = degrees",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID8",
+    "x": 735,
+    "y": 44
+   },
+   {
+    "id": "ID61",
+    "kind": "function",
+    "name": "add",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID62",
+        "name": "item",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID63",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID36"
+       },
+       {
+        "node": "ID67"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID64",
+        "kind": "call",
+        "text": "",
+        "out": "count",
+        "call": "ID36",
+        "args": {
+         "item": "item",
+         "self": "super()"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID65",
+        "kind": "call",
+        "text": "",
+        "out": "",
+        "call": "ID67",
+        "args": {
+         "count": "count",
+         "self": "self"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID66",
+        "kind": "return",
+        "text": "count",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID8",
+    "x": 735,
+    "y": 174
+   },
+   {
+    "id": "ID67",
+    "kind": "function",
+    "name": "chill",
+    "lang": "python",
+    "file": "inventory.py",
+    "description": "Bring new arrivals down to temperature.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID68",
+        "name": "count",
+        "type": "int",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID69",
+        "name": "fast",
+        "type": "bool",
+        "default": "False",
+        "kw": true,
+        "star": ""
+       }
+      ],
+      "outputs": [],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID70",
+        "kind": "while",
+        "text": "count > 0",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID71",
+          "kind": "step",
+          "text": "count -= 1",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID8",
+    "x": 735,
+    "y": 280
+   },
+   {
+    "id": "ID72",
+    "kind": "function",
+    "name": "load",
+    "lang": "python",
+    "file": "io/loader.py",
+    "description": "Read one or more stock files.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID73",
+        "name": "path",
+        "type": "Path",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID74",
+        "name": "extra",
+        "type": "Path",
+        "default": "",
+        "kw": false,
+        "star": "*"
+       },
+       {
+        "id": "ID75",
+        "name": "encoding",
+        "type": "str",
+        "default": "\"utf-8\"",
+        "kw": true,
+        "star": ""
+       },
+       {
+        "id": "ID76",
+        "name": "options",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": "**"
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID77",
+        "name": "result",
+        "type": "Inventory",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID14"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID78",
+        "kind": "call",
+        "text": "",
+        "out": "inventory",
+        "call": "ID14",
+        "args": {
+         "name": "path.stem"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID79",
+        "kind": "for",
+        "text": "p in (path, *extra)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID80",
+          "kind": "for",
+          "text": "row in read_one(p)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [
+           {
+            "id": "ID81",
+            "kind": "step",
+            "text": "inventory.add(Tree(**row))",
+            "out": "",
+            "call": "",
+            "args": {},
+            "body": [],
+            "orelse": []
+           }
+          ],
+          "orelse": []
+         },
+         {
+          "id": "ID82",
+          "kind": "if",
+          "text": "error OSError",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [
+           {
+            "id": "ID83",
+            "kind": "step",
+            "text": "continue",
+            "out": "",
+            "call": "",
+            "args": {},
+            "body": [],
+            "orelse": []
+           }
+          ],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID84",
+        "kind": "return",
+        "text": "inventory",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 1090,
+    "y": 0
+   },
+   {
+    "id": "ID85",
+    "kind": "function",
+    "name": "save",
+    "lang": "python",
+    "file": "io/loader.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID86",
+        "name": "inventory",
+        "type": "Inventory",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID87",
+        "name": "path",
+        "type": "Path",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID88",
+        "kind": "step",
+        "text": "path.write_text(json.dumps([vars(t) for t in inventory._trees]))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 1090,
+    "y": 216
+   },
+   {
+    "id": "ID89",
+    "kind": "function",
+    "name": "watch",
+    "lang": "python",
+    "file": "io/loader.py",
+    "description": "Reload whenever the file changes.",
+    "decorators": [],
+    "async": true,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID90",
+        "name": "path",
+        "type": "Path",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID91",
+        "name": "interval",
+        "type": "float",
+        "default": "1.0",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID92",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID72"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID93",
+        "kind": "while",
+        "text": "True",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID94",
+          "kind": "step",
+          "text": "await asyncio.sleep(interval)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         },
+         {
+          "id": "ID95",
+          "kind": "step",
+          "text": "yield load(path)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 1090,
+    "y": 346
+   },
+   {
+    "id": "ID96",
+    "kind": "function",
+    "name": "yearly_yield",
+    "lang": "python",
+    "file": "models.py",
+    "description": "",
+    "decorators": [
+     "abstractmethod"
+    ],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [],
+      "outputs": [
+       {
+        "id": "ID97",
+        "name": "result",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID9",
+    "x": 25,
+    "y": 1230
+   },
+   {
+    "id": "ID98",
+    "kind": "function",
+    "name": "count_by_grade",
+    "lang": "python",
+    "file": "report.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID99",
+        "name": "inventory",
+        "type": "Inventory",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID100",
+        "name": "result",
+        "type": "dict[str, int]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID47"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID101",
+        "kind": "step",
+        "text": "counts: dict[str, int] = {}",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID102",
+        "kind": "for",
+        "text": "tree in inventory._trees",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID103",
+          "kind": "step",
+          "text": "key = inventory.grade(tree).name",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         },
+         {
+          "id": "ID104",
+          "kind": "step",
+          "text": "counts[key] = counts.get(key, 0) + 1",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID105",
+        "kind": "return",
+        "text": "counts",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 380,
+    "y": 1186
+   },
+   {
+    "id": "ID106",
+    "kind": "function",
+    "name": "totals",
+    "lang": "python",
+    "file": "report.py",
+    "description": "Number of trees and their mean age.",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID107",
+        "name": "path",
+        "type": "Path",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID108",
+        "name": "out1",
+        "type": "int",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID109",
+        "name": "out2",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID72"
+       },
+       {
+        "node": "ID121"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID110",
+        "kind": "call",
+        "text": "",
+        "out": "inventory",
+        "call": "ID72",
+        "args": {
+         "path": "path"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID111",
+        "kind": "step",
+        "text": "ages = [t.age for t in inventory._trees]",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID112",
+        "kind": "return",
+        "text": "len(ages), _mean(ages)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 380,
+    "y": 1292
+   },
+   {
+    "id": "ID113",
+    "kind": "function",
+    "name": "build_report",
+    "lang": "python",
+    "file": "report.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID114",
+        "name": "path",
+        "type": "Path",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID115",
+        "name": "title",
+        "type": "str",
+        "default": "\"Stock\"",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID116",
+        "name": "result",
+        "type": "str",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID72"
+       },
+       {
+        "node": "ID98"
+       },
+       {
+        "node": "ID106"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID117",
+        "kind": "call",
+        "text": "",
+        "out": "inventory",
+        "call": "ID72",
+        "args": {
+         "path": "path"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID118",
+        "kind": "call",
+        "text": "",
+        "out": "counts",
+        "call": "ID98",
+        "args": {
+         "inventory": "inventory"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID119",
+        "kind": "call",
+        "text": "",
+        "out": "number, age",
+        "call": "ID106",
+        "args": {
+         "path": "path"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID120",
+        "kind": "return",
+        "text": "\"\\n\".join([title, f\"{number} trees, {age:.1f} years\", str(counts)])",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 380,
+    "y": 1460
+   },
+   {
+    "id": "ID121",
+    "kind": "function",
+    "name": "_mean",
+    "lang": "python",
+    "file": "report.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID122",
+        "name": "values",
+        "type": "list[int]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID123",
+        "name": "result",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID124",
+        "kind": "return",
+        "text": "sum(values) / len(values) if values else 0.0",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 380,
+    "y": 1590
+   },
+   {
+    "id": "ID125",
+    "kind": "function",
+    "name": "widest",
+    "lang": "python",
+    "file": "report.py",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID126",
+        "name": "layout",
+        "type": "models.Layout",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID127",
+        "name": "result",
+        "type": "int",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID128",
+        "kind": "return",
+        "text": "max((s.column for s in layout), default=0)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 380,
+    "y": 1696
+   }
+  ],
+  "edges": [],
+  "proposals": [],
+  "baseline": null,
+  "packages": {
+   "python": "orchard",
+   "julia": "",
+   "pydir": "orchard",
+   "imported": true,
+   "known": []
+  }
+ },
+ "check": {
+  "errors": [],
+  "notes": [],
+  "status": {
+   "ID10/m1": "implemented",
+   "ID14/m1": "implemented",
+   "ID19/m1": "implemented",
+   "ID22/m1": "implemented",
+   "ID25/m1": "implemented",
+   "ID32/m1": "implemented",
+   "ID36/m1": "implemented",
+   "ID47/m1": "implemented",
+   "ID56/m1": "implemented",
+   "ID61/m1": "implemented",
+   "ID67/m1": "implemented",
+   "ID72/m1": "implemented",
+   "ID85/m1": "implemented",
+   "ID89/m1": "implemented",
+   "ID96/m1": "implemented",
+   "ID98/m1": "implemented",
+   "ID106/m1": "implemented",
+   "ID113/m1": "implemented",
+   "ID121/m1": "implemented",
+   "ID125/m1": "implemented"
+  },
+  "done": 20,
+  "total": 20
+ }
+}

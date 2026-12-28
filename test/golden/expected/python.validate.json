@@ -1,0 +1,27 @@
+[
+ {
+  "id": "t_empty",
+  "msg": "Enum Nothingness has no values",
+  "level": "note"
+ },
+ {
+  "id": "n_every",
+  "msg": "combine_everything_into_one has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "n_kw",
+  "msg": "keyword_only has no file, so it goes in core.py",
+  "level": "note"
+ },
+ {
+  "id": "n_report",
+  "msg": "write_report lists print_line but doesn’t place it in the outline",
+  "level": "note"
+ },
+ {
+  "id": "n_print",
+  "msg": "print_line has no description",
+  "level": "note"
+ }
+]

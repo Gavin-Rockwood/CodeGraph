@@ -1,0 +1,1386 @@
+{
+ "python": {
+  "notes": [
+   "generate: 2 methods become typing overloads with one shared body",
+   "smooth!: dropped inline",
+   "DSP: Julia module box became a group. Use file tags instead",
+   "Filters: Julia module box became a group. Use file tags instead",
+   "External types to replace: Unitful"
+  ],
+  "graph": {
+   "format": "code-graph",
+   "version": 2,
+   "uuid": "",
+   "name": "Signal bench (Python)",
+   "language": "python",
+   "description": "Filter signals. Costs $5, a \\ slash, \"quotes\" and \"\"\"triple\"\"\".",
+   "imports": {
+    "python": "",
+    "julia": "using LinearAlgebra\nusing Statistics: mean"
+   },
+   "externals": [
+    "Unitful"
+   ],
+   "types": [
+    {
+     "id": "t_wave",
+     "kind": "abstract",
+     "name": "Wave",
+     "lang": "",
+     "file": "",
+     "description": "Any waveform.",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 0,
+     "y": 5000
+    },
+    {
+     "id": "t_periodic",
+     "kind": "abstract",
+     "name": "Periodic",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [
+      "T<:Real"
+     ],
+     "super": "Wave",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 280,
+     "y": 5000
+    },
+    {
+     "id": "t_sine",
+     "kind": "record",
+     "name": "Sine",
+     "lang": "",
+     "file": "",
+     "description": "A $ine wave.",
+     "params": [
+      "T<:Real"
+     ],
+     "super": "Periodic{T}",
+     "fields": [
+      {
+       "name": "freq",
+       "type": "T",
+       "default": ""
+      },
+      {
+       "name": "phase",
+       "type": "T",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 560,
+     "y": 5000
+    },
+    {
+     "id": "t_noise",
+     "kind": "record",
+     "name": "Noise",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Wave",
+     "fields": [
+      {
+       "name": "level",
+       "type": "float",
+       "default": "0.5"
+      },
+      {
+       "name": "history",
+       "type": "list[float]",
+       "default": "[]"
+      },
+      {
+       "name": "meta",
+       "type": "dict[str, int]",
+       "default": "Dict{String,Int}()"
+      },
+      {
+       "name": "seed",
+       "type": "int",
+       "default": "1"
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": true,
+     "decorators": null,
+     "x": 840,
+     "y": 5000
+    },
+    {
+     "id": "t_mode",
+     "kind": "enum",
+     "name": "Mode",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [
+      "lowpass",
+      "highpass"
+     ],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1120,
+     "y": 5000
+    },
+    {
+     "id": "t_samples",
+     "kind": "alias",
+     "name": "Samples",
+     "lang": "",
+     "file": "",
+     "description": "Sample values.",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "array[float, 1]",
+     "mutable": false,
+     "decorators": null,
+     "x": 1400,
+     "y": 5000
+    },
+    {
+     "id": "t_pairs",
+     "kind": "alias",
+     "name": "Lookup",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [
+      "K"
+     ],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "dict[K, int]",
+     "mutable": false,
+     "decorators": null,
+     "x": 1680,
+     "y": 5000
+    },
+    {
+     "id": "t_dec",
+     "kind": "record",
+     "name": "Window",
+     "lang": "",
+     "file": "windows.py",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "size",
+       "type": "int",
+       "default": "8"
+      },
+      {
+       "name": "shape",
+       "type": "str",
+       "default": "\"hann\""
+      },
+      {
+       "name": "fn",
+       "type": "Callable",
+       "default": ""
+      },
+      {
+       "name": "t",
+       "type": "tuple[int, float]",
+       "default": ""
+      },
+      {
+       "name": "s",
+       "type": "set[str]",
+       "default": ""
+      },
+      {
+       "name": "u",
+       "type": "int | str",
+       "default": ""
+      },
+      {
+       "name": "o",
+       "type": "Optional[Sine[float]]",
+       "default": ""
+      },
+      {
+       "name": "raw",
+       "type": "`NTuple{3,Int}`",
+       "default": ""
+      },
+      {
+       "name": "i",
+       "type": "index",
+       "default": ""
+      },
+      {
+       "name": "c",
+       "type": "complex",
+       "default": ""
+      },
+      {
+       "name": "b",
+       "type": "bytes",
+       "default": ""
+      },
+      {
+       "name": "m",
+       "type": "array[int, 2]",
+       "default": ""
+      },
+      {
+       "name": "n",
+       "type": "array",
+       "default": ""
+      },
+      {
+       "name": "any",
+       "type": "Any",
+       "default": ""
+      },
+      {
+       "name": "v",
+       "type": "list[<:Real]",
+       "default": ""
+      },
+      {
+       "name": "nm",
+       "type": "np.ndarray",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1960,
+     "y": 5000
+    }
+   ],
+   "boxes": [
+    {
+     "id": "b_dsp",
+     "kind": "group",
+     "name": "DSP",
+     "description": "",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 0,
+     "y": 0,
+     "w": 1400,
+     "h": 1800
+    },
+    {
+     "id": "b_filt",
+     "kind": "group",
+     "name": "Filters",
+     "description": "",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": "b_dsp",
+     "x": 700,
+     "y": 0,
+     "w": 650,
+     "h": 900
+    },
+    {
+     "id": "b_ring",
+     "kind": "class",
+     "name": "Ring",
+     "description": "Ring buffer.",
+     "lang": "python",
+     "file": "ring.py",
+     "super": "",
+     "params": [
+      "T"
+     ],
+     "fields": [
+      {
+       "name": "data",
+       "type": "list[T]",
+       "default": ""
+      },
+      {
+       "name": "head",
+       "type": "index",
+       "default": ""
+      }
+     ],
+     "decorators": null,
+     "parent": null,
+     "x": 1600,
+     "y": 0,
+     "w": 420,
+     "h": 900
+    },
+    {
+     "id": "b_an",
+     "kind": "group",
+     "name": "Analysis",
+     "description": "Numbers about signals.",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 2200,
+     "y": 0,
+     "w": 800,
+     "h": 1200
+    }
+   ],
+   "nodes": [
+    {
+     "id": "n_gen",
+     "kind": "function",
+     "name": "generate",
+     "lang": "python",
+     "file": "generate.py",
+     "description": "Sample a wave.",
+     "decorators": [],
+     "async": false,
+     "exported": true,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "Sample a sine.",
+       "params": [
+        "T<:Real"
+       ],
+       "inputs": [
+        {
+         "id": "n_gen1_i_w",
+         "name": "w",
+         "type": "Sine[T]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_gen1_i_n",
+         "name": "n",
+         "type": "int",
+         "default": "64",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_gen1_o_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [
+        "ValueError",
+        "BadWave"
+       ],
+       "tests": [
+        "length is $n exactly",
+        "a \"zero\" freq is flat"
+       ],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "Sample noise.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_gen2_i_w",
+         "name": "w",
+         "type": "Noise",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_gen2_i_n",
+         "name": "n",
+         "type": "int",
+         "default": "64",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_gen2_o_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [
+        "RuntimeError"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3200,
+     "y": 0
+    },
+    {
+     "id": "n_smooth",
+     "kind": "function",
+     "name": "smooth!",
+     "lang": "python",
+     "file": "filters.py",
+     "description": "Smooth in place.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_smooth_i_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_smooth_i_width",
+         "name": "width",
+         "type": "int",
+         "default": "3",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_smooth_o_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [
+        {
+         "id": "n_smooth_s1",
+         "kind": "step",
+         "text": "slide a window of width",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_filt",
+     "x": 725,
+     "y": 44
+    },
+    {
+     "id": "n_apply",
+     "kind": "function",
+     "name": "apply_filter",
+     "lang": "python",
+     "file": "filters.py",
+     "description": "Apply one filter.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_apply_i_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_apply_i_mode",
+         "name": "mode",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_apply_i_extra",
+         "name": "extra",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": "*"
+        },
+        {
+         "id": "n_apply_i_cut",
+         "name": "cut",
+         "type": "float",
+         "default": "",
+         "kw": true,
+         "star": ""
+        },
+        {
+         "id": "n_apply_i_opts",
+         "name": "opts",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": "**"
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_apply_o_y",
+         "name": "y",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_smooth"
+        },
+        {
+         "node": "n_norm"
+        },
+        {
+         "node": "n_rms"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_apply_s1",
+         "kind": "if",
+         "text": "if mode == lowpass",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [
+          {
+           "id": "n_apply_s2",
+           "kind": "call",
+           "text": "",
+           "out": "y",
+           "call": "n_smooth",
+           "args": {
+            "x": "x",
+            "width": "5"
+           },
+           "body": [],
+           "orelse": []
+          }
+         ],
+         "orelse": [
+          {
+           "id": "n_apply_s3",
+           "kind": "for",
+           "text": "for i in eachindex(x)",
+           "out": "",
+           "call": "",
+           "args": {},
+           "body": [
+            {
+             "id": "n_apply_s4",
+             "kind": "step",
+             "text": "subtract the mean",
+             "out": "",
+             "call": "",
+             "args": {},
+             "body": [],
+             "orelse": []
+            }
+           ],
+           "orelse": []
+          }
+         ]
+        },
+        {
+         "id": "n_apply_s5",
+         "kind": "while",
+         "text": "not converged",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [
+          {
+           "id": "n_apply_s6",
+           "kind": "call",
+           "text": "",
+           "out": "y",
+           "call": "n_norm",
+           "args": {
+            "x": "y"
+           },
+           "body": [],
+           "orelse": []
+          },
+          {
+           "id": "n_apply_s7",
+           "kind": "call",
+           "text": "",
+           "out": "r",
+           "call": "n_rms",
+           "args": {
+            "x": "y"
+           },
+           "body": [],
+           "orelse": []
+          }
+         ],
+         "orelse": []
+        },
+        {
+         "id": "n_apply_s8",
+         "kind": "return",
+         "text": "y",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_filt",
+     "x": 725,
+     "y": 300
+    },
+    {
+     "id": "n_norm",
+     "kind": "function",
+     "name": "normalize_peak",
+     "lang": "python",
+     "file": "dsp.py",
+     "description": "Scale to one.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_norm_i_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_norm_i_peak",
+         "name": "peak",
+         "type": "float",
+         "default": "1.0",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_norm_o_y",
+         "name": "y",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_rms"
+        },
+        {
+         "node": "n_smooth"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_norm_s1",
+         "kind": "call",
+         "text": "",
+         "out": "r",
+         "call": "n_rms",
+         "args": {
+          "x": "x"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_norm_s2",
+         "kind": "call",
+         "text": "",
+         "out": "x",
+         "call": "n_smooth",
+         "args": {
+          "x": "x"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_norm_s3",
+         "kind": "return",
+         "text": "",
+         "out": "",
+         "call": "n_norm",
+         "args": {
+          "x": "x"
+         },
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_dsp",
+     "x": 25,
+     "y": 44
+    },
+    {
+     "id": "n_rms",
+     "kind": "function",
+     "name": "rms",
+     "lang": "python",
+     "file": "stats.py",
+     "description": "Root mean square.",
+     "decorators": [],
+     "async": false,
+     "exported": true,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_rms_i_x",
+         "name": "x",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_rms_o_r",
+         "name": "r",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_an",
+     "x": 2225,
+     "y": 44
+    },
+    {
+     "id": "n_both",
+     "kind": "function",
+     "name": "summary_of_the_whole_signal_with_statistics",
+     "lang": "python",
+     "file": "stats.py",
+     "description": "Many outputs, long signature.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [
+        "T<:AbstractFloat",
+        "S"
+       ],
+       "inputs": [
+        {
+         "id": "n_both_i_samples",
+         "name": "samples",
+         "type": "list[T]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_both_i_labels",
+         "name": "labels",
+         "type": "dict[str, S]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_both_i_threshold",
+         "name": "threshold",
+         "type": "float",
+         "default": "0.5",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_both_i_verbose",
+         "name": "verbose",
+         "type": "bool",
+         "default": "false",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_both_o_lo",
+         "name": "lo",
+         "type": "T",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_both_o_hi",
+         "name": "hi",
+         "type": "T",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_both_o_note",
+         "name": "note",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [
+        "KeyError",
+        "DivideError"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_an",
+     "x": 2225,
+     "y": 250
+    },
+    {
+     "id": "n_report",
+     "kind": "function",
+     "name": "report",
+     "lang": "python",
+     "file": "report.py",
+     "description": "Print the numbers.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_report_i_y",
+         "name": "y",
+         "type": "Samples",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_report_i_r",
+         "name": "r",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_report_i_path",
+         "name": "path",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_apply"
+        },
+        {
+         "node": "n_push"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_report_s1",
+         "kind": "call",
+         "text": "",
+         "out": "z",
+         "call": "n_apply",
+         "args": {
+          "x": "y",
+          "mode": "lowpass",
+          "cut": "1.0"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_report_s2",
+         "kind": "call",
+         "text": "",
+         "out": "",
+         "call": "n_push",
+         "args": {
+          "self": "ring",
+          "value": "r"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_report_s3",
+         "kind": "call",
+         "text": "",
+         "out": "g",
+         "call": "n_gen",
+         "args": {
+          "w": "w",
+          "n": "2"
+         },
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_an",
+     "x": 2225,
+     "y": 700
+    },
+    {
+     "id": "n_push",
+     "kind": "function",
+     "name": "push_value!",
+     "lang": "python",
+     "file": "",
+     "description": "Append a value.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_push_i_value",
+         "name": "value",
+         "type": "T",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_push_o_count",
+         "name": "count",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_ring",
+     "x": 1625,
+     "y": 44
+    },
+    {
+     "id": "n_peek",
+     "kind": "function",
+     "name": "peek",
+     "lang": "python",
+     "file": "",
+     "description": "Look at the head.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [
+        {
+         "id": "n_peek_o_value",
+         "name": "value",
+         "type": "T",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_ring",
+     "x": 1625,
+     "y": 300
+    },
+    {
+     "id": "n_opts",
+     "kind": "function",
+     "name": "defaults_for",
+     "lang": "python",
+     "file": "generate.py",
+     "description": "Extra settings.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_opts_i_name",
+         "name": "name",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_opts_o_gains",
+         "name": "gains",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_opts_o_opts",
+         "name": "opts",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3200,
+     "y": 1300
+    },
+    {
+     "id": "n_op",
+     "kind": "function",
+     "name": "+",
+     "lang": "python",
+     "file": "generate.py",
+     "description": "Add waves.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_op_i_a",
+         "name": "a",
+         "type": "Noise",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_op_i_b",
+         "name": "b",
+         "type": "Noise",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_op_o_c",
+         "name": "c",
+         "type": "Noise",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3200,
+     "y": 700
+    },
+    {
+     "id": "n_show",
+     "kind": "function",
+     "name": "Base.show",
+     "lang": "python",
+     "file": "generate.py",
+     "description": "Show a mode.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_show_i_io",
+         "name": "io",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_show_i_m",
+         "name": "m",
+         "type": "Mode",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3200,
+     "y": 1000
+    }
+   ],
+   "edges": [
+    {
+     "id": "e_1",
+     "from": {
+      "node": "n_gen",
+      "port": "n_gen1_o_x"
+     },
+     "to": {
+      "node": "n_apply",
+      "port": "n_apply_i_x"
+     }
+    },
+    {
+     "id": "e_2",
+     "from": {
+      "node": "n_apply",
+      "port": "n_apply_o_y"
+     },
+     "to": {
+      "node": "n_rms",
+      "port": "n_rms_i_x"
+     }
+    },
+    {
+     "id": "e_3",
+     "from": {
+      "node": "n_apply",
+      "port": "n_apply_o_y"
+     },
+     "to": {
+      "node": "n_report",
+      "port": "n_report_i_y"
+     }
+    },
+    {
+     "id": "e_4",
+     "from": {
+      "node": "n_rms",
+      "port": "n_rms_o_r"
+     },
+     "to": {
+      "node": "n_report",
+      "port": "n_report_i_r"
+     }
+    },
+    {
+     "id": "e_5",
+     "from": {
+      "node": "n_rms",
+      "port": "n_rms_o_r"
+     },
+     "to": {
+      "node": "n_push",
+      "port": "n_push_i_value"
+     }
+    },
+    {
+     "id": "e_6",
+     "from": {
+      "node": "n_opts",
+      "port": "n_opts_o_gains"
+     },
+     "to": {
+      "node": "n_apply",
+      "port": "n_apply_i_extra"
+     }
+    },
+    {
+     "id": "e_7",
+     "from": {
+      "node": "n_opts",
+      "port": "n_opts_o_opts"
+     },
+     "to": {
+      "node": "n_apply",
+      "port": "n_apply_i_opts"
+     }
+    }
+   ],
+   "proposals": [],
+   "baseline": null,
+   "packages": null
+  }
+ }
+}

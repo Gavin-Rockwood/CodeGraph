@@ -166,6 +166,14 @@ If there's no graph there, the model can make one (`start_project`) or switch to
 
 Generated functions carry a `# node` comment. It lets `sync` follow a function through a rename or a move — leave it in place. Imported functions have no comment and are matched by name, file, and types.
 
+## Adding a language
+
+Each language is its own folder in [`languages/`](languages/), with its rules, code generation, toolbar and parser. [`languages/README.md`](languages/README.md) explains how to write one, for people and for coding agents:
+
+> Read languages/README.md and add Rust to Code Graph
+
+`node languages/check.js languages/<name>` checks that a new language follows the common structure and that its code survives a round trip.
+
 ## Limits
 
 - Calls the parser can't settle by reading the code are marked uncertain.

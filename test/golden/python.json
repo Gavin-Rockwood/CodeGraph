@@ -1,0 +1,1227 @@
+{
+ "format": "code-graph",
+ "version": 2,
+ "uuid": "11111111-2222-4333-8444-555555555555",
+ "name": "Orchard kit",
+ "language": "python",
+ "description": "Track an orchard: \"trees\", paths like C:\\data and costs in $ per $kg. Uses \"\"\"triple\"\"\" quotes too \"",
+ "imports": {
+  "python": "from pathlib import Path\nimport logging",
+  "julia": ""
+ },
+ "externals": [
+  "Path",
+  "Base"
+ ],
+ "types": [
+  {
+   "id": "t_plant",
+   "kind": "abstract",
+   "name": "Plant",
+   "x": 0,
+   "y": 5000,
+   "description": "Anything that grows."
+  },
+  {
+   "id": "t_woody",
+   "kind": "abstract",
+   "name": "Woody",
+   "x": 280,
+   "y": 5000,
+   "super": "Plant",
+   "description": "A plant with \"wood\"."
+  },
+  {
+   "id": "t_tree",
+   "kind": "record",
+   "name": "Tree",
+   "x": 560,
+   "y": 5000,
+   "super": "Woody",
+   "mutable": true,
+   "description": "One tree.",
+   "fields": [
+    {
+     "name": "species",
+     "type": "str"
+    },
+    {
+     "name": "height_m",
+     "type": "float",
+     "default": "1.5"
+    },
+    {
+     "name": "tags",
+     "type": "list[str]",
+     "default": "[]"
+    },
+    {
+     "name": "notes",
+     "type": "dict[str, str]",
+     "default": "{ }"
+    },
+    {
+     "name": "label",
+     "type": "str",
+     "default": "\"a\\\\b $c\""
+    },
+    {
+     "name": "kind",
+     "type": "Kind"
+    }
+   ]
+  },
+  {
+   "id": "t_pair",
+   "kind": "record",
+   "name": "Pair",
+   "x": 840,
+   "y": 5000,
+   "params": [
+    "T<:Real",
+    "U"
+   ],
+   "description": "Two related values.",
+   "fields": [
+    {
+     "name": "left",
+     "type": "T"
+    },
+    {
+     "name": "right",
+     "type": "U"
+    }
+   ]
+  },
+  {
+   "id": "t_soil",
+   "kind": "record",
+   "name": "Soil",
+   "x": 1120,
+   "y": 5000,
+   "file": "ground.py",
+   "fields": [
+    {
+     "name": "moisture",
+     "type": "array[float, 2]"
+    },
+    {
+     "name": "depths",
+     "type": "np.ndarray"
+    },
+    {
+     "name": "where",
+     "type": "Path"
+    },
+    {
+     "name": "cache",
+     "type": "`collections.deque[int]`"
+    },
+    {
+     "name": "hook",
+     "type": "Callable[[int], str]"
+    },
+    {
+     "name": "raw_hook",
+     "type": "Callable"
+    },
+    {
+     "name": "span",
+     "type": "tuple[int, str]"
+    },
+    {
+     "name": "seen",
+     "type": "set[int]"
+    },
+    {
+     "name": "maybe",
+     "type": "Optional[float]"
+    },
+    {
+     "name": "either",
+     "type": "int | str | None"
+    },
+    {
+     "name": "slot",
+     "type": "index"
+    },
+    {
+     "name": "any",
+     "type": "Any"
+    },
+    {
+     "name": "n",
+     "type": "Int64"
+    },
+    {
+     "name": "blob",
+     "type": "bytes"
+    },
+    {
+     "name": "z",
+     "type": "ComplexF64"
+    },
+    {
+     "name": "vec",
+     "type": "Vector[Float64]"
+    },
+    {
+     "name": "mat",
+     "type": "Matrix[Int]"
+    },
+    {
+     "name": "sym",
+     "type": "Symbol"
+    },
+    {
+     "name": "seq",
+     "type": "AbstractVector[float]"
+    },
+    {
+     "name": "num",
+     "type": "Real"
+    }
+   ]
+  },
+  {
+   "id": "t_kind",
+   "kind": "enum",
+   "name": "Kind",
+   "x": 1400,
+   "y": 5000,
+   "values": [
+    "apple",
+    "pear",
+    "plum"
+   ],
+   "description": "Sort of fruit."
+  },
+  {
+   "id": "t_rows",
+   "kind": "alias",
+   "name": "Rows",
+   "x": 1680,
+   "y": 5000,
+   "target": "list[list[Tree]]"
+  },
+  {
+   "id": "t_key",
+   "kind": "record",
+   "name": "SortKey",
+   "x": 1960,
+   "y": 5000,
+   "decorators": [
+    "dataclass(order=True)"
+   ],
+   "fields": [
+    {
+     "name": "rank",
+     "type": "int",
+     "default": "0"
+    }
+   ]
+  },
+  {
+   "id": "t_frozen",
+   "kind": "record",
+   "name": "Coord",
+   "x": 2240,
+   "y": 5000,
+   "description": "A fixed spot.",
+   "fields": [
+    {
+     "name": "x",
+     "type": "float"
+    },
+    {
+     "name": "y",
+     "type": "float"
+    }
+   ]
+  },
+  {
+   "id": "t_empty",
+   "kind": "enum",
+   "name": "Nothingness",
+   "x": 2520,
+   "y": 5000,
+   "values": []
+  }
+ ],
+ "boxes": [
+  {
+   "id": "b_store",
+   "kind": "class",
+   "name": "Store",
+   "x": 0,
+   "y": 0,
+   "w": 420,
+   "h": 2000,
+   "file": "store.py",
+   "super": "Base",
+   "description": "Keeps trees in memory.",
+   "fields": [
+    {
+     "name": "root",
+     "type": "Path"
+    },
+    {
+     "name": "trees",
+     "type": "list[Tree]",
+     "default": "[]"
+    }
+   ]
+  },
+  {
+   "id": "b_cache",
+   "kind": "class",
+   "name": "Cache",
+   "x": 500,
+   "y": 0,
+   "w": 420,
+   "h": 700,
+   "file": "store.py",
+   "params": [
+    "K",
+    "V<:Number"
+   ],
+   "fields": [
+    {
+     "name": "data",
+     "type": "dict[K, V]",
+     "default": "{}"
+    }
+   ]
+  },
+  {
+   "id": "b_crate",
+   "kind": "class",
+   "name": "Crate",
+   "x": 1000,
+   "y": 0,
+   "w": 420,
+   "h": 700,
+   "file": "shelf/crate.py",
+   "super": "Woody",
+   "decorators": [
+    "dataclass(slots=True)"
+   ],
+   "fields": [
+    {
+     "name": "size",
+     "type": "int",
+     "default": "3"
+    }
+   ]
+  },
+  {
+   "id": "b_rep",
+   "kind": "group",
+   "name": "Reporting",
+   "x": 1500,
+   "y": 0,
+   "w": 1200,
+   "h": 900,
+   "description": "Everything\nabout reports."
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_init",
+   "name": "__init__",
+   "description": "Open the store.",
+   "file": "",
+   "x": 25,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_init_i_root",
+       "name": "root",
+       "type": "Path"
+      }
+     ],
+     "outputs": [],
+     "errors": [
+      "StoreError",
+      "ValueError"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_add",
+   "name": "add",
+   "description": "Add to the store.",
+   "file": "",
+   "x": 25,
+   "y": 300,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_add1_i_tree",
+       "name": "tree",
+       "type": "Tree"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_add1_o_count",
+       "name": "count",
+       "type": "int"
+      }
+     ],
+     "description": "Add one tree.",
+     "tests": [
+      "adding twice counts \"2\""
+     ],
+     "outline": [
+      {
+       "id": "n_add1_s1",
+       "text": "append tree to self.trees"
+      },
+      {
+       "id": "n_add1_s2",
+       "kind": "return",
+       "text": "len(self.trees)"
+      }
+     ]
+    },
+    {
+     "id": "m2",
+     "inputs": [
+      {
+       "id": "n_add2_i_trees",
+       "name": "trees",
+       "type": "list[Tree]"
+      },
+      {
+       "id": "n_add2_i_dedupe",
+       "name": "dedupe",
+       "type": "bool",
+       "default": "False",
+       "kw": true
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_add2_o_count",
+       "name": "count",
+       "type": "int"
+      }
+     ],
+     "description": "Add many trees."
+    }
+   ]
+  },
+  {
+   "id": "n_make",
+   "name": "from_path",
+   "description": "Build from a path.",
+   "file": "",
+   "decorators": [
+    "classmethod"
+   ],
+   "x": 25,
+   "y": 760,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_make_i_root",
+       "name": "root",
+       "type": "Path"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_make_o_store",
+       "name": "store",
+       "type": "Store"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_valid",
+   "name": "valid_name",
+   "description": "Is the name usable?",
+   "file": "elsewhere.py",
+   "decorators": [
+    "staticmethod"
+   ],
+   "x": 25,
+   "y": 960,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_valid_i_name",
+       "name": "name",
+       "type": "str"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_valid_o_ok",
+       "name": "ok",
+       "type": "bool"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_size",
+   "name": "size",
+   "description": "How many trees.",
+   "file": "",
+   "decorators": [
+    "property"
+   ],
+   "x": 25,
+   "y": 1160,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": [
+      {
+       "id": "n_size_o_n",
+       "name": "n",
+       "type": "int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_fetch",
+   "name": "fetch",
+   "description": "Fetch one tree.",
+   "file": "",
+   "async": true,
+   "x": 25,
+   "y": 1360,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_fetch_i_at",
+       "name": "at",
+       "type": "index"
+      },
+      {
+       "id": "n_fetch_i_timeout",
+       "name": "timeout",
+       "type": "float",
+       "default": "2.0",
+       "kw": true
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_fetch_o_tree",
+       "name": "tree",
+       "type": "Tree | None"
+      }
+     ],
+     "errors": [
+      "TimeoutError",
+      "Path.Missing"
+     ],
+     "outline": [
+      {
+       "id": "n_fetch_s1",
+       "kind": "call",
+       "call": "n_valid",
+       "args": {
+        "name": "\"x\""
+       },
+       "out": "ok"
+      },
+      {
+       "id": "n_fetch_s2",
+       "kind": "return",
+       "call": "n_size",
+       "args": {}
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_get",
+   "name": "get",
+   "description": "Look a key up.",
+   "file": "",
+   "x": 525,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_get_i_key",
+       "name": "key",
+       "type": "K"
+      },
+      {
+       "id": "n_get_i_fallback",
+       "name": "fallback",
+       "type": "D"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_get_o_value",
+       "name": "value",
+       "type": "V | D"
+      }
+     ],
+     "params": [
+      "D"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_weigh",
+   "name": "weigh",
+   "description": "Total weight.",
+   "file": "",
+   "x": 1025,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": [
+      {
+       "id": "n_weigh_o_kg",
+       "name": "kg",
+       "type": "float"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_load",
+   "name": "load_trees",
+   "description": "Read trees from disk.\n\nSecond paragraph with a $ sign, a \\ backslash and \"\"\"quotes\"\"\".",
+   "file": "io/loader.py",
+   "decorators": [
+    "functools.cache"
+   ],
+   "async": true,
+   "x": 3000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_load_i_path",
+       "name": "path",
+       "type": "Path"
+      },
+      {
+       "id": "n_load_i_limit",
+       "name": "limit",
+       "type": "int",
+       "default": "10"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_load_o_trees",
+       "name": "trees",
+       "type": "list[Tree]"
+      }
+     ],
+     "errors": [
+      "StoreError",
+      "OSError"
+     ],
+     "tests": [
+      "an empty file gives []",
+      "a \"bad\" file raises StoreError"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_grade",
+   "name": "grade",
+   "description": "Grade each tree.",
+   "file": "grading.py",
+   "x": 3500,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_grade_i_trees",
+       "name": "trees",
+       "type": "list[Tree]"
+      },
+      {
+       "id": "n_grade_i_limit",
+       "name": "limit",
+       "type": "int",
+       "default": "5"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_grade_o_grades",
+       "name": "grades",
+       "type": "dict[str, int]"
+      },
+      {
+       "id": "n_grade_o_best",
+       "name": "best",
+       "type": "Tree"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_valid"
+      },
+      {
+       "node": "n_area"
+      },
+      {
+       "node": "n_load"
+      },
+      {
+       "node": "n_add"
+      },
+      {
+       "node": "n_local"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_grade_s1",
+       "text": "start an empty dict",
+       "out": "grades: dict[str, int]"
+      },
+      {
+       "id": "n_grade_s2",
+       "kind": "for",
+       "text": "for tree in trees",
+       "body": [
+        {
+         "id": "n_grade_s3",
+         "kind": "if",
+         "text": "if tree.height_m > 2",
+         "body": [
+          {
+           "id": "n_grade_s4",
+           "kind": "call",
+           "call": "n_valid",
+           "args": {
+            "name": "tree.species"
+           },
+           "out": "ok",
+           "text": "check \"it\""
+          }
+         ],
+         "orelse": [
+          {
+           "id": "n_grade_s5",
+           "kind": "while",
+           "text": "not tree.tags",
+           "body": [
+            {
+             "id": "n_grade_s6",
+             "kind": "call",
+             "call": "n_area",
+             "args": {
+              "shape": "tree"
+             },
+             "out": "a"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "n_grade_s7",
+       "kind": "call",
+       "call": "n_local",
+       "args": {
+        "values": "grades",
+        "scale": "2"
+       },
+       "out": "total"
+      },
+      {
+       "id": "n_grade_s8",
+       "kind": "call",
+       "call": "n_add",
+       "args": {
+        "tree": "best"
+       },
+       "out": "count"
+      },
+      {
+       "id": "n_grade_s9",
+       "kind": "call",
+       "call": "n_load",
+       "args": {
+        "path": "p"
+       },
+       "out": "more"
+      },
+      {
+       "id": "n_grade_s10",
+       "kind": "call",
+       "call": "n_fetch",
+       "args": {
+        "self": "store",
+        "at": "0"
+       },
+       "out": "first"
+      },
+      {
+       "id": "n_grade_s11",
+       "kind": "return",
+       "text": "return grades, best"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_local",
+   "name": "total_score",
+   "description": "Sum scores.",
+   "file": "grading.py",
+   "x": 3500,
+   "y": 700,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_local_i_values",
+       "name": "values",
+       "type": "dict[str, int]"
+      },
+      {
+       "id": "n_local_i_scale",
+       "name": "scale",
+       "type": "int",
+       "default": "1"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_local_o_total",
+       "name": "total",
+       "type": "int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_area",
+   "name": "area",
+   "description": "Area of a thing.",
+   "file": "geo.py",
+   "x": 4000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_area1_i_shape",
+       "name": "shape",
+       "type": "Tree"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_area1_o_a",
+       "name": "a",
+       "type": "float"
+      }
+     ],
+     "description": "Area under a tree.",
+     "outline": [
+      {
+       "id": "n_area1_s1",
+       "text": "use the height"
+      }
+     ]
+    },
+    {
+     "id": "m2",
+     "inputs": [
+      {
+       "id": "n_area2_i_shape",
+       "name": "shape",
+       "type": "Coord"
+      },
+      {
+       "id": "n_area2_i_r",
+       "name": "r",
+       "type": "float",
+       "default": "1.0"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_area2_o_a",
+       "name": "a",
+       "type": "float"
+      }
+     ],
+     "description": "Area of a spot."
+    },
+    {
+     "id": "m3",
+     "inputs": [
+      {
+       "id": "n_area3_i_shape",
+       "name": "shape",
+       "type": "Pair[int, str]"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_area3_o_a",
+       "name": "a",
+       "type": "float"
+      }
+     ],
+     "params": [
+      "S<:AbstractString"
+     ],
+     "outline": [
+      {
+       "id": "n_area3_s1",
+       "text": "measure"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_util",
+   "name": "dist",
+   "description": "Distance.",
+   "file": "geo/util.py",
+   "x": 4000,
+   "y": 800,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_util_i_a",
+       "name": "a",
+       "type": "Coord"
+      },
+      {
+       "id": "n_util_i_b",
+       "name": "b",
+       "type": "Coord"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_util_o_d",
+       "name": "d",
+       "type": "float"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_pkg",
+   "name": "version",
+   "description": "Version string.",
+   "file": "sub/__init__.py",
+   "x": 4000,
+   "y": 1100,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": [
+      {
+       "id": "n_pkg_o_v",
+       "name": "v",
+       "type": "str"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_every",
+   "name": "combine_everything_into_one",
+   "description": "Every kind of parameter.",
+   "file": "",
+   "x": 4000,
+   "y": 1300,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_every_i_first",
+       "name": "first",
+       "type": "float"
+      },
+      {
+       "id": "n_every_i_rest",
+       "name": "rest",
+       "type": "float",
+       "star": "*"
+      },
+      {
+       "id": "n_every_i_second",
+       "name": "second",
+       "type": "str",
+       "default": "\"q\"",
+       "kw": true
+      },
+      {
+       "id": "n_every_i_third",
+       "name": "third",
+       "type": "bool",
+       "kw": true
+      },
+      {
+       "id": "n_every_i_options",
+       "name": "options",
+       "type": "Any",
+       "star": "**"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_every_o_text",
+       "name": "text",
+       "type": "str"
+      },
+      {
+       "id": "n_every_o_grid",
+       "name": "grid",
+       "type": "array[float, 2]"
+      },
+      {
+       "id": "n_every_o_rows",
+       "name": "rows",
+       "type": "Rows"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_kw",
+   "name": "keyword_only",
+   "description": "Keyword only.",
+   "file": "",
+   "x": 4000,
+   "y": 1700,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_kw_i_flag",
+       "name": "flag",
+       "type": "bool",
+       "kw": true,
+       "default": "True"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_report",
+   "name": "write_report",
+   "description": "Write the report.",
+   "file": "report.py",
+   "x": 1525,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_report_i_grades",
+       "name": "grades",
+       "type": "dict[str, int]"
+      },
+      {
+       "id": "n_report_i_best",
+       "name": "best",
+       "type": "Tree"
+      },
+      {
+       "id": "n_report_i_path",
+       "name": "path",
+       "type": "Path"
+      },
+      {
+       "id": "n_report_i_store",
+       "name": "store",
+       "type": "Store"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_report_o_lines",
+       "name": "lines",
+       "type": "int"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_print"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_print",
+   "name": "print_line",
+   "description": "",
+   "file": "report.py",
+   "x": 1850,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_print_i_line",
+       "name": "line",
+       "type": "str"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_plot",
+   "name": "plot",
+   "description": "Plot.",
+   "file": "report.py",
+   "x": 2200,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_plot_i_data",
+       "name": "data",
+       "type": "np.ndarray"
+      },
+      {
+       "id": "n_plot_i_cb",
+       "name": "cb",
+       "type": "Callable[[float], None]"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_1",
+   "from": {
+    "node": "n_load",
+    "port": "n_load_o_trees"
+   },
+   "to": {
+    "node": "n_grade",
+    "port": "n_grade_i_trees"
+   }
+  },
+  {
+   "id": "e_2",
+   "from": {
+    "node": "n_grade",
+    "port": "n_grade_o_grades"
+   },
+   "to": {
+    "node": "n_report",
+    "port": "n_report_i_grades"
+   }
+  },
+  {
+   "id": "e_3",
+   "from": {
+    "node": "n_grade",
+    "port": "n_grade_o_best"
+   },
+   "to": {
+    "node": "n_report",
+    "port": "n_report_i_best"
+   }
+  },
+  {
+   "id": "e_4",
+   "from": {
+    "node": "n_make",
+    "port": "n_make_o_store"
+   },
+   "to": {
+    "node": "n_report",
+    "port": "n_report_i_store"
+   }
+  },
+  {
+   "id": "e_5",
+   "from": {
+    "node": "n_weigh",
+    "port": "n_weigh_o_kg"
+   },
+   "to": {
+    "node": "n_every",
+    "port": "n_every_i_first"
+   }
+  },
+  {
+   "id": "e_6",
+   "from": {
+    "node": "n_every",
+    "port": "n_every_o_text"
+   },
+   "to": {
+    "node": "n_print",
+    "port": "n_print_i_line"
+   }
+  }
+ ]
+}

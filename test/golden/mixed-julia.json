@@ -1,0 +1,815 @@
+{
+ "format": "code-graph",
+ "version": 2,
+ "uuid": "11111111-2222-4333-8444-555555555555",
+ "name": "Bridge bench",
+ "language": "julia",
+ "description": "Two languages with a \"bridge\".",
+ "imports": {
+  "python": "import numpy as np\nimport math",
+  "julia": "using FFTW"
+ },
+ "externals": [],
+ "types": [
+  {
+   "id": "t_probe",
+   "kind": "record",
+   "name": "Probe",
+   "x": 0,
+   "y": 5000,
+   "description": "A sensor.",
+   "fields": [
+    {
+     "name": "name",
+     "type": "str"
+    },
+    {
+     "name": "gain",
+     "type": "float"
+    },
+    {
+     "name": "channel",
+     "type": "index"
+    },
+    {
+     "name": "mode",
+     "type": "Mode"
+    },
+    {
+     "name": "trace",
+     "type": "array[float, 1]"
+    },
+    {
+     "name": "tags",
+     "type": "list[str]"
+    },
+    {
+     "name": "table",
+     "type": "dict[str, index]"
+    },
+    {
+     "name": "window",
+     "type": "tuple[index, float]"
+    },
+    {
+     "name": "note",
+     "type": "Optional[str]"
+    },
+    {
+     "name": "flags",
+     "type": "set[int]"
+    }
+   ]
+  },
+  {
+   "id": "t_mode",
+   "kind": "enum",
+   "name": "Mode",
+   "x": 280,
+   "y": 5000,
+   "values": [
+    "idle",
+    "busy"
+   ]
+  },
+  {
+   "id": "t_signal",
+   "kind": "abstract",
+   "name": "Signal",
+   "x": 560,
+   "y": 5000,
+   "description": "Any signal."
+  },
+  {
+   "id": "t_tone",
+   "kind": "record",
+   "name": "Tone",
+   "x": 840,
+   "y": 5000,
+   "super": "Signal",
+   "fields": [
+    {
+     "name": "hz",
+     "type": "float"
+    }
+   ]
+  },
+  {
+   "id": "t_chirp",
+   "kind": "record",
+   "name": "Chirp",
+   "x": 1120,
+   "y": 5000,
+   "super": "Signal",
+   "mutable": true,
+   "fields": [
+    {
+     "name": "rate",
+     "type": "float"
+    },
+    {
+     "name": "probes",
+     "type": "list[Probe]"
+    }
+   ]
+  },
+  {
+   "id": "t_bank",
+   "kind": "alias",
+   "name": "Bank",
+   "x": 1400,
+   "y": 5000,
+   "target": "list[Probe]"
+  },
+  {
+   "id": "t_blank",
+   "kind": "record",
+   "name": "Blank",
+   "x": 1680,
+   "y": 5000,
+   "fields": []
+  }
+ ],
+ "boxes": [
+  {
+   "id": "b_kernel",
+   "kind": "module",
+   "name": "Kernels",
+   "x": 3900,
+   "y": 0,
+   "w": 800,
+   "h": 900
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_read",
+   "name": "read_probe",
+   "description": "Read one probe.",
+   "file": "acquire.jl",
+   "lang": "julia",
+   "x": 0,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_read_i_name",
+       "name": "name",
+       "type": "str"
+      },
+      {
+       "id": "n_read_i_at",
+       "name": "at",
+       "type": "index"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_read_o_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_read_o_mode",
+       "name": "mode",
+       "type": "Mode"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_calib"
+      },
+      {
+       "node": "n_every"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_read_s1",
+       "kind": "call",
+       "call": "n_calib",
+       "args": {
+        "probe": "name",
+        "gain": "2.0"
+       },
+       "out": "p"
+      },
+      {
+       "id": "n_read_s2",
+       "kind": "call",
+       "call": "n_every",
+       "args": {
+        "probe": "p",
+        "at": "at"
+       },
+       "out": "r"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_calib",
+   "name": "calibrate",
+   "description": "Calibrate \"it\" for $5.",
+   "file": "dsp.py",
+   "lang": "python",
+   "x": 400,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_calib_i_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_calib_i_gain",
+       "name": "gain",
+       "type": "float",
+       "default": "2.5"
+      },
+      {
+       "id": "n_calib_i_label",
+       "name": "label",
+       "type": "str",
+       "default": "\"k\""
+      },
+      {
+       "id": "n_calib_i_fill",
+       "name": "fill",
+       "type": "list[float]",
+       "default": "[]"
+      },
+      {
+       "id": "n_calib_i_strict",
+       "name": "strict",
+       "type": "bool",
+       "default": "True",
+       "kw": true
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_calib_o_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_calib_o_offset",
+       "name": "offset",
+       "type": "index"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_helper"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_calib_s1",
+       "kind": "call",
+       "call": "n_helper",
+       "args": {
+        "bank": "b"
+       },
+       "out": "h"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_every",
+   "name": "everything",
+   "description": "Every type across.",
+   "file": "dsp.py",
+   "lang": "python",
+   "x": 800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_every_i_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_every_i_mode",
+       "name": "mode",
+       "type": "Mode"
+      },
+      {
+       "id": "n_every_i_signal",
+       "name": "signal",
+       "type": "Signal"
+      },
+      {
+       "id": "n_every_i_bank",
+       "name": "bank",
+       "type": "Bank"
+      },
+      {
+       "id": "n_every_i_at",
+       "name": "at",
+       "type": "index"
+      },
+      {
+       "id": "n_every_i_trace",
+       "name": "trace",
+       "type": "array[float, 1]"
+      },
+      {
+       "id": "n_every_i_names",
+       "name": "names",
+       "type": "list[str]"
+      },
+      {
+       "id": "n_every_i_seen",
+       "name": "seen",
+       "type": "set[index]"
+      },
+      {
+       "id": "n_every_i_table",
+       "name": "table",
+       "type": "dict[str, Probe]"
+      },
+      {
+       "id": "n_every_i_span",
+       "name": "span",
+       "type": "tuple[index, str]"
+      },
+      {
+       "id": "n_every_i_maybe",
+       "name": "maybe",
+       "type": "Optional[Probe]"
+      },
+      {
+       "id": "n_every_i_flag",
+       "name": "flag",
+       "type": "bool"
+      },
+      {
+       "id": "n_every_i_x",
+       "name": "x",
+       "type": "float"
+      },
+      {
+       "id": "n_every_i_z",
+       "name": "z",
+       "type": "complex"
+      },
+      {
+       "id": "n_every_i_k",
+       "name": "k",
+       "type": "int"
+      },
+      {
+       "id": "n_every_i_any",
+       "name": "any",
+       "type": "Any"
+      },
+      {
+       "id": "n_every_i_empty",
+       "name": "empty",
+       "type": "Blank"
+      },
+      {
+       "id": "n_every_i_odd",
+       "name": "odd",
+       "type": "int | str"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_every_o_out_probe",
+       "name": "out_probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_every_o_out_mode",
+       "name": "out_mode",
+       "type": "Mode"
+      },
+      {
+       "id": "n_every_o_out_signal",
+       "name": "out_signal",
+       "type": "Signal"
+      },
+      {
+       "id": "n_every_o_out_bank",
+       "name": "out_bank",
+       "type": "Bank"
+      },
+      {
+       "id": "n_every_o_out_at",
+       "name": "out_at",
+       "type": "index"
+      },
+      {
+       "id": "n_every_o_out_trace",
+       "name": "out_trace",
+       "type": "array[float, 1]"
+      },
+      {
+       "id": "n_every_o_out_names",
+       "name": "out_names",
+       "type": "list[str]"
+      },
+      {
+       "id": "n_every_o_out_seen",
+       "name": "out_seen",
+       "type": "set[index]"
+      },
+      {
+       "id": "n_every_o_out_table",
+       "name": "out_table",
+       "type": "dict[str, Probe]"
+      },
+      {
+       "id": "n_every_o_out_span",
+       "name": "out_span",
+       "type": "tuple[index, str]"
+      },
+      {
+       "id": "n_every_o_out_maybe",
+       "name": "out_maybe",
+       "type": "Optional[Probe]"
+      },
+      {
+       "id": "n_every_o_out_flag",
+       "name": "out_flag",
+       "type": "bool"
+      },
+      {
+       "id": "n_every_o_out_x",
+       "name": "out_x",
+       "type": "float"
+      },
+      {
+       "id": "n_every_o_out_z",
+       "name": "out_z",
+       "type": "complex"
+      },
+      {
+       "id": "n_every_o_out_k",
+       "name": "out_k",
+       "type": "int"
+      },
+      {
+       "id": "n_every_o_out_any",
+       "name": "out_any",
+       "type": "Any"
+      },
+      {
+       "id": "n_every_o_out_empty",
+       "name": "out_empty",
+       "type": "Blank"
+      },
+      {
+       "id": "n_every_o_out_odd",
+       "name": "out_odd",
+       "type": "int | str"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_store",
+   "name": "store",
+   "description": "Store a probe.",
+   "file": "acquire.jl",
+   "lang": "julia",
+   "x": 1200,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_store_i_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_store_i_offset",
+       "name": "offset",
+       "type": "index"
+      },
+      {
+       "id": "n_store_i_mode",
+       "name": "mode",
+       "type": "Mode"
+      }
+     ],
+     "outputs": [],
+     "calls": [
+      {
+       "node": "n_twice"
+      },
+      {
+       "node": "n_ping"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_helper",
+   "name": "helper",
+   "description": "Back into the main language.",
+   "file": "util.jl",
+   "lang": "julia",
+   "x": 1600,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_helper_i_bank",
+       "name": "bank",
+       "type": "Bank"
+      },
+      {
+       "id": "n_helper_i_scale",
+       "name": "scale",
+       "type": "float",
+       "default": "nothing",
+       "kw": true
+      },
+      {
+       "id": "n_helper_i_more",
+       "name": "more",
+       "type": "int",
+       "star": "*"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_helper_o_signal",
+       "name": "signal",
+       "type": "Signal"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_twice",
+   "name": "transform",
+   "description": "Two methods.",
+   "file": "xform.py",
+   "lang": "python",
+   "x": 2000,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_twice1_i_s",
+       "name": "s",
+       "type": "Tone"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_twice1_o_t",
+       "name": "t",
+       "type": "Tone"
+      }
+     ],
+     "description": "Transform a tone."
+    },
+    {
+     "id": "m2",
+     "inputs": [
+      {
+       "id": "n_twice2_i_s",
+       "name": "s",
+       "type": "Chirp"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_twice2_o_t",
+       "name": "t",
+       "type": "Chirp"
+      }
+     ],
+     "description": "Transform a chirp."
+    }
+   ]
+  },
+  {
+   "id": "n_ping",
+   "name": "reset",
+   "description": "No inputs, no outputs.",
+   "file": "xform.py",
+   "lang": "python",
+   "x": 2400,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": []
+    }
+   ]
+  },
+  {
+   "id": "n_note",
+   "name": "annotate",
+   "description": "Wired back.",
+   "file": "xform.py",
+   "lang": "python",
+   "x": 2800,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_note_i_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_note_i_rest",
+       "name": "rest",
+       "type": "str",
+       "star": "*"
+      },
+      {
+       "id": "n_note_i_opts",
+       "name": "opts",
+       "type": "Any",
+       "star": "**"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_note_o_probe",
+       "name": "probe",
+       "type": "Probe"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_done",
+   "name": "finish",
+   "description": "Finish.",
+   "file": "acquire.jl",
+   "lang": "julia",
+   "x": 3200,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_done_i_probe",
+       "name": "probe",
+       "type": "Probe"
+      },
+      {
+       "id": "n_done_i_signal",
+       "name": "signal",
+       "type": "Signal"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_done_o_ok",
+       "name": "ok",
+       "type": "bool"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_kern",
+   "name": "kernel",
+   "description": "Inside a module.",
+   "file": "kernels.jl",
+   "lang": "julia",
+   "x": 4000,
+   "y": 100,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_kern_i_x",
+       "name": "x",
+       "type": "list[float]"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_kern_o_y",
+       "name": "y",
+       "type": "list[float]"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_every"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_1",
+   "from": {
+    "node": "n_read",
+    "port": "n_read_o_probe"
+   },
+   "to": {
+    "node": "n_calib",
+    "port": "n_calib_i_probe"
+   }
+  },
+  {
+   "id": "e_2",
+   "from": {
+    "node": "n_calib",
+    "port": "n_calib_o_probe"
+   },
+   "to": {
+    "node": "n_store",
+    "port": "n_store_i_probe"
+   }
+  },
+  {
+   "id": "e_3",
+   "from": {
+    "node": "n_calib",
+    "port": "n_calib_o_offset"
+   },
+   "to": {
+    "node": "n_store",
+    "port": "n_store_i_offset"
+   }
+  },
+  {
+   "id": "e_4",
+   "from": {
+    "node": "n_read",
+    "port": "n_read_o_mode"
+   },
+   "to": {
+    "node": "n_store",
+    "port": "n_store_i_mode"
+   }
+  },
+  {
+   "id": "e_5",
+   "from": {
+    "node": "n_calib",
+    "port": "n_calib_o_probe"
+   },
+   "to": {
+    "node": "n_note",
+    "port": "n_note_i_probe"
+   }
+  },
+  {
+   "id": "e_6",
+   "from": {
+    "node": "n_note",
+    "port": "n_note_o_probe"
+   },
+   "to": {
+    "node": "n_done",
+    "port": "n_done_i_probe"
+   }
+  },
+  {
+   "id": "e_7",
+   "from": {
+    "node": "n_helper",
+    "port": "n_helper_o_signal"
+   },
+   "to": {
+    "node": "n_done",
+    "port": "n_done_i_signal"
+   }
+  }
+ ]
+}

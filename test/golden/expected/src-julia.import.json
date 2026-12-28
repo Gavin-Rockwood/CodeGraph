@@ -1,0 +1,1179 @@
+{
+ "warnings": [],
+ "graph": {
+  "format": "code-graph",
+  "version": 2,
+  "uuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+  "name": "Tides",
+  "language": "julia",
+  "description": "",
+  "imports": {
+   "python": "",
+   "julia": ""
+  },
+  "externals": [],
+  "types": [
+   {
+    "id": "ID1",
+    "kind": "abstract",
+    "name": "Forcing",
+    "lang": "julia",
+    "file": "types.jl",
+    "description": "Anything that moves the water.",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [],
+    "target": "Any",
+    "mutable": false,
+    "decorators": null,
+    "x": 0,
+    "y": 822
+   },
+   {
+    "id": "ID2",
+    "kind": "record",
+    "name": "Constituent",
+    "lang": "julia",
+    "file": "types.jl",
+    "description": "One harmonic constituent.",
+    "params": [
+     "T<:Real"
+    ],
+    "super": "Forcing",
+    "fields": [
+     {
+      "name": "name",
+      "type": "str",
+      "default": ""
+     },
+     {
+      "name": "speed",
+      "type": "T",
+      "default": ""
+     },
+     {
+      "name": "amplitude",
+      "type": "T",
+      "default": ""
+     },
+     {
+      "name": "phase",
+      "type": "T",
+      "default": ""
+     }
+    ],
+    "values": [],
+    "target": "Any",
+    "mutable": false,
+    "decorators": null,
+    "x": 274,
+    "y": 822
+   },
+   {
+    "id": "ID3",
+    "kind": "record",
+    "name": "Station",
+    "lang": "julia",
+    "file": "types.jl",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [
+     {
+      "name": "name",
+      "type": "str",
+      "default": "\"unnamed\""
+     },
+     {
+      "name": "datum",
+      "type": "float",
+      "default": "0.0"
+     },
+     {
+      "name": "constituents",
+      "type": "list[Constituent[float]]",
+      "default": "Constituent{Float64}[]"
+     },
+     {
+      "name": "cache",
+      "type": "dict[float, float]",
+      "default": "Dict{Float64, Float64}()"
+     }
+    ],
+    "values": [],
+    "target": "Any",
+    "mutable": true,
+    "decorators": [
+     "Base.var\"@kwdef\""
+    ],
+    "x": 548,
+    "y": 822
+   },
+   {
+    "id": "ID4",
+    "kind": "enum",
+    "name": "Unit",
+    "lang": "julia",
+    "file": "types.jl",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [
+     "meters",
+     "feet"
+    ],
+    "target": "Any",
+    "mutable": false,
+    "decorators": null,
+    "x": 822,
+    "y": 822
+   },
+   {
+    "id": "ID5",
+    "kind": "alias",
+    "name": "Series",
+    "lang": "julia",
+    "file": "types.jl",
+    "description": "",
+    "params": [],
+    "super": "",
+    "fields": [],
+    "values": [],
+    "target": "list[float]",
+    "mutable": false,
+    "decorators": null,
+    "x": 1096,
+    "y": 822
+   }
+  ],
+  "boxes": [
+   {
+    "id": "ID6",
+    "kind": "module",
+    "name": "Harmonics",
+    "description": "",
+    "lang": "julia",
+    "file": "",
+    "super": "",
+    "params": [],
+    "fields": [],
+    "decorators": null,
+    "parent": null,
+    "x": 650,
+    "y": 0,
+    "w": 350,
+    "h": 460
+   }
+  ],
+  "nodes": [
+   {
+    "id": "ID7",
+    "kind": "function",
+    "name": "height",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "height(c, t)\n\nWater height from one constituent at time `t` in hours.",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID8",
+        "name": "c",
+        "type": "Constituent",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID9",
+        "name": "t",
+        "type": "Real",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID10",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID11",
+        "kind": "step",
+        "text": "c.amplitude * cosd(c.speed * t - c.phase)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     },
+     {
+      "id": "m2",
+      "description": "height(s, t)\n\nTotal water height at a station.",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID12",
+        "name": "s",
+        "type": "Station",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID13",
+        "name": "t",
+        "type": "Real",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID14",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID15",
+        "kind": "step",
+        "text": "total = s.datum",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID16",
+        "kind": "for",
+        "text": "c in s.constituents",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID17",
+          "kind": "step",
+          "text": "total += height(c, t)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID18",
+        "kind": "return",
+        "text": "total",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 0
+   },
+   {
+    "id": "ID19",
+    "kind": "function",
+    "name": "clamp01",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "",
+    "decorators": [
+     "inline"
+    ],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID20",
+        "name": "x",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID21",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID22",
+        "kind": "step",
+        "text": "max(0.0, min(1.0, x))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 288
+   },
+   {
+    "id": "ID23",
+    "kind": "function",
+    "name": "predict!",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [
+       "T<:Real"
+      ],
+      "inputs": [
+       {
+        "id": "ID24",
+        "name": "out",
+        "type": "Series",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID25",
+        "name": "s",
+        "type": "Station",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID26",
+        "name": "times",
+        "type": "AbstractVector[T]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID27",
+        "name": "unit",
+        "type": "Unit",
+        "default": "meters",
+        "kw": true,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID28",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID7"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID29",
+        "kind": "step",
+        "text": "@assert",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID30",
+        "kind": "for",
+        "text": "(i, t) in enumerate(times)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID31",
+          "kind": "step",
+          "text": "out[i] = height(s, t)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID32",
+        "kind": "if",
+        "text": "unit == feet",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID33",
+          "kind": "step",
+          "text": "out .*= 3.28084",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID34",
+        "kind": "step",
+        "text": "out",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 394
+   },
+   {
+    "id": "ID35",
+    "kind": "function",
+    "name": "fit",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "Least squares fit of amplitudes.",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID36",
+        "name": "times",
+        "type": "Series",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID37",
+        "name": "heights",
+        "type": "Series",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID38",
+        "name": "speeds",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": "*"
+       },
+       {
+        "id": "ID39",
+        "name": "datum",
+        "type": "Any",
+        "default": "0.0",
+        "kw": true,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID40",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [
+       "ArgumentError"
+      ],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID45"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID41",
+        "kind": "step",
+        "text": "isempty(speeds) && throw(ArgumentError(\"no speeds\"))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID42",
+        "kind": "call",
+        "text": "",
+        "out": "A",
+        "call": "ID45",
+        "args": {
+         "times": "times",
+         "speeds": "speeds"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID43",
+        "kind": "step",
+        "text": "x = A \\ (heights .- datum)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID44",
+        "kind": "return",
+        "text": "(x, norm(A * x .- heights))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 0,
+    "y": 572
+   },
+   {
+    "id": "ID45",
+    "kind": "function",
+    "name": "design",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID46",
+        "name": "times",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID47",
+        "name": "speeds",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID48",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID49",
+        "kind": "step",
+        "text": "n = length(times)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID50",
+        "kind": "step",
+        "text": "A = zeros(n, 2 * length(speeds))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID51",
+        "kind": "for",
+        "text": "(j, w) in enumerate(speeds)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID52",
+          "kind": "step",
+          "text": "A[:, 2j - 1] = cosd.(w .* times)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         },
+         {
+          "id": "ID53",
+          "kind": "step",
+          "text": "A[:, 2j] = sind.(w .* times)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID54",
+        "kind": "step",
+        "text": "A",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 320,
+    "y": 0
+   },
+   {
+    "id": "ID55",
+    "kind": "function",
+    "name": "highest",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID56",
+        "name": "s",
+        "type": "Station",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID57",
+        "name": "times",
+        "type": "Series",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID58",
+        "name": "kwargs",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": "**"
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID59",
+        "name": "result",
+        "type": "float",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID23"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID60",
+        "kind": "step",
+        "text": "out = similar(times)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID61",
+        "kind": "call",
+        "text": "",
+        "out": "",
+        "call": "ID23",
+        "args": {
+         "out": "out",
+         "s": "s",
+         "times": "times"
+        },
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID62",
+        "kind": "step",
+        "text": "maximum(out)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 320,
+    "y": 130
+   },
+   {
+    "id": "ID63",
+    "kind": "function",
+    "name": "Base.length",
+    "lang": "julia",
+    "file": "core.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID64",
+        "name": "s",
+        "type": "Station",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID65",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID66",
+        "kind": "step",
+        "text": "length(s.constituents)",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": null,
+    "x": 320,
+    "y": 284
+   },
+   {
+    "id": "ID67",
+    "kind": "function",
+    "name": "amplitude",
+    "lang": "julia",
+    "file": "sub/harmonics.jl",
+    "description": "Amplitude and phase from the two fitted components.",
+    "decorators": [],
+    "async": false,
+    "exported": true,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [
+       "T<:AbstractFloat"
+      ],
+      "inputs": [
+       {
+        "id": "ID68",
+        "name": "a",
+        "type": "T",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID69",
+        "name": "b",
+        "type": "T",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID70",
+        "name": "out1",
+        "type": "T",
+        "default": "",
+        "kw": false,
+        "star": ""
+       },
+       {
+        "id": "ID71",
+        "name": "out2",
+        "type": "T",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID72",
+        "kind": "step",
+        "text": "(hypot(a, b), atand(b, a))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     },
+     {
+      "id": "m2",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID73",
+        "name": "c",
+        "type": "Constituent",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID74",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [],
+      "outline": [
+       {
+        "id": "ID75",
+        "kind": "step",
+        "text": "c.amplitude",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID6",
+    "x": 680,
+    "y": 50
+   },
+   {
+    "id": "ID76",
+    "kind": "function",
+    "name": "strongest",
+    "lang": "julia",
+    "file": "sub/harmonics.jl",
+    "description": "",
+    "decorators": [],
+    "async": false,
+    "exported": false,
+    "methods": [
+     {
+      "id": "m1",
+      "description": "",
+      "params": [],
+      "inputs": [
+       {
+        "id": "ID77",
+        "name": "list",
+        "type": "list[<:Constituent]",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "outputs": [
+       {
+        "id": "ID78",
+        "name": "result",
+        "type": "Any",
+        "default": "",
+        "kw": false,
+        "star": ""
+       }
+      ],
+      "errors": [],
+      "tests": [],
+      "calls": [
+       {
+        "node": "ID67"
+       }
+      ],
+      "outline": [
+       {
+        "id": "ID79",
+        "kind": "step",
+        "text": "best = nothing",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       },
+       {
+        "id": "ID80",
+        "kind": "while",
+        "text": "!(isempty(list))",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [
+         {
+          "id": "ID81",
+          "kind": "step",
+          "text": "c = pop!(list)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [],
+          "orelse": []
+         },
+         {
+          "id": "ID82",
+          "kind": "if",
+          "text": "best === nothing || amplitude(c) > amplitude(best)",
+          "out": "",
+          "call": "",
+          "args": {},
+          "body": [
+           {
+            "id": "ID83",
+            "kind": "step",
+            "text": "best = c",
+            "out": "",
+            "call": "",
+            "args": {},
+            "body": [],
+            "orelse": []
+           }
+          ],
+          "orelse": []
+         }
+        ],
+        "orelse": []
+       },
+       {
+        "id": "ID84",
+        "kind": "return",
+        "text": "best",
+        "out": "",
+        "call": "",
+        "args": {},
+        "body": [],
+        "orelse": []
+       }
+      ],
+      "file": "",
+      "status": "implemented"
+     }
+    ],
+    "parent": "ID6",
+    "x": 680,
+    "y": 314
+   }
+  ],
+  "edges": [],
+  "proposals": [],
+  "baseline": null,
+  "packages": {
+   "python": null,
+   "julia": "Tides",
+   "pydir": "",
+   "imported": true,
+   "known": []
+  }
+ },
+ "check": {
+  "errors": [],
+  "notes": [],
+  "status": {
+   "ID7/m1": "implemented",
+   "ID7/m2": "implemented",
+   "ID19/m1": "implemented",
+   "ID23/m1": "implemented",
+   "ID35/m1": "implemented",
+   "ID45/m1": "implemented",
+   "ID55/m1": "implemented",
+   "ID63/m1": "implemented",
+   "ID67/m1": "implemented",
+   "ID67/m2": "implemented",
+   "ID76/m1": "implemented"
+  },
+  "done": 11,
+  "total": 11
+ }
+}

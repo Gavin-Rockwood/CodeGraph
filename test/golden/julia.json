@@ -1,0 +1,944 @@
+{
+ "format": "code-graph",
+ "version": 2,
+ "uuid": "11111111-2222-4333-8444-555555555555",
+ "name": "Signal bench",
+ "language": "julia",
+ "description": "Filter signals. Costs $5, a \\ slash, \"quotes\" and \"\"\"triple\"\"\".",
+ "imports": {
+  "julia": "using LinearAlgebra\nusing Statistics: mean",
+  "python": ""
+ },
+ "externals": [
+  "Unitful"
+ ],
+ "types": [
+  {
+   "id": "t_wave",
+   "kind": "abstract",
+   "name": "Wave",
+   "x": 0,
+   "y": 5000,
+   "description": "Any waveform."
+  },
+  {
+   "id": "t_periodic",
+   "kind": "abstract",
+   "name": "Periodic",
+   "x": 280,
+   "y": 5000,
+   "super": "Wave",
+   "params": [
+    "T<:Real"
+   ]
+  },
+  {
+   "id": "t_sine",
+   "kind": "record",
+   "name": "Sine",
+   "x": 560,
+   "y": 5000,
+   "super": "Periodic{T}",
+   "params": [
+    "T<:Real"
+   ],
+   "fields": [
+    {
+     "name": "freq",
+     "type": "T"
+    },
+    {
+     "name": "phase",
+     "type": "T"
+    }
+   ],
+   "description": "A $ine wave."
+  },
+  {
+   "id": "t_noise",
+   "kind": "record",
+   "name": "Noise",
+   "x": 840,
+   "y": 5000,
+   "super": "Wave",
+   "mutable": true,
+   "fields": [
+    {
+     "name": "level",
+     "type": "float",
+     "default": "0.5"
+    },
+    {
+     "name": "history",
+     "type": "list[float]",
+     "default": "[]"
+    },
+    {
+     "name": "meta",
+     "type": "dict[str, int]",
+     "default": "Dict{String,Int}()"
+    },
+    {
+     "name": "seed",
+     "type": "int",
+     "default": "1"
+    }
+   ]
+  },
+  {
+   "id": "t_mode",
+   "kind": "enum",
+   "name": "Mode",
+   "x": 1120,
+   "y": 5000,
+   "values": [
+    "lowpass",
+    "highpass"
+   ]
+  },
+  {
+   "id": "t_samples",
+   "kind": "alias",
+   "name": "Samples",
+   "x": 1400,
+   "y": 5000,
+   "target": "array[float, 1]",
+   "description": "Sample values."
+  },
+  {
+   "id": "t_pairs",
+   "kind": "alias",
+   "name": "Lookup",
+   "x": 1680,
+   "y": 5000,
+   "params": [
+    "K"
+   ],
+   "target": "dict[K, int]"
+  },
+  {
+   "id": "t_dec",
+   "kind": "record",
+   "name": "Window",
+   "x": 1960,
+   "y": 5000,
+   "file": "windows.jl",
+   "decorators": [
+    "Base.kwdef"
+   ],
+   "fields": [
+    {
+     "name": "size",
+     "type": "int",
+     "default": "8"
+    },
+    {
+     "name": "shape",
+     "type": "str",
+     "default": "\"hann\""
+    },
+    {
+     "name": "fn",
+     "type": "Callable"
+    },
+    {
+     "name": "t",
+     "type": "tuple[int, float]"
+    },
+    {
+     "name": "s",
+     "type": "set[str]"
+    },
+    {
+     "name": "u",
+     "type": "int | str"
+    },
+    {
+     "name": "o",
+     "type": "Optional[Sine[float]]"
+    },
+    {
+     "name": "raw",
+     "type": "`NTuple{3,Int}`"
+    },
+    {
+     "name": "i",
+     "type": "index"
+    },
+    {
+     "name": "c",
+     "type": "complex"
+    },
+    {
+     "name": "b",
+     "type": "bytes"
+    },
+    {
+     "name": "m",
+     "type": "array[int, 2]"
+    },
+    {
+     "name": "n",
+     "type": "array"
+    },
+    {
+     "name": "any",
+     "type": "Any"
+    },
+    {
+     "name": "v",
+     "type": "list[<:Real]"
+    },
+    {
+     "name": "nm",
+     "type": "np.ndarray"
+    }
+   ]
+  }
+ ],
+ "boxes": [
+  {
+   "id": "b_dsp",
+   "kind": "module",
+   "name": "DSP",
+   "x": 0,
+   "y": 0,
+   "w": 1400,
+   "h": 1800
+  },
+  {
+   "id": "b_filt",
+   "kind": "module",
+   "name": "Filters",
+   "x": 700,
+   "y": 0,
+   "w": 650,
+   "h": 900
+  },
+  {
+   "id": "b_ring",
+   "kind": "class",
+   "name": "Ring",
+   "x": 1600,
+   "y": 0,
+   "w": 420,
+   "h": 900,
+   "lang": "julia",
+   "file": "ring.jl",
+   "params": [
+    "T"
+   ],
+   "fields": [
+    {
+     "name": "data",
+     "type": "list[T]"
+    },
+    {
+     "name": "head",
+     "type": "index"
+    }
+   ],
+   "description": "Ring buffer."
+  },
+  {
+   "id": "b_an",
+   "kind": "group",
+   "name": "Analysis",
+   "x": 2200,
+   "y": 0,
+   "w": 800,
+   "h": 1200,
+   "description": "Numbers about signals."
+  }
+ ],
+ "nodes": [
+  {
+   "id": "n_gen",
+   "name": "generate",
+   "description": "Sample a wave.",
+   "file": "generate.jl",
+   "exported": true,
+   "x": 3200,
+   "y": 0,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_gen1_i_w",
+       "name": "w",
+       "type": "Sine[T]"
+      },
+      {
+       "id": "n_gen1_i_n",
+       "name": "n",
+       "type": "int",
+       "default": "64"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_gen1_o_x",
+       "name": "x",
+       "type": "Samples"
+      }
+     ],
+     "description": "Sample a sine.",
+     "params": [
+      "T<:Real"
+     ],
+     "errors": [
+      "ValueError",
+      "BadWave"
+     ],
+     "tests": [
+      "length is $n exactly",
+      "a \"zero\" freq is flat"
+     ]
+    },
+    {
+     "id": "m2",
+     "inputs": [
+      {
+       "id": "n_gen2_i_w",
+       "name": "w",
+       "type": "Noise"
+      },
+      {
+       "id": "n_gen2_i_n",
+       "name": "n",
+       "type": "int",
+       "default": "64"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_gen2_o_x",
+       "name": "x",
+       "type": "Samples"
+      }
+     ],
+     "description": "Sample noise.",
+     "file": "noise.jl",
+     "errors": [
+      "RuntimeError"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_smooth",
+   "name": "smooth!",
+   "description": "Smooth in place.",
+   "file": "filters.jl",
+   "decorators": [
+    "inline"
+   ],
+   "x": 725,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_smooth_i_x",
+       "name": "x",
+       "type": "Samples"
+      },
+      {
+       "id": "n_smooth_i_width",
+       "name": "width",
+       "type": "int",
+       "default": "3",
+       "kw": true
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_smooth_o_x",
+       "name": "x",
+       "type": "Samples"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_smooth_s1",
+       "text": "slide a window of width"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_apply",
+   "name": "apply_filter",
+   "description": "Apply one filter.",
+   "file": "filters.jl",
+   "x": 725,
+   "y": 300,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_apply_i_x",
+       "name": "x",
+       "type": "Samples"
+      },
+      {
+       "id": "n_apply_i_mode",
+       "name": "mode",
+       "type": "Mode"
+      },
+      {
+       "id": "n_apply_i_extra",
+       "name": "extra",
+       "type": "float",
+       "star": "*"
+      },
+      {
+       "id": "n_apply_i_cut",
+       "name": "cut",
+       "type": "float",
+       "kw": true
+      },
+      {
+       "id": "n_apply_i_opts",
+       "name": "opts",
+       "type": "Any",
+       "star": "**"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_apply_o_y",
+       "name": "y",
+       "type": "Samples"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_smooth"
+      },
+      {
+       "node": "n_norm"
+      },
+      {
+       "node": "n_rms"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_apply_s1",
+       "kind": "if",
+       "text": "if mode == lowpass",
+       "body": [
+        {
+         "id": "n_apply_s2",
+         "kind": "call",
+         "call": "n_smooth",
+         "args": {
+          "x": "x",
+          "width": "5"
+         },
+         "out": "y"
+        }
+       ],
+       "orelse": [
+        {
+         "id": "n_apply_s3",
+         "kind": "for",
+         "text": "for i in eachindex(x)",
+         "body": [
+          {
+           "id": "n_apply_s4",
+           "text": "subtract the mean"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "n_apply_s5",
+       "kind": "while",
+       "text": "not converged",
+       "body": [
+        {
+         "id": "n_apply_s6",
+         "kind": "call",
+         "call": "n_norm",
+         "args": {
+          "x": "y"
+         },
+         "out": "y"
+        },
+        {
+         "id": "n_apply_s7",
+         "kind": "call",
+         "call": "n_rms",
+         "args": {
+          "x": "y"
+         },
+         "out": "r"
+        }
+       ]
+      },
+      {
+       "id": "n_apply_s8",
+       "kind": "return",
+       "text": "y"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_norm",
+   "name": "normalize_peak",
+   "description": "Scale to one.",
+   "file": "dsp.jl",
+   "x": 25,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_norm_i_x",
+       "name": "x",
+       "type": "Samples"
+      },
+      {
+       "id": "n_norm_i_peak",
+       "name": "peak",
+       "type": "float",
+       "default": "1.0"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_norm_o_y",
+       "name": "y",
+       "type": "Samples"
+      }
+     ],
+     "calls": [
+      {
+       "node": "n_rms"
+      },
+      {
+       "node": "n_smooth"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_norm_s1",
+       "kind": "call",
+       "call": "n_rms",
+       "args": {
+        "x": "x"
+       },
+       "out": "r"
+      },
+      {
+       "id": "n_norm_s2",
+       "kind": "call",
+       "call": "n_smooth",
+       "args": {
+        "x": "x"
+       },
+       "out": "x"
+      },
+      {
+       "id": "n_norm_s3",
+       "kind": "return",
+       "call": "n_norm",
+       "args": {
+        "x": "x"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_rms",
+   "name": "rms",
+   "description": "Root mean square.",
+   "file": "stats.jl",
+   "exported": true,
+   "x": 2225,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_rms_i_x",
+       "name": "x",
+       "type": "Samples"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_rms_o_r",
+       "name": "r",
+       "type": "float"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_both",
+   "name": "summary_of_the_whole_signal_with_statistics",
+   "description": "Many outputs, long signature.",
+   "file": "stats.jl",
+   "x": 2225,
+   "y": 250,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_both_i_samples",
+       "name": "samples",
+       "type": "list[T]"
+      },
+      {
+       "id": "n_both_i_labels",
+       "name": "labels",
+       "type": "dict[str, S]"
+      },
+      {
+       "id": "n_both_i_threshold",
+       "name": "threshold",
+       "type": "float",
+       "default": "0.5"
+      },
+      {
+       "id": "n_both_i_verbose",
+       "name": "verbose",
+       "type": "bool",
+       "kw": true,
+       "default": "false"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_both_o_lo",
+       "name": "lo",
+       "type": "T"
+      },
+      {
+       "id": "n_both_o_hi",
+       "name": "hi",
+       "type": "T"
+      },
+      {
+       "id": "n_both_o_note",
+       "name": "note",
+       "type": "str"
+      }
+     ],
+     "params": [
+      "T<:AbstractFloat",
+      "S"
+     ],
+     "errors": [
+      "KeyError",
+      "DivideError"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_report",
+   "name": "report",
+   "description": "Print the numbers.",
+   "file": "report.jl",
+   "x": 2225,
+   "y": 700,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_report_i_y",
+       "name": "y",
+       "type": "Samples"
+      },
+      {
+       "id": "n_report_i_r",
+       "name": "r",
+       "type": "float"
+      },
+      {
+       "id": "n_report_i_path",
+       "name": "path",
+       "type": "str"
+      }
+     ],
+     "outputs": [],
+     "calls": [
+      {
+       "node": "n_apply"
+      },
+      {
+       "node": "n_push"
+      }
+     ],
+     "outline": [
+      {
+       "id": "n_report_s1",
+       "kind": "call",
+       "call": "n_apply",
+       "args": {
+        "x": "y",
+        "mode": "lowpass",
+        "cut": "1.0"
+       },
+       "out": "z"
+      },
+      {
+       "id": "n_report_s2",
+       "kind": "call",
+       "call": "n_push",
+       "args": {
+        "self": "ring",
+        "value": "r"
+       }
+      },
+      {
+       "id": "n_report_s3",
+       "kind": "call",
+       "call": "n_gen",
+       "args": {
+        "w": "w",
+        "n": "2"
+       },
+       "out": "g"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_push",
+   "name": "push_value!",
+   "description": "Append a value.",
+   "file": "",
+   "x": 1625,
+   "y": 44,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_push_i_value",
+       "name": "value",
+       "type": "T"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_push_o_count",
+       "name": "count",
+       "type": "int"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_peek",
+   "name": "peek",
+   "description": "Look at the head.",
+   "file": "",
+   "x": 1625,
+   "y": 300,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [],
+     "outputs": [
+      {
+       "id": "n_peek_o_value",
+       "name": "value",
+       "type": "T"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_opts",
+   "name": "defaults_for",
+   "description": "Extra settings.",
+   "file": "generate.jl",
+   "x": 3200,
+   "y": 1300,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_opts_i_name",
+       "name": "name",
+       "type": "str"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_opts_o_gains",
+       "name": "gains",
+       "type": "float"
+      },
+      {
+       "id": "n_opts_o_opts",
+       "name": "opts",
+       "type": "Any"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_op",
+   "name": "+",
+   "description": "Add waves.",
+   "file": "generate.jl",
+   "x": 3200,
+   "y": 700,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_op_i_a",
+       "name": "a",
+       "type": "Noise"
+      },
+      {
+       "id": "n_op_i_b",
+       "name": "b",
+       "type": "Noise"
+      }
+     ],
+     "outputs": [
+      {
+       "id": "n_op_o_c",
+       "name": "c",
+       "type": "Noise"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "n_show",
+   "name": "Base.show",
+   "description": "Show a mode.",
+   "file": "generate.jl",
+   "x": 3200,
+   "y": 1000,
+   "methods": [
+    {
+     "id": "m1",
+     "inputs": [
+      {
+       "id": "n_show_i_io",
+       "name": "io",
+       "type": "Any"
+      },
+      {
+       "id": "n_show_i_m",
+       "name": "m",
+       "type": "Mode"
+      }
+     ],
+     "outputs": []
+    }
+   ]
+  }
+ ],
+ "edges": [
+  {
+   "id": "e_1",
+   "from": {
+    "node": "n_gen",
+    "port": "n_gen1_o_x"
+   },
+   "to": {
+    "node": "n_apply",
+    "port": "n_apply_i_x"
+   }
+  },
+  {
+   "id": "e_2",
+   "from": {
+    "node": "n_apply",
+    "port": "n_apply_o_y"
+   },
+   "to": {
+    "node": "n_rms",
+    "port": "n_rms_i_x"
+   }
+  },
+  {
+   "id": "e_3",
+   "from": {
+    "node": "n_apply",
+    "port": "n_apply_o_y"
+   },
+   "to": {
+    "node": "n_report",
+    "port": "n_report_i_y"
+   }
+  },
+  {
+   "id": "e_4",
+   "from": {
+    "node": "n_rms",
+    "port": "n_rms_o_r"
+   },
+   "to": {
+    "node": "n_report",
+    "port": "n_report_i_r"
+   }
+  },
+  {
+   "id": "e_5",
+   "from": {
+    "node": "n_rms",
+    "port": "n_rms_o_r"
+   },
+   "to": {
+    "node": "n_push",
+    "port": "n_push_i_value"
+   }
+  },
+  {
+   "id": "e_6",
+   "from": {
+    "node": "n_opts",
+    "port": "n_opts_o_gains"
+   },
+   "to": {
+    "node": "n_apply",
+    "port": "n_apply_i_extra"
+   }
+  },
+  {
+   "id": "e_7",
+   "from": {
+    "node": "n_opts",
+    "port": "n_opts_o_opts"
+   },
+   "to": {
+    "node": "n_apply",
+    "port": "n_apply_i_opts"
+   }
+  }
+ ]
+}

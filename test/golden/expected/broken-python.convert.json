@@ -1,0 +1,1078 @@
+{
+ "julia": {
+  "notes": [
+   "Outer: becomes a mutable struct with functions that take it as their first argument",
+   "Inner: becomes a mutable struct with functions that take it as their first argument",
+   "JuliaThing: becomes a mutable struct with functions that take it as their first argument"
+  ],
+  "graph": {
+   "format": "code-graph",
+   "version": 2,
+   "uuid": "",
+   "name": "Broken (Julia)",
+   "language": "julia",
+   "description": "",
+   "imports": {
+    "python": "",
+    "julia": ""
+   },
+   "externals": [],
+   "types": [
+    {
+     "id": "t_a",
+     "kind": "record",
+     "name": "float",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "lambda",
+       "type": "int",
+       "default": ""
+      },
+      {
+       "name": "lambda",
+       "type": "Missing",
+       "default": ""
+      },
+      {
+       "name": "bad",
+       "type": "list[int",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 0,
+     "y": 5000
+    },
+    {
+     "id": "t_b",
+     "kind": "record",
+     "name": "Dup",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "Dup",
+     "fields": [
+      {
+       "name": "end",
+       "type": "int[str]",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 280,
+     "y": 5000
+    },
+    {
+     "id": "t_c",
+     "kind": "enum",
+     "name": "Dup",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [
+      "None",
+      "a b",
+      "ok",
+      "ok"
+     ],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 560,
+     "y": 5000
+    },
+    {
+     "id": "t_d",
+     "kind": "enum",
+     "name": "Hollow",
+     "lang": "julia",
+     "file": "hollow.jl",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 840,
+     "y": 5000
+    },
+    {
+     "id": "t_e",
+     "kind": "alias",
+     "name": "Nope",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1120,
+     "y": 5000
+    },
+    {
+     "id": "t_f",
+     "kind": "record",
+     "name": "class",
+     "lang": "",
+     "file": "x.jl",
+     "description": "",
+     "params": [],
+     "super": "Ghost, Spirit",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1400,
+     "y": 5000
+    }
+   ],
+   "boxes": [
+    {
+     "id": "b_outer",
+     "kind": "class",
+     "name": "Outer",
+     "description": "",
+     "lang": "julia",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [
+      {
+       "name": "run",
+       "type": "int",
+       "default": ""
+      },
+      {
+       "name": "dict",
+       "type": "dict[int]",
+       "default": ""
+      }
+     ],
+     "decorators": null,
+     "parent": null,
+     "x": 0,
+     "y": 0,
+     "w": 1000,
+     "h": 900
+    },
+    {
+     "id": "b_inner",
+     "kind": "class",
+     "name": "Inner",
+     "description": "",
+     "lang": "julia",
+     "file": "inner.jl",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": "b_outer",
+     "x": 500,
+     "y": 100,
+     "w": 400,
+     "h": 600
+    },
+    {
+     "id": "b_mod",
+     "kind": "module",
+     "name": "bad name",
+     "description": "",
+     "lang": "julia",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 1200,
+     "y": 0,
+     "w": 800,
+     "h": 900
+    },
+    {
+     "id": "b_jl",
+     "kind": "class",
+     "name": "JuliaThing",
+     "description": "",
+     "lang": "julia",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 2100,
+     "y": 0,
+     "w": 500,
+     "h": 900
+    }
+   ],
+   "nodes": [
+    {
+     "id": "n_run",
+     "kind": "function",
+     "name": "run",
+     "lang": "julia",
+     "file": "",
+     "description": "",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_run_i_self",
+         "name": "self",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_run_i_end",
+         "name": "end",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_run_i_function",
+         "name": "function",
+         "type": "x[y]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_run_o_a",
+         "name": "a",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_run_o_a",
+         "name": "a",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [
+        "not a name"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_outer",
+     "x": 25,
+     "y": 44
+    },
+    {
+     "id": "n_in",
+     "kind": "function",
+     "name": "def",
+     "lang": "julia",
+     "file": "",
+     "description": "In a module.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_in_i_d",
+         "name": "d",
+         "type": "int",
+         "default": "1",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_in_i_e",
+         "name": "e",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_mod",
+     "x": 1300,
+     "y": 44
+    },
+    {
+     "id": "n_dup1",
+     "kind": "function",
+     "name": "twice",
+     "lang": "julia",
+     "file": "a.jl",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3000,
+     "y": 0
+    },
+    {
+     "id": "n_dup2",
+     "kind": "function",
+     "name": "twice",
+     "lang": "julia",
+     "file": "a.jl",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3400,
+     "y": 0
+    },
+    {
+     "id": "n_type",
+     "kind": "function",
+     "name": "Dup",
+     "lang": "julia",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3800,
+     "y": 0
+    },
+    {
+     "id": "n_over",
+     "kind": "function",
+     "name": "over",
+     "lang": "julia",
+     "file": "b.jl",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_over1_i_a",
+         "name": "a",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_over2_i_b",
+         "name": "b",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4200,
+     "y": 0
+    },
+    {
+     "id": "n_jm",
+     "kind": "function",
+     "name": "poke",
+     "lang": "julia",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_jm_i_n",
+         "name": "n",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_jl",
+     "x": 2125,
+     "y": 44
+    },
+    {
+     "id": "n_caller",
+     "kind": "function",
+     "name": "caller",
+     "lang": "julia",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_jm"
+        },
+        {
+         "node": "n_dup1"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_caller_s1",
+         "kind": "call",
+         "text": "",
+         "out": "",
+         "call": "n_dup1",
+         "args": {},
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_caller_s2",
+         "kind": "call",
+         "text": "",
+         "out": "",
+         "call": "n_in",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4600,
+     "y": 0
+    },
+    {
+     "id": "n_l1",
+     "kind": "function",
+     "name": "ping",
+     "lang": "julia",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_l1_i_a",
+         "name": "a",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_l1_o_b",
+         "name": "b",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 5000,
+     "y": 0
+    },
+    {
+     "id": "n_words",
+     "kind": "function",
+     "name": "keywords",
+     "lang": "julia",
+     "file": "w.jl",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_words_i_False",
+         "name": "False",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_None",
+         "name": "None",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_True",
+         "name": "True",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_and",
+         "name": "and",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_as",
+         "name": "as",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_assert",
+         "name": "assert",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_async",
+         "name": "async",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_await",
+         "name": "await",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_break",
+         "name": "break",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_class",
+         "name": "class",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_continue",
+         "name": "continue",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_def",
+         "name": "def",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_del",
+         "name": "del",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_elif",
+         "name": "elif",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_else",
+         "name": "else",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_except",
+         "name": "except",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_finally",
+         "name": "finally",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_for",
+         "name": "for",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_from",
+         "name": "from",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_global",
+         "name": "global",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_if",
+         "name": "if",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_import",
+         "name": "import",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_in",
+         "name": "in",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_is",
+         "name": "is",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_lambda",
+         "name": "lambda",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_nonlocal",
+         "name": "nonlocal",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_not",
+         "name": "not",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_or",
+         "name": "or",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_pass",
+         "name": "pass",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_raise",
+         "name": "raise",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_return",
+         "name": "return",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_try",
+         "name": "try",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_while",
+         "name": "while",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_with",
+         "name": "with",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_yield",
+         "name": "yield",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_self",
+         "name": "self",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_words_i_np",
+         "name": "np",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [
+        "Exception",
+        "ValueError",
+        "TypeError",
+        "KeyError",
+        "IndexError",
+        "RuntimeError",
+        "OSError",
+        "IOError",
+        "FileNotFoundError",
+        "TimeoutError",
+        "ConnectionError",
+        "NotImplementedError",
+        "ZeroDivisionError",
+        "ArithmeticError",
+        "OverflowError",
+        "PermissionError",
+        "LookupError",
+        "AttributeError",
+        "AssertionError",
+        "StopIteration",
+        "ImportError",
+        "Custom"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 5800,
+     "y": 0
+    },
+    {
+     "id": "n_l2",
+     "kind": "function",
+     "name": "pong",
+     "lang": "julia",
+     "file": "",
+     "description": "x",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_l2_i_a",
+         "name": "a",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_l2_o_b",
+         "name": "b",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 5400,
+     "y": 0
+    }
+   ],
+   "edges": [
+    {
+     "id": "e_1",
+     "from": {
+      "node": "n_l1",
+      "port": "n_l1_o_b"
+     },
+     "to": {
+      "node": "n_l2",
+      "port": "n_l2_i_a"
+     }
+    },
+    {
+     "id": "e_2",
+     "from": {
+      "node": "n_l2",
+      "port": "n_l2_o_b"
+     },
+     "to": {
+      "node": "n_l1",
+      "port": "n_l1_i_a"
+     }
+    },
+    {
+     "id": "e_3",
+     "from": {
+      "node": "n_l2",
+      "port": "n_l2_o_b"
+     },
+     "to": {
+      "node": "n_jm",
+      "port": "n_jm_i_n"
+     }
+    }
+   ],
+   "proposals": [],
+   "baseline": null,
+   "packages": null
+  }
+ }
+}

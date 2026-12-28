@@ -1,0 +1,1848 @@
+{
+ "julia": {
+  "notes": [
+   "from_path: dropped classmethod",
+   "valid_name: dropped staticmethod",
+   "size: dropped property",
+   "load_trees: dropped functools.cache",
+   "Store: becomes a mutable struct with functions that take it as their first argument",
+   "Store: inherits from Base, which Julia only allows if that is abstract",
+   "Cache: becomes a mutable struct with functions that take it as their first argument",
+   "Crate: becomes a mutable struct with functions that take it as their first argument",
+   "Crate: inherits from Woody, which Julia only allows if that is abstract",
+   "External types to replace: Path, Base"
+  ],
+  "graph": {
+   "format": "code-graph",
+   "version": 2,
+   "uuid": "",
+   "name": "Orchard kit (Julia)",
+   "language": "julia",
+   "description": "Track an orchard: \"trees\", paths like C:\\data and costs in $ per $kg. Uses \"\"\"triple\"\"\" quotes too \"",
+   "imports": {
+    "python": "from pathlib import Path\nimport logging",
+    "julia": ""
+   },
+   "externals": [
+    "Path",
+    "Base"
+   ],
+   "types": [
+    {
+     "id": "t_plant",
+     "kind": "abstract",
+     "name": "Plant",
+     "lang": "",
+     "file": "",
+     "description": "Anything that grows.",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 0,
+     "y": 5000
+    },
+    {
+     "id": "t_woody",
+     "kind": "abstract",
+     "name": "Woody",
+     "lang": "",
+     "file": "",
+     "description": "A plant with \"wood\".",
+     "params": [],
+     "super": "Plant",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 280,
+     "y": 5000
+    },
+    {
+     "id": "t_tree",
+     "kind": "record",
+     "name": "Tree",
+     "lang": "",
+     "file": "",
+     "description": "One tree.",
+     "params": [],
+     "super": "Woody",
+     "fields": [
+      {
+       "name": "species",
+       "type": "str",
+       "default": ""
+      },
+      {
+       "name": "height_m",
+       "type": "float",
+       "default": "1.5"
+      },
+      {
+       "name": "tags",
+       "type": "list[str]",
+       "default": "[]"
+      },
+      {
+       "name": "notes",
+       "type": "dict[str, str]",
+       "default": "{ }"
+      },
+      {
+       "name": "label",
+       "type": "str",
+       "default": "\"a\\\\b $c\""
+      },
+      {
+       "name": "kind",
+       "type": "Kind",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": true,
+     "decorators": null,
+     "x": 560,
+     "y": 5000
+    },
+    {
+     "id": "t_pair",
+     "kind": "record",
+     "name": "Pair",
+     "lang": "",
+     "file": "",
+     "description": "Two related values.",
+     "params": [
+      "T<:Real",
+      "U"
+     ],
+     "super": "",
+     "fields": [
+      {
+       "name": "left",
+       "type": "T",
+       "default": ""
+      },
+      {
+       "name": "right",
+       "type": "U",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 840,
+     "y": 5000
+    },
+    {
+     "id": "t_soil",
+     "kind": "record",
+     "name": "Soil",
+     "lang": "",
+     "file": "ground.jl",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "moisture",
+       "type": "array[float, 2]",
+       "default": ""
+      },
+      {
+       "name": "depths",
+       "type": "np.ndarray",
+       "default": ""
+      },
+      {
+       "name": "where",
+       "type": "Path",
+       "default": ""
+      },
+      {
+       "name": "cache",
+       "type": "`collections.deque[int]`",
+       "default": ""
+      },
+      {
+       "name": "hook",
+       "type": "Callable[[int], str]",
+       "default": ""
+      },
+      {
+       "name": "raw_hook",
+       "type": "Callable",
+       "default": ""
+      },
+      {
+       "name": "span",
+       "type": "tuple[int, str]",
+       "default": ""
+      },
+      {
+       "name": "seen",
+       "type": "set[int]",
+       "default": ""
+      },
+      {
+       "name": "maybe",
+       "type": "Optional[float]",
+       "default": ""
+      },
+      {
+       "name": "either",
+       "type": "int | str | None",
+       "default": ""
+      },
+      {
+       "name": "slot",
+       "type": "index",
+       "default": ""
+      },
+      {
+       "name": "any",
+       "type": "Any",
+       "default": ""
+      },
+      {
+       "name": "n",
+       "type": "Int64",
+       "default": ""
+      },
+      {
+       "name": "blob",
+       "type": "bytes",
+       "default": ""
+      },
+      {
+       "name": "z",
+       "type": "ComplexF64",
+       "default": ""
+      },
+      {
+       "name": "vec",
+       "type": "Vector[Float64]",
+       "default": ""
+      },
+      {
+       "name": "mat",
+       "type": "Matrix[Int]",
+       "default": ""
+      },
+      {
+       "name": "sym",
+       "type": "Symbol",
+       "default": ""
+      },
+      {
+       "name": "seq",
+       "type": "AbstractVector[float]",
+       "default": ""
+      },
+      {
+       "name": "num",
+       "type": "Real",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1120,
+     "y": 5000
+    },
+    {
+     "id": "t_kind",
+     "kind": "enum",
+     "name": "Kind",
+     "lang": "",
+     "file": "",
+     "description": "Sort of fruit.",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [
+      "apple",
+      "pear",
+      "plum"
+     ],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1400,
+     "y": 5000
+    },
+    {
+     "id": "t_rows",
+     "kind": "alias",
+     "name": "Rows",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "list[list[Tree]]",
+     "mutable": false,
+     "decorators": null,
+     "x": 1680,
+     "y": 5000
+    },
+    {
+     "id": "t_key",
+     "kind": "record",
+     "name": "SortKey",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "rank",
+       "type": "int",
+       "default": "0"
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 1960,
+     "y": 5000
+    },
+    {
+     "id": "t_frozen",
+     "kind": "record",
+     "name": "Coord",
+     "lang": "",
+     "file": "",
+     "description": "A fixed spot.",
+     "params": [],
+     "super": "",
+     "fields": [
+      {
+       "name": "x",
+       "type": "float",
+       "default": ""
+      },
+      {
+       "name": "y",
+       "type": "float",
+       "default": ""
+      }
+     ],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 2240,
+     "y": 5000
+    },
+    {
+     "id": "t_empty",
+     "kind": "enum",
+     "name": "Nothingness",
+     "lang": "",
+     "file": "",
+     "description": "",
+     "params": [],
+     "super": "",
+     "fields": [],
+     "values": [],
+     "target": "",
+     "mutable": false,
+     "decorators": null,
+     "x": 2520,
+     "y": 5000
+    }
+   ],
+   "boxes": [
+    {
+     "id": "b_store",
+     "kind": "class",
+     "name": "Store",
+     "description": "Keeps trees in memory.",
+     "lang": "julia",
+     "file": "store.jl",
+     "super": "Base",
+     "params": [],
+     "fields": [
+      {
+       "name": "root",
+       "type": "Path",
+       "default": ""
+      },
+      {
+       "name": "trees",
+       "type": "list[Tree]",
+       "default": "[]"
+      }
+     ],
+     "decorators": null,
+     "parent": null,
+     "x": 0,
+     "y": 0,
+     "w": 420,
+     "h": 2000
+    },
+    {
+     "id": "b_cache",
+     "kind": "class",
+     "name": "Cache",
+     "description": "",
+     "lang": "julia",
+     "file": "store.jl",
+     "super": "",
+     "params": [
+      "K",
+      "V<:Number"
+     ],
+     "fields": [
+      {
+       "name": "data",
+       "type": "dict[K, V]",
+       "default": "{}"
+      }
+     ],
+     "decorators": null,
+     "parent": null,
+     "x": 500,
+     "y": 0,
+     "w": 420,
+     "h": 700
+    },
+    {
+     "id": "b_crate",
+     "kind": "class",
+     "name": "Crate",
+     "description": "",
+     "lang": "julia",
+     "file": "shelf/crate.jl",
+     "super": "Woody",
+     "params": [],
+     "fields": [
+      {
+       "name": "size",
+       "type": "int",
+       "default": "3"
+      }
+     ],
+     "decorators": null,
+     "parent": null,
+     "x": 1000,
+     "y": 0,
+     "w": 420,
+     "h": 700
+    },
+    {
+     "id": "b_rep",
+     "kind": "group",
+     "name": "Reporting",
+     "description": "Everything\nabout reports.",
+     "lang": "",
+     "file": "",
+     "super": "",
+     "params": [],
+     "fields": [],
+     "decorators": null,
+     "parent": null,
+     "x": 1500,
+     "y": 0,
+     "w": 1200,
+     "h": 900
+    }
+   ],
+   "nodes": [
+    {
+     "id": "n_init",
+     "kind": "function",
+     "name": "__init__",
+     "lang": "julia",
+     "file": "",
+     "description": "Open the store.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_init_i_root",
+         "name": "root",
+         "type": "Path",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [
+        "StoreError",
+        "ValueError"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_store",
+     "x": 25,
+     "y": 44
+    },
+    {
+     "id": "n_add",
+     "kind": "function",
+     "name": "add",
+     "lang": "julia",
+     "file": "",
+     "description": "Add to the store.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "Add one tree.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_add1_i_tree",
+         "name": "tree",
+         "type": "Tree",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_add1_o_count",
+         "name": "count",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [
+        "adding twice counts \"2\""
+       ],
+       "calls": [],
+       "outline": [
+        {
+         "id": "n_add1_s1",
+         "kind": "step",
+         "text": "append tree to self.trees",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_add1_s2",
+         "kind": "return",
+         "text": "len(self.trees)",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "Add many trees.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_add2_i_trees",
+         "name": "trees",
+         "type": "list[Tree]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_add2_i_dedupe",
+         "name": "dedupe",
+         "type": "bool",
+         "default": "False",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_add2_o_count",
+         "name": "count",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_store",
+     "x": 25,
+     "y": 300
+    },
+    {
+     "id": "n_make",
+     "kind": "function",
+     "name": "from_path",
+     "lang": "julia",
+     "file": "",
+     "description": "Build from a path.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_make_i_root",
+         "name": "root",
+         "type": "Path",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_make_o_store",
+         "name": "store",
+         "type": "Store",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_store",
+     "x": 25,
+     "y": 760
+    },
+    {
+     "id": "n_valid",
+     "kind": "function",
+     "name": "valid_name",
+     "lang": "julia",
+     "file": "elsewhere.jl",
+     "description": "Is the name usable?",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_valid_i_name",
+         "name": "name",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_valid_o_ok",
+         "name": "ok",
+         "type": "bool",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_store",
+     "x": 25,
+     "y": 960
+    },
+    {
+     "id": "n_size",
+     "kind": "function",
+     "name": "size",
+     "lang": "julia",
+     "file": "",
+     "description": "How many trees.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [
+        {
+         "id": "n_size_o_n",
+         "name": "n",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_store",
+     "x": 25,
+     "y": 1160
+    },
+    {
+     "id": "n_fetch",
+     "kind": "function",
+     "name": "fetch",
+     "lang": "julia",
+     "file": "",
+     "description": "Fetch one tree.",
+     "decorators": [],
+     "async": true,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_fetch_i_at",
+         "name": "at",
+         "type": "index",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_fetch_i_timeout",
+         "name": "timeout",
+         "type": "float",
+         "default": "2.0",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_fetch_o_tree",
+         "name": "tree",
+         "type": "Tree | None",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [
+        "TimeoutError",
+        "Path.Missing"
+       ],
+       "tests": [],
+       "calls": [],
+       "outline": [
+        {
+         "id": "n_fetch_s1",
+         "kind": "call",
+         "text": "",
+         "out": "ok",
+         "call": "n_valid",
+         "args": {
+          "name": "\"x\""
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_fetch_s2",
+         "kind": "return",
+         "text": "",
+         "out": "",
+         "call": "n_size",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_store",
+     "x": 25,
+     "y": 1360
+    },
+    {
+     "id": "n_get",
+     "kind": "function",
+     "name": "get",
+     "lang": "julia",
+     "file": "",
+     "description": "Look a key up.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [
+        "D"
+       ],
+       "inputs": [
+        {
+         "id": "n_get_i_key",
+         "name": "key",
+         "type": "K",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_get_i_fallback",
+         "name": "fallback",
+         "type": "D",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_get_o_value",
+         "name": "value",
+         "type": "V | D",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_cache",
+     "x": 525,
+     "y": 44
+    },
+    {
+     "id": "n_weigh",
+     "kind": "function",
+     "name": "weigh",
+     "lang": "julia",
+     "file": "",
+     "description": "Total weight.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [
+        {
+         "id": "n_weigh_o_kg",
+         "name": "kg",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_crate",
+     "x": 1025,
+     "y": 44
+    },
+    {
+     "id": "n_load",
+     "kind": "function",
+     "name": "load_trees",
+     "lang": "julia",
+     "file": "io/loader.jl",
+     "description": "Read trees from disk.\n\nSecond paragraph with a $ sign, a \\ backslash and \"\"\"quotes\"\"\".",
+     "decorators": [],
+     "async": true,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_load_i_path",
+         "name": "path",
+         "type": "Path",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_load_i_limit",
+         "name": "limit",
+         "type": "int",
+         "default": "10",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_load_o_trees",
+         "name": "trees",
+         "type": "list[Tree]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [
+        "StoreError",
+        "OSError"
+       ],
+       "tests": [
+        "an empty file gives []",
+        "a \"bad\" file raises StoreError"
+       ],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3000,
+     "y": 0
+    },
+    {
+     "id": "n_grade",
+     "kind": "function",
+     "name": "grade",
+     "lang": "julia",
+     "file": "grading.jl",
+     "description": "Grade each tree.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_grade_i_trees",
+         "name": "trees",
+         "type": "list[Tree]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_grade_i_limit",
+         "name": "limit",
+         "type": "int",
+         "default": "5",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_grade_o_grades",
+         "name": "grades",
+         "type": "dict[str, int]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_grade_o_best",
+         "name": "best",
+         "type": "Tree",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_valid"
+        },
+        {
+         "node": "n_area"
+        },
+        {
+         "node": "n_load"
+        },
+        {
+         "node": "n_add"
+        },
+        {
+         "node": "n_local"
+        }
+       ],
+       "outline": [
+        {
+         "id": "n_grade_s1",
+         "kind": "step",
+         "text": "start an empty dict",
+         "out": "grades: dict[str, int]",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_grade_s2",
+         "kind": "for",
+         "text": "for tree in trees",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [
+          {
+           "id": "n_grade_s3",
+           "kind": "if",
+           "text": "if tree.height_m > 2",
+           "out": "",
+           "call": "",
+           "args": {},
+           "body": [
+            {
+             "id": "n_grade_s4",
+             "kind": "call",
+             "text": "check \"it\"",
+             "out": "ok",
+             "call": "n_valid",
+             "args": {
+              "name": "tree.species"
+             },
+             "body": [],
+             "orelse": []
+            }
+           ],
+           "orelse": [
+            {
+             "id": "n_grade_s5",
+             "kind": "while",
+             "text": "not tree.tags",
+             "out": "",
+             "call": "",
+             "args": {},
+             "body": [
+              {
+               "id": "n_grade_s6",
+               "kind": "call",
+               "text": "",
+               "out": "a",
+               "call": "n_area",
+               "args": {
+                "shape": "tree"
+               },
+               "body": [],
+               "orelse": []
+              }
+             ],
+             "orelse": []
+            }
+           ]
+          }
+         ],
+         "orelse": []
+        },
+        {
+         "id": "n_grade_s7",
+         "kind": "call",
+         "text": "",
+         "out": "total",
+         "call": "n_local",
+         "args": {
+          "values": "grades",
+          "scale": "2"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_grade_s8",
+         "kind": "call",
+         "text": "",
+         "out": "count",
+         "call": "n_add",
+         "args": {
+          "tree": "best"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_grade_s9",
+         "kind": "call",
+         "text": "",
+         "out": "more",
+         "call": "n_load",
+         "args": {
+          "path": "p"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_grade_s10",
+         "kind": "call",
+         "text": "",
+         "out": "first",
+         "call": "n_fetch",
+         "args": {
+          "self": "store",
+          "at": "0"
+         },
+         "body": [],
+         "orelse": []
+        },
+        {
+         "id": "n_grade_s11",
+         "kind": "return",
+         "text": "return grades, best",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3500,
+     "y": 0
+    },
+    {
+     "id": "n_local",
+     "kind": "function",
+     "name": "total_score",
+     "lang": "julia",
+     "file": "grading.jl",
+     "description": "Sum scores.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_local_i_values",
+         "name": "values",
+         "type": "dict[str, int]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_local_i_scale",
+         "name": "scale",
+         "type": "int",
+         "default": "1",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_local_o_total",
+         "name": "total",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 3500,
+     "y": 700
+    },
+    {
+     "id": "n_area",
+     "kind": "function",
+     "name": "area",
+     "lang": "julia",
+     "file": "geo.jl",
+     "description": "Area of a thing.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "Area under a tree.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_area1_i_shape",
+         "name": "shape",
+         "type": "Tree",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_area1_o_a",
+         "name": "a",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [
+        {
+         "id": "n_area1_s1",
+         "kind": "step",
+         "text": "use the height",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m2",
+       "description": "Area of a spot.",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_area2_i_shape",
+         "name": "shape",
+         "type": "Coord",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_area2_i_r",
+         "name": "r",
+         "type": "float",
+         "default": "1.0",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_area2_o_a",
+         "name": "a",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      },
+      {
+       "id": "m3",
+       "description": "",
+       "params": [
+        "S<:AbstractString"
+       ],
+       "inputs": [
+        {
+         "id": "n_area3_i_shape",
+         "name": "shape",
+         "type": "Pair[int, str]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_area3_o_a",
+         "name": "a",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [
+        {
+         "id": "n_area3_s1",
+         "kind": "step",
+         "text": "measure",
+         "out": "",
+         "call": "",
+         "args": {},
+         "body": [],
+         "orelse": []
+        }
+       ],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4000,
+     "y": 0
+    },
+    {
+     "id": "n_util",
+     "kind": "function",
+     "name": "dist",
+     "lang": "julia",
+     "file": "geo/util.jl",
+     "description": "Distance.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_util_i_a",
+         "name": "a",
+         "type": "Coord",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_util_i_b",
+         "name": "b",
+         "type": "Coord",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_util_o_d",
+         "name": "d",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4000,
+     "y": 800
+    },
+    {
+     "id": "n_pkg",
+     "kind": "function",
+     "name": "version",
+     "lang": "julia",
+     "file": "sub/__init__.jl",
+     "description": "Version string.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [
+        {
+         "id": "n_pkg_o_v",
+         "name": "v",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4000,
+     "y": 1100
+    },
+    {
+     "id": "n_every",
+     "kind": "function",
+     "name": "combine_everything_into_one",
+     "lang": "julia",
+     "file": "",
+     "description": "Every kind of parameter.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_every_i_first",
+         "name": "first",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_rest",
+         "name": "rest",
+         "type": "float",
+         "default": "",
+         "kw": false,
+         "star": "*"
+        },
+        {
+         "id": "n_every_i_second",
+         "name": "second",
+         "type": "str",
+         "default": "\"q\"",
+         "kw": true,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_third",
+         "name": "third",
+         "type": "bool",
+         "default": "",
+         "kw": true,
+         "star": ""
+        },
+        {
+         "id": "n_every_i_options",
+         "name": "options",
+         "type": "Any",
+         "default": "",
+         "kw": false,
+         "star": "**"
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_every_o_text",
+         "name": "text",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_grid",
+         "name": "grid",
+         "type": "array[float, 2]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_every_o_rows",
+         "name": "rows",
+         "type": "Rows",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4000,
+     "y": 1300
+    },
+    {
+     "id": "n_kw",
+     "kind": "function",
+     "name": "keyword_only",
+     "lang": "julia",
+     "file": "",
+     "description": "Keyword only.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_kw_i_flag",
+         "name": "flag",
+         "type": "bool",
+         "default": "True",
+         "kw": true,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": null,
+     "x": 4000,
+     "y": 1700
+    },
+    {
+     "id": "n_report",
+     "kind": "function",
+     "name": "write_report",
+     "lang": "julia",
+     "file": "report.jl",
+     "description": "Write the report.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_report_i_grades",
+         "name": "grades",
+         "type": "dict[str, int]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_report_i_best",
+         "name": "best",
+         "type": "Tree",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_report_i_path",
+         "name": "path",
+         "type": "Path",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_report_i_store",
+         "name": "store",
+         "type": "Store",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [
+        {
+         "id": "n_report_o_lines",
+         "name": "lines",
+         "type": "int",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "errors": [],
+       "tests": [],
+       "calls": [
+        {
+         "node": "n_print"
+        }
+       ],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_rep",
+     "x": 1525,
+     "y": 44
+    },
+    {
+     "id": "n_print",
+     "kind": "function",
+     "name": "print_line",
+     "lang": "julia",
+     "file": "report.jl",
+     "description": "",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_print_i_line",
+         "name": "line",
+         "type": "str",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_rep",
+     "x": 1850,
+     "y": 44
+    },
+    {
+     "id": "n_plot",
+     "kind": "function",
+     "name": "plot",
+     "lang": "julia",
+     "file": "report.jl",
+     "description": "Plot.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [
+        {
+         "id": "n_plot_i_data",
+         "name": "data",
+         "type": "np.ndarray",
+         "default": "",
+         "kw": false,
+         "star": ""
+        },
+        {
+         "id": "n_plot_i_cb",
+         "name": "cb",
+         "type": "Callable[[float], None]",
+         "default": "",
+         "kw": false,
+         "star": ""
+        }
+       ],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_rep",
+     "x": 2200,
+     "y": 44
+    }
+   ],
+   "edges": [
+    {
+     "id": "e_1",
+     "from": {
+      "node": "n_load",
+      "port": "n_load_o_trees"
+     },
+     "to": {
+      "node": "n_grade",
+      "port": "n_grade_i_trees"
+     }
+    },
+    {
+     "id": "e_2",
+     "from": {
+      "node": "n_grade",
+      "port": "n_grade_o_grades"
+     },
+     "to": {
+      "node": "n_report",
+      "port": "n_report_i_grades"
+     }
+    },
+    {
+     "id": "e_3",
+     "from": {
+      "node": "n_grade",
+      "port": "n_grade_o_best"
+     },
+     "to": {
+      "node": "n_report",
+      "port": "n_report_i_best"
+     }
+    },
+    {
+     "id": "e_4",
+     "from": {
+      "node": "n_make",
+      "port": "n_make_o_store"
+     },
+     "to": {
+      "node": "n_report",
+      "port": "n_report_i_store"
+     }
+    },
+    {
+     "id": "e_5",
+     "from": {
+      "node": "n_weigh",
+      "port": "n_weigh_o_kg"
+     },
+     "to": {
+      "node": "n_every",
+      "port": "n_every_i_first"
+     }
+    },
+    {
+     "id": "e_6",
+     "from": {
+      "node": "n_every",
+      "port": "n_every_o_text"
+     },
+     "to": {
+      "node": "n_print",
+      "port": "n_print_i_line"
+     }
+    }
+   ],
+   "proposals": [],
+   "baseline": null,
+   "packages": null
+  }
+ }
+}

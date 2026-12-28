@@ -1,0 +1,42 @@
+[
+ {
+  "id": "e_26",
+  "msg": "give.o25 (float) no longer fits take.i25 (int)",
+  "level": "error"
+ },
+ {
+  "id": "e_27",
+  "msg": "give.o26 (int) no longer fits take.i26 (AbstractFloat)",
+  "level": "error"
+ },
+ {
+  "id": "e_28",
+  "msg": "give.o27 (list[int]) no longer fits take.i27 (AbstractDict)",
+  "level": "error"
+ },
+ {
+  "id": "e_29",
+  "msg": "give.o28 (str) no longer fits take.i28 (Number)",
+  "level": "error"
+ },
+ {
+  "id": "e_30",
+  "msg": "give.o29 (bool) no longer fits take.i29 (str)",
+  "level": "error"
+ },
+ {
+  "id": "e_31",
+  "msg": "give.o30 (array[float, 1]) no longer fits take.i30 (AbstractMatrix[float])",
+  "level": "error"
+ },
+ {
+  "id": "e_32",
+  "msg": "give.o31 (int) no longer fits take.i31 (float)",
+  "level": "error"
+ },
+ {
+  "id": "e_33",
+  "msg": "give.o32 (float) no longer fits take.i32 (complex)",
+  "level": "error"
+ }
+]

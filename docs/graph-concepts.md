@@ -166,6 +166,8 @@ The bridge handles type conversion automatically, including the `index` offset a
 
 Types used by both languages are defined twice (once per language) with auto-generated conversion functions.
 
+Each language is a separate module in the repository's `languages/` folder. To add one, follow [languages/README.md](https://github.com/Gavin-Rockwood/CodeGraph/blob/main/languages/README.md). Two languages can call each other only if there is a bridge between them. Without one, the call or arrow is reported as an error.
+
 ---
 
 ## graph.json layout
