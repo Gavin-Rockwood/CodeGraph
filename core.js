@@ -467,6 +467,25 @@ const CG = (() => {
   // A graph of one folder names it, relative to the project folder. Anything that could point outside is dropped.
   const cleanSource = v => { const s = typeof v === 'string' ? v.replace(/\\/g, '/') : '', p = s.split('/').filter(q => q && q !== '.'); return s.startsWith('/') || /^[A-Za-z]:/.test(s) || p.includes('..') ? '' : p.join('/'); };
   const graphFile = source => source ? `codegraph_${source.replace(/\//g, '_')}.json` : 'graph.json';
+  // The arrangeable tabs' own places and groups: { [tab]: { pos: {itemKey: [x, y]}, groups: [{ id, name, description, color?, opacity?, items }] } }.
+  const TABS = ['file', 'call', 'type', 'deps', 'flow'];
+  const isKey = k => typeof k === 'string' && !!k && k !== '__proto__' && k.length <= 1000, isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  function newViews(v, ids) {              // only what is sound is kept, and null when that is nothing. `ids` are those already taken
+    const out = {};
+    for (const tab of TABS) {
+      const t = isObj(v) && Object.hasOwn(v, tab) ? v[tab] : null; if (!isObj(t)) continue;
+      const groups = [], taken = new Set(), renamed = new Map();
+      for (const q of A(t.groups)) {
+        if (!isObj(q)) continue; const items = [...new Set(A(q.items))].filter(k => isKey(k) && !taken.has(k)); if (!items.length) continue; items.forEach(k => taken.add(k));
+        let id = S(q.id); if (!/^[\w-]{1,60}$/.test(id) || id === '__proto__' || ids.has(id)) { const to = uid('g_'); if (tab === 'file') renamed.set(id, to); id = to; } ids.add(id);   // only a Files group has a place of its own, under its id
+        const { color, opacity } = boxLook({ kind: 'group' }, q);
+        groups.push({ id, name: S(q.name), description: S(q.description), ...(color && { color }), ...(opacity !== undefined && { opacity }), items });
+      }
+      const pos = Object.fromEntries(Object.entries(isObj(t.pos) ? t.pos : {}).filter(([k, p]) => isKey(k) && Array.isArray(p) && p.length === 2 && p.every(Number.isFinite)).map(([k, p]) => [renamed.get(k) || k, [p[0], p[1]]]));
+      const kept = { ...(Object.keys(pos).length && { pos }), ...(groups.length && { groups }) }; if (Object.keys(kept).length) out[tab] = kept;
+    }
+    return Object.keys(out).length ? out : null;
+  }
   function normalize(x, inner) {           // accepts version 1 and 2; fills gaps and drops what doesn't belong
     if (!x || typeof x !== 'object' || !Array.isArray(x.nodes)) throw new Error('This file isn’t a code graph');
     installed(x);
@@ -483,12 +502,13 @@ const CG = (() => {
       for (const b of g.boxes) if (b.kind === 'module') { b.kind = 'group'; b.lang = ''; }
     }
     placeTypes(g); reparent(g);
+    if (!inner) { const views = newViews(x.views, ids); if (views) g.views = views; }   // no key at all when nothing is stored
     if (!inner) { g.proposals = A(x.proposals).filter(p => p && Array.isArray(p.ops)).map(p => ({ id: S(p.id) || uid('p_'), by: S(p.by), summary: S(p.summary), ops: clone(p.ops) })); try { if (x.baseline?.graph) g.baseline = { name: S(x.baseline.name), at: N(x.baseline.at, 0), graph: normalize(x.baseline.graph, true) }; } catch (e) { if (e.code === 'LANGUAGE') throw e; g.baseline = null; } }
     return g;
   }
   function pack(g) {                       // drop empty fields for storage; normalize puts them back
     const thin = v => Array.isArray(v) ? v.map(thin) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([k, x]) => k === 'python' || (k === 'jldir' && x === '') || (k === 'decorators' && x && !v.methods) || !(x === '' || x === null || x === false || (Array.isArray(x) && !x.length) || (typeof x === 'object' && !Object.keys(x).length)) && k !== 'parent').map(([k, x]) => [k, k === 'args' ? x : thin(x)])) : v;
-    const { proposals, baseline, ...rest } = g; return { ...thin(rest), nodes: thin(g.nodes), ...(proposals.length ? { proposals } : {}), ...(baseline ? { baseline: { name: baseline.name, at: baseline.at, graph: pack(baseline.graph) } } : {}) };
+    const { proposals, baseline, views, ...rest } = g; return { ...thin(rest), nodes: thin(g.nodes), ...(views ? { views: clone(views) } : {}), ...(proposals.length ? { proposals } : {}), ...(baseline ? { baseline: { name: baseline.name, at: baseline.at, graph: pack(baseline.graph) } } : {}) };
   }
   function placeTypes(g) {                 // types without a position go in a row under everything else
     const un = g.types.filter(t => t.x === null || t.y === null); if (!un.length) return; const all = [...g.boxes.map(b => ({ x: b.x, b: b.y + b.h })), ...g.nodes.map(n => ({ x: n.x, b: n.y + shownH(g, n) })), ...g.types.filter(t => t.x !== null).map(t => ({ x: t.x, b: t.y + typeH(t) }))];
@@ -539,6 +559,7 @@ const CG = (() => {
     const exts = new RegExp(`(${IDS.map(l => '\\' + LANGS.get(l).ext).join('|')})$`), swap = f => f.replace(exts, to.ext);
     const after = item => notes.push(...(to.converted?.(h, item) || []));
     h.uuid = uuid(); h.name = g.name + ` (${to.label})`; h.language = lang; h.proposals = []; h.baseline = null; h.packages = null; delete h.source;
+    if (h.views) { delete h.views.file; delete h.views.deps; if (!Object.keys(h.views).length) delete h.views; }   // those are keyed by file paths and language
     for (const n of h.nodes) { if (n.lang === lang && langOf(g, n) === lang) continue; n.lang = lang; n.file = swap(n.file); n.methods.forEach(m => { m.file = dispatch ? swap(m.file) : ''; m.status = ''; }); if (n.decorators.length) { notes.push(`${n.name}: dropped ${n.decorators.join(', ')}`); n.decorators = []; } after(n); }
     for (const b of h.boxes) {
       if (b.kind === 'class') { b.lang = lang; b.file = swap(b.file); b.decorators = null; after(b); }

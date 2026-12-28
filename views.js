@@ -29,6 +29,24 @@
   }
   const typeRef = g => { const m = new Map([...g.types, ...g.boxes.filter(b => b.kind === 'class')].map(t => [t.name, t])); return t => String(t.super || '').split(/,(?![^\[{]*[\]}])/).map(s => m.get(tryType(s)?.n)).filter(Boolean); };
 
+  // ---------- tabs ----------
+  // Each arrangeable tab keeps its own places and groups in g.views[tab]. Default keeps g.boxes and x, y.
+  const own = (o, k) => !!o && Object.hasOwn(o, k);
+  const tabOf = (g, tab) => own(g.views, tab) ? g.views[tab] : null;
+  const around = l => { const x = Math.min(...l.map(i => i.x)) - 30, y = Math.min(...l.map(i => i.y)) - 50; return { x, y, w: Math.max(...l.map(i => i.x + i.w)) + 30 - x, h: Math.max(...l.map(i => i.y + i.h)) + 30 - y }; };   // the top leaves room for the title
+  const tabBox = (G, r, holds) => ({ key: G.id, id: G.id, kind: 'group', title: G.name, tab: true, ...r, holds, ...(G.color && { color: G.color }), ...(G.opacity !== undefined && { opacity: G.opacity }) });
+  // Call, Types, Dependencies and Data flow: pinned places, then the tab's group boxes. Before any wire is drawn.
+  function arrange(g, tab, cards, o) {
+    const T = tabOf(g, tab), pos = T?.pos, boxes = []; cards.forEach(c => { c.item = c.key; });
+    if (pos && Object.keys(pos).length) {
+      const set = cards.filter(c => own(pos, c.item)), rest = cards.filter(c => !own(pos, c.item)); set.forEach(c => { [c.x, c.y] = pos[c.item]; });
+      pack(rest, 1100, 24);                // what is new since goes in rows below everything else
+      const x = set.length ? Math.min(...set.map(c => c.x)) : 0, y = set.length ? Math.max(...set.map(c => c.y + c.h)) + 60 : 0; rest.forEach(c => { c.x += x; c.y += y; });
+    }
+    for (const G of T?.groups || []) { const ids = new Set(G.items), all = cards.filter(c => ids.has(c.item)); if (!all.length) continue; const stay = all.filter(c => !o.loose?.has(c.item)); boxes.push(tabBox(G, around(stay.length ? stay : all), all.map(c => c.item))); }
+    return boxes;
+  }
+
   const V = {
     default(g, o) {
       const cards = [...g.nodes.map(n => fnCard(g, n, n.x, n.y, n.methods, '', o)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, lang: b.lang, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true, ...(b.z && { z: b.z }), ...(b.kind === 'group' && b.color && { color: b.color }), ...(b.kind === 'group' && b.opacity !== undefined && { opacity: b.opacity }) })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
@@ -38,27 +56,66 @@
       const F = new Map(), at = (l, f) => { const k = l + ':' + f; return F.get(k) || F.set(k, { key: k, lang: l, file: f, fns: new Map(), types: [] }).get(k); };
       units(g).forEach(({ n, m }) => { const l = langOf(g, n), tag = CG.tagOf(g, n, m), f = at(l, tag ? fileOf(g, n, m) : ''); f.fns.set(n.id, [...(f.fns.get(n.id) || []), m]); }); for (const l of languages(g)) allTypes(g, l).forEach(t => at(l, t.kind === 'class' ? (t.file ? fileOf(g, t) : '') : t.file ? typeFile(g, t, l) : typeFile(g, t, l)).types.push(t));
       const many = units(g).length > 40, boxes = [], cards = [], home = new Map(), open = f => o.toggled?.has(f.key) ? many : !many;
-      const fileItem = f => { const count = f.fns.size, name = f.file.split('/').at(-1) || 'Unassigned'; if (!open(f)) { const c = { key: f.key, id: null, file: f, kind: 'file', title: name, sub: `${count} function${count === 1 ? '' : 's'}${f.types.length ? `, ${f.types.length} type${f.types.length === 1 ? '' : 's'}` : ''}`, x: 0, y: 0, w: 220, h: 58, lang: f.lang }; f.fns.forEach((ms, id) => ms.forEach(m => home.set(id + '/' + m.id, c))); return { w: c.w, h: c.h, set: (x, y) => { c.x = x; c.y = y; cards.push(c); } }; }
-        const inner = [...f.types.map(t => typeCard(g, t, 0, 0)), ...[...f.fns].map(([id, ms]) => { const n = nodeOf(g, id), c = fnCard(g, n, 0, 0, ms, f.key, o); ms.forEach(m => home.set(id + '/' + m.id, c)); return c; })], s = pack(inner, inner.length > 4 ? 1000 : 660, 20), b = { key: 'f' + f.key, id: null, file: f, kind: 'file', title: name, x: 0, y: 0, w: Math.max(260, s.w + 40), h: Math.max(70, s.h + 64), lang: f.lang }; return { w: b.w, h: b.h, set: (x, y) => { b.x = x; b.y = y; boxes.push(b); inner.forEach(c => { c.x += x + 20; c.y += y + 44; cards.push(c); }); } }; };
-      const folder = (l, path, list) => { const here = list.filter(f => !f.file.slice(path.length).includes('/')), subs = [...new Set(list.filter(f => !here.includes(f)).map(f => f.file.slice(path.length).split('/')[0]))], items = [...here.map(fileItem), ...subs.map(s => { const p = path + s + '/', c = folder(l, p, list.filter(f => f.file.startsWith(p))), b = { key: 'd' + l + p, id: null, kind: 'folder', title: s + '/', x: 0, y: 0, w: c.w + 50, h: c.h + 80, lang: l }; return { w: b.w, h: b.h, set: (x, y) => { b.x = x; b.y = y; boxes.unshift(b); c.set(x + 25, y + 50); } }; })], area = items.reduce((a, i) => a + (i.w + 30) * (i.h + 30), 0), s = pack(items, Math.max(700, Math.sqrt(area) * 1.35), 30); return { ...s, set: (x, y) => items.forEach(i => i.set(i.x + x, i.y + y)) }; };
-      let y = 0; for (const l of languages(g)) { const list = [...F.values()].filter(f => f.lang === l).sort((a, b) => a.file < b.file ? -1 : 1); if (!list.length) continue; const c = folder(l, '', list), b = { key: 'root' + l, id: null, kind: 'folder', title: CG.lang(l).title(g), x: 0, y, w: c.w + 50, h: c.h + 80, lang: l }; boxes.unshift(b); c.set(25, y + 50); y += b.h + 50; }
-      return { boxes, cards, wires: wiresFor(g, (id, m) => home.get(id + '/' + m.id)), files: true };
+      // The tree: a root for each language, its folders, and the files. In a folder the files come first, then the subfolders.
+      const node = (key, kind, more) => ({ key, kind, kids: [], files: 0, ...more }), roots = [];
+      const fill = (p, l, path, list) => { const here = list.filter(f => !f.file.slice(path.length).includes('/')), subs = [...new Set(list.filter(f => !here.includes(f)).map(f => f.file.slice(path.length).split('/')[0]))]; p.files = list.length; p.kids = [...here.map(f => node(f.key, 'file', { f, lang: l })), ...subs.map(s => { const q = path + s + '/', k = node('d' + l + q, 'folder', { title: s + '/', lang: l }); fill(k, l, q, list.filter(f => f.file.startsWith(q))); return k; })]; };
+      for (const l of languages(g)) { const list = [...F.values()].filter(f => f.lang === l).sort((a, b) => a.file < b.file ? -1 : 1); if (!list.length) continue; const r = node('root' + l, 'root', { title: CG.lang(l).title(g), lang: l }); fill(r, l, '', list); roots.push(r); }
+      // Groups are blocks in the tree, where their first member would be. What is inside a grouped folder stays with it.
+      const T = tabOf(g, 'file'), pos = T?.pos, all = [], byKey = new Map(), groupOf = new Map(), member = new Map(), blocks = new Map(), parents = new Map(), under = new Map(), drawn = new Map();
+      const walk = (n, up) => { n.up = up; all.push(n); byKey.set(n.key, n); parents.set(n.key, up?.key ?? null); n.kids.forEach(k => walk(k, n)); }; roots.forEach(r => walk(r, null));
+      for (const G of T?.groups || []) for (const k of G.items) if (byKey.has(k) && byKey.get(k).kind !== 'root') groupOf.set(k, G);
+      const grouped = n => { for (let p = n.up; p; p = p.up) if (groupOf.has(p.key)) return true; return false; }, shut = n => n.kind !== 'file' && !!o.toggled?.has(n.key), hidden = n => { for (let p = n.up; p; p = p.up) if (shut(p)) return true; return false; };
+      for (const n of all) if (groupOf.has(n.key) && !grouped(n)) member.set(n.key, groupOf.get(n.key));
+      const first = new Map(); for (const n of all) { const G = member.get(n.key); if (!G || hidden(n)) continue; let b = first.get(G); if (!b) { first.set(G, b = { G, list: [] }); blocks.set(n.key, b); } b.list.push(n); }
+      const holds = n => n.kind === 'file' ? [...n.f.fns.keys(), ...n.f.types.map(t => t.id)] : n.kids.flatMap(holds);
+      const fileCard = (f, x, y) => {      // closed: one card. Open: a box holding its type and function cards
+        const count = f.fns.size, name = f.file.split('/').at(-1) || 'Unassigned';
+        if (!open(f)) { const c = { key: f.key, item: f.key, id: null, file: f, kind: 'file', title: name, sub: `${count} function${count === 1 ? '' : 's'}${f.types.length ? `, ${f.types.length} type${f.types.length === 1 ? '' : 's'}` : ''}`, x, y, w: 220, h: 58, lang: f.lang }; f.fns.forEach((ms, id) => ms.forEach(m => home.set(id + '/' + m.id, c))); cards.push(c); return c; }
+        const inner = [...f.types.map(t => typeCard(g, t, 0, 0)), ...[...f.fns].map(([id, ms]) => { const n = nodeOf(g, id), c = fnCard(g, n, 0, 0, ms, f.key, o); ms.forEach(m => home.set(id + '/' + m.id, c)); return c; })], s = pack(inner, inner.length > 4 ? 1000 : 660, 20), b = { key: 'f' + f.key, item: f.key, id: null, file: f, kind: 'file', title: name, x, y, w: Math.max(260, s.w + 40), h: Math.max(70, s.h + 64), lang: f.lang };
+        boxes.push(b); inner.forEach(c => { c.x += x + 20; c.y += y + 44; c.host = f.key; cards.push(c); }); return b;
+      };
+      // Places n and what is under it. x, y is its automatic place and dx, dy the offsets carried down; returns the height it takes.
+      const COL = 270, off = k => own(pos, k) ? pos[k] : [0, 0];
+      const lay = (n, x, y, dx, dy, up) => {
+        under.set(n.key, up);
+        if (!member.has(n.key) || o.loose?.has(n.key)) { const [a, b] = off(n.key); dx += a; dy += b; }
+        let c, h;
+        if (n.kind === 'file') { c = fileCard(n.f, x + dx, y + dy); h = c.h; }
+        else {
+          c = { key: n.key, item: n.key, id: null, kind: 'folder', title: n.title, sub: `${n.files} file${n.files === 1 ? '' : 's'}`, open: !shut(n), root: n.kind === 'root', x: x + dx, y: y + dy, w: 200, h: 58, lang: n.lang }; cards.push(c); h = c.h;
+          if (shut(n)) { c.fns = new Map(); const take = k => { if (k.kind !== 'file') return k.kids.forEach(take); k.f.fns.forEach((ms, id) => { c.fns.set(id, [...(c.fns.get(id) || []), ...ms]); ms.forEach(m => home.set(id + '/' + m.id, c)); }); }; take(n); }
+          else { let at = y; for (const k of n.kids) { const b = blocks.get(k.key); if (!b && member.has(k.key)) continue; at += (b ? block(b, x + COL, at, dx, dy, n.key) : lay(k, x + COL, at, dx, dy, n.key)) + 24; } h = Math.max(h, at - 24 - y); }
+        }
+        drawn.set(n.key, c); return h;
+      };
+      const block = ({ G, list }, x, y, dx, dy, up) => {
+        under.set(G.id, up); const [a, b] = off(G.id), c0 = cards.length, b0 = boxes.length; dx += a; dy += b;
+        let at = y + 50; for (const m of list) at += lay(m, x, at, dx, dy, G.id) + 24;
+        const inside = [...cards.slice(c0), ...boxes.slice(b0)], loose = i => { for (let k = i.item || i.host; k && k !== G.id; k = under.get(k)) if (o.loose?.has(k)) return true; return false; }, stay = o.loose ? inside.filter(i => !loose(i)) : inside;
+        boxes.push(tabBox(G, around(stay.length ? stay : inside), list.flatMap(holds))); return at - 24 + 30 - y;
+      };
+      let y = 0; for (const r of roots) y += lay(r, 0, y, 0, 0, null) + 50;
+      const tree = all.filter(n => n.up && drawn.has(n.key)).map(n => { const p = drawn.get(n.up.key), c = drawn.get(n.key); return { key: 't' + n.key, id: null, kind: 'tree', a: { x: p.x + p.w, y: p.y + 29 }, b: { x: c.x, y: c.y + 29 }, ends: [p.item, c.item] }; });
+      return { boxes, cards, wires: [...tree, ...wiresFor(g, (id, m) => home.get(id + '/' + m.id))], files: true, tab: 'file', under, parents, holdsOf: new Map(all.map(n => [n.key, holds(n)])) };
     },
-    call(g) {
-      const P = callPairs(g), used = new Set(P.flatMap(c => [c.from.id, c.to.id])), ns = g.nodes.filter(n => used.has(n.id)), lone = g.nodes.filter(n => !used.has(n.id)), pos = layers(ns.map(n => n.id), P.map(c => [c.from.id, c.to.id]), () => ({ w: MINI, h: MH })), cards = ns.map(n => mini(g, n, pos.get(n.id).x, pos.get(n.id).y)), by = new Map(cards.map(c => [c.id, c])), seen = new Set(), wires = [], boxes = [];
+    call(g, o) {
+      const P = callPairs(g), used = new Set(P.flatMap(c => [c.from.id, c.to.id])), ns = g.nodes.filter(n => used.has(n.id)), lone = g.nodes.filter(n => !used.has(n.id)), pos = layers(ns.map(n => n.id), P.map(c => [c.from.id, c.to.id]), () => ({ w: MINI, h: MH })), cards = ns.map(n => mini(g, n, pos.get(n.id).x, pos.get(n.id).y)), by = new Map(cards.map(c => [c.id, c])), seen = new Set(), wires = [], boxes = [], pinned = Object.keys(tabOf(g, 'call')?.pos || {}).length;
+      if (lone.length) { const y = Math.max(0, ...cards.map(c => c.y + c.h)) + 60, l = lone.map(n => mini(g, n)), s = pack(l, 1100, 20); l.forEach(c => { c.x += 20; c.y += y + 44; cards.push(c); }); if (!pinned) boxes.push({ key: 'lone', id: null, kind: 'note', title: 'No calls in or out', x: 0, y, w: Math.max(260, s.w + 40), h: s.h + 64 }); }
+      boxes.push(...arrange(g, 'call', cards, o));
       P.forEach(c => { const k = c.from.id + '>' + c.to.id; if (seen.has(k) || c.from === c.to) return; seen.add(k); wires.push({ key: k, id: null, kind: 'call', a: side(by.get(c.from.id), true), b: side(by.get(c.to.id), false), uncertain: c.uncertain, cross: cross(g, c.from, c.to), ends: [c.from.id, c.to.id], arrow: true }); });
-      if (lone.length) { const y = Math.max(0, ...cards.map(c => c.y + c.h)) + 60, l = lone.map(n => mini(g, n)), s = pack(l, 1100, 20); l.forEach(c => { c.x += 20; c.y += y + 44; cards.push(c); }); boxes.push({ key: 'lone', id: null, kind: 'note', title: 'No calls in or out', x: 0, y, w: Math.max(260, s.w + 40), h: s.h + 64 }); } return { boxes, cards, wires };
+      return { boxes, cards, wires, tab: 'call' };
     },
-    type(g) {
+    type(g, o) {
       const all = [...g.types, ...g.boxes.filter(b => b.kind === 'class')], up = typeRef(g), E = all.flatMap(t => up(t).map(s => [s.id, t.id])), env = envOf(g), has = new Map(all.map(t => [t.id, { yes: [], no: [] }])), by = new Map(all.map(t => [t.id, t]));
       const takes = (n, t) => n.methods.filter(m => inputsOf(g, n, m).some(p => { const q = tryType(p.type); return q && q.n !== 'Any' && (names(q).has(t.name) || fits(t.name, q, env)); })), kids = t => all.filter(x => up(x).includes(t));
       for (const n of g.nodes) { const hit = all.filter(t => t.kind !== 'alias' && takes(n, t).length); hit.forEach(t => has.get(t.id).yes.push(n)); if (n.methods.length > 1 || CG.lang(langOf(g, n)).rules.methods === 'dispatch') hit.forEach(t => up(t).forEach(s => { if (takes(n, s).length) return; kids(s).forEach(k => { if (!hit.includes(k) && k.kind !== 'abstract' && !has.get(k.id).no.includes(n)) has.get(k.id).no.push(n); }); })); }
       const cards = all.map(t => { const c = typeCard(g, t, 0, 0), h = has.get(t.id), yes = h.yes.slice(0, 8), no = h.no.slice(0, 3); c.base = c.h; c.yes = yes; c.no = no; c.more = h.yes.length - yes.length; const n = yes.length + no.length + (c.more > 0 ? 1 : 0); c.h += n ? n * 20 + 28 : 0; return c; }), cb = new Map(cards.map(c => [c.id, c])), linked = new Set(E.flat()), pos = layers(all.filter(t => linked.has(t.id)).map(t => t.id), E, id => cb.get(id)); let y = 0; cards.forEach(c => { const p = pos.get(c.id); if (p) { c.x = p.x; c.y = p.y; y = Math.max(y, c.y + c.h); } }); const lone = cards.filter(c => !pos.has(c.id)); pack(lone, 1150, 24); lone.forEach(c => { c.y += y ? y + 60 : 0; });
-      return { boxes: [], cards, wires: E.map(([a, b]) => ({ key: a + b, id: null, kind: 'sub', a: side(cb.get(a), true), b: { x: cb.get(b).x, y: cb.get(b).y + 17 }, ends: [a, b], flip: true })) };
+      const boxes = arrange(g, 'type', cards, o);
+      return { boxes, cards, tab: 'type', wires: E.map(([a, b]) => ({ key: a + b, id: null, kind: 'sub', a: side(cb.get(a), true), b: { x: cb.get(b).x, y: cb.get(b).y + 17 }, ends: [a, b], flip: true })) };
     },
-    deps(g) {
-      const D = deps(g), files = new Map(); units(g).forEach(({ n, m }) => { const f = fileOf(g, n, m); files.set(f, (files.get(f) || new Set()).add(n.id)); }); D.forEach(d => [d.a, d.b].forEach(f => files.has(f) || files.set(f, new Set()))); const ids = [...files.keys()].sort(), bad = new Map(); cycles(ids, D.map(d => [d.a, d.b])).forEach((c, i) => c.forEach(f => bad.set(f, i))); const pos = layers(ids, D.map(d => [d.a, d.b]), () => ({ w: 240, h: 58 }), 120), cards = ids.map(f => ({ key: f, id: null, kind: 'file', dep: true, file: { file: f, fns: files.get(f) }, title: f, sub: `${files.get(f).size} function${files.get(f).size === 1 ? '' : 's'}${bad.has(f) ? ', in a cycle' : ''}`, bad: bad.has(f), ...pos.get(f), w: 240, h: 58, lang: CG.langOfFile(f) || CG.langIds()[0] })), by = new Map(cards.map(c => [c.key, c]));
-      return { boxes: [], cards, wires: D.map(d => ({ key: d.a + '>' + d.b, id: null, kind: 'dep', a: side(by.get(d.a), true), b: side(by.get(d.b), false), n: d.why.length, why: d.why, bad: bad.has(d.a) && bad.get(d.a) === bad.get(d.b), ends: [d.a, d.b], arrow: true })) };
+    deps(g, o) {
+      const D = deps(g), files = new Map(); units(g).forEach(({ n, m }) => { const f = fileOf(g, n, m); files.set(f, (files.get(f) || new Set()).add(n.id)); }); D.forEach(d => [d.a, d.b].forEach(f => files.has(f) || files.set(f, new Set()))); const ids = [...files.keys()].sort(), bad = new Map(); cycles(ids, D.map(d => [d.a, d.b])).forEach((c, i) => c.forEach(f => bad.set(f, i))); const pos = layers(ids, D.map(d => [d.a, d.b]), () => ({ w: 240, h: 58 }), 120), cards = ids.map(f => ({ key: f, id: null, kind: 'file', dep: true, file: { file: f, fns: files.get(f) }, title: f, sub: `${files.get(f).size} function${files.get(f).size === 1 ? '' : 's'}${bad.has(f) ? ', in a cycle' : ''}`, bad: bad.has(f), ...pos.get(f), w: 240, h: 58, lang: CG.langOfFile(f) || CG.langIds()[0] })), by = new Map(cards.map(c => [c.key, c])), boxes = arrange(g, 'deps', cards, o);
+      return { boxes, cards, tab: 'deps', wires: D.map(d => ({ key: d.a + '>' + d.b, id: null, kind: 'dep', a: side(by.get(d.a), true), b: side(by.get(d.b), false), n: d.why.length, why: d.why, bad: bad.has(d.a) && bad.get(d.a) === bad.get(d.b), ends: [d.a, d.b], arrow: true })) };
     },
     focus(g, o) {
       const n = nodeOf(g, o.focus) || g.nodes[0]; if (!n) return { boxes: [], cards: [], wires: [] }; const P = callPairs(g), L = new Set(), R = new Set(); P.forEach(c => { if (c.from === n && c.to !== n) L.add(c.to.id); if (c.to === n && c.from !== n) R.add(c.from.id); }); g.edges.forEach(e => { if (e.to.node === n.id) { L.add(e.from.node); } if (e.from.node === n.id) R.add(e.to.node); });
@@ -69,7 +126,7 @@
       return { boxes: [], cards, wires: wiresFor(g, id => by.get(id)).filter(w => w.ends.includes(n.id)), center: n.id };
     },
     flow(g, o) {
-      const E = CG.unitEdges(g), used = new Set(g.edges.flatMap(e => [e.from.node, e.to.node])), ns = g.nodes.filter(n => used.has(n.id)), cb = new Map(ns.map(n => [n.id, fnCard(g, n, 0, 0, n.methods, '', o)])), pos = layers(ns.map(n => n.id), g.edges.map(e => [e.from.node, e.to.node]), id => cb.get(id), 130, 40); cb.forEach((c, id) => Object.assign(c, pos.get(id))); return { boxes: [], cards: [...cb.values()], wires: wiresFor(g, id => cb.get(id)).filter(w => w.kind === 'data') };
+      const E = CG.unitEdges(g), used = new Set(g.edges.flatMap(e => [e.from.node, e.to.node])), ns = g.nodes.filter(n => used.has(n.id)), cb = new Map(ns.map(n => [n.id, fnCard(g, n, 0, 0, n.methods, '', o)])), pos = layers(ns.map(n => n.id), g.edges.map(e => [e.from.node, e.to.node]), id => cb.get(id), 130, 40); cb.forEach((c, id) => Object.assign(c, pos.get(id))); const boxes = arrange(g, 'flow', [...cb.values()], o); return { boxes, tab: 'flow', cards: [...cb.values()], wires: wiresFor(g, id => cb.get(id)).filter(w => w.kind === 'data') };
     },
     compare(g, o) {
       const U = o.union || g, K = o.marks; if (K && U.nodes.length > 60) {      // large graph: only what changed, plus its neighbours
@@ -125,6 +182,7 @@
   // What a dragged rectangle catches: cards it reaches into, but boxes only whole, or dragging inside a group would take the group.
   function within(scene, r) {
     const real = i => i.id && !i.ghost;
+    if (scene.tab) return [...new Set([...scene.boxes.filter(b => b.tab && holds(r, b)).map(b => b.id), ...[...scene.cards, ...scene.boxes].filter(i => i.item && !i.ghost && meets(r, i)).map(i => i.item)])];   // cards it reaches into, groups only whole
     return [...new Set([...scene.boxes.filter(b => real(b) && holds(r, b)), ...scene.cards.filter(c => real(c) && meets(r, c))].map(i => i.id))];
   }
   function moveSet(g, ids) {               // the selected things and all that is inside selected boxes, each once
@@ -166,6 +224,140 @@
     return { x: l, y: t, w: r - l, h: b - t, ...(z && { z }) };
   }
 
+  // ---------- which wires to draw ----------
+  // In Files the connections of a large graph would bury the tree, so past this many only those that matter now are drawn.
+  const crowded = s => !!s.files && s.wires.filter(w => w.kind !== 'tree').length > 60;
+  // `busy` is what a wire is being dragged for: the arrow being moved, or the function a new one starts at.
+  function shownWires(s, { sel, chosen = [], hits, busy } = {}) {
+    if (!crowded(s)) return s.wires;
+    const picked = new Set([sel, ...chosen].filter(Boolean)), fns = new Set([...picked, ...[...picked].flatMap(k => s.holdsOf?.get(k) || []), ...(busy?.node ? [busy.node] : [])]);   // functions picked, or in a picked file or folder
+    const group = s.boxes.find(b => b.tab && b.id === sel), inside = new Set(group?.holds);
+    return s.wires.filter(w => w.kind === 'tree' || w.ghost || w.mark === 'added' || !!w.id && (picked.has(w.id) || !!hits?.has(w.id) || w.id === busy?.wire) || w.ends.some(i => fns.has(i)) || w.ends.every(i => inside.has(i)));
+  }
+
+  // ---------- the menu on a function ----------
+  const rightPress = (e, mac) => e.button === 2 || mac && e.button === 0 && e.ctrlKey;   // a press that only asks for a menu
+  const menuTarget = (g, id, ghost) => !ghost && id && nodeOf(g, id) ? id : null;        // only a function that is really there has one
+  const keepInside = (x, y, w, h, W, H) => ({ x: Math.max(8, Math.min(x, W - w - 8)), y: Math.max(8, Math.min(y, H - h - 8)) });
+
+  // ---------- arranging a tab ----------
+  // These change g.views and nothing else. `o` is the options the scene is drawn with, or a function (loose) => scene.
+  const sceneFor = (g, tab, o, loose) => typeof o === 'function' ? o(loose) : V[tab](g, { ...o, loose });
+  const itemsOf = s => new Map([...s.cards, ...s.boxes].filter(i => i.item && i.item !== '__proto__').map(i => [i.item, i]));
+  const centreIn = (b, c) => holds(b, { x: c.x + c.w / 2, y: c.y + c.h / 2, w: 0, h: 0 });
+  const inRect = (scene, r) => [...itemsOf(scene)].filter(([, c]) => !c.ghost && centreIn(r, c)).map(([k]) => k);
+  const makeTab = (g, tab) => { const v = g.views ||= {}, T = own(v, tab) ? v[tab] : (v[tab] = {}); T.pos ||= {}; T.groups ||= []; return T; };
+  function tidy(g) {                       // no empty objects are left behind
+    for (const [tab, T] of Object.entries(g.views || {})) {
+      for (const G of T.groups || []) if (!G.items.length && T.pos) delete T.pos[G.id];
+      if (T.groups) T.groups = T.groups.filter(G => G.items.length); if (!T.groups?.length) delete T.groups;
+      if (!Object.keys(T.pos || {}).length) delete T.pos; if (!T.groups && !T.pos) delete g.views[tab];
+    }
+    if (g.views && !Object.keys(g.views).length) delete g.views;
+  }
+  const nudge = (pos, k, dx, dy) => { const [a, b] = own(pos, k) ? pos[k] : [0, 0], x = Math.round(a + dx), y = Math.round(b + dy); if (x || y) pos[k] = [x, y]; else delete pos[k]; };
+  // What a drag of `keys` moves: single items, groups taken by their title, and groups whose every member is taken.
+  function picked(g, tab, keys, s) {
+    const groups = tabOf(g, tab)?.groups || [], items = itemsOf(s), set = new Set(keys), files = tab === 'file';
+    const membersOf = G => G.items.filter(k => items.has(k) && (!files || s.under.get(k) === G.id)), carried = k => { if (files) for (let p = s.under.get(k); p; p = s.under.get(p)) if (set.has(p)) return true; return false; };
+    let named = groups.filter(G => set.has(G.id) && membersOf(G).length), free = [...set].filter(k => items.has(k) && !named.some(G => membersOf(G).includes(k))).filter(k => !carried(k));
+    named = named.filter(G => !carried(G.id));
+    const whole = groups.filter(G => !named.includes(G) && membersOf(G).length && membersOf(G).every(k => free.includes(k)));
+    return { items, free, named, whole, membersOf };
+  }
+  function shiftItems(g, tab, keys, dx, dy, o) {      // moves items or groups; true if there was something to move
+    const s = sceneFor(g, tab, o), p = picked(g, tab, keys, s); if (!p.free.length && !p.named.length) return false;
+    const T = makeTab(g, tab);
+    if (tab === 'file') {                  // offsets from the automatic place; a group moves as one
+      const inWhole = new Set(p.whole.flatMap(p.membersOf));
+      for (const k of [...[...p.named, ...p.whole].map(G => G.id), ...p.free.filter(k => !inWhole.has(k))]) nudge(T.pos, k, dx, dy);
+    } else {                               // places: everything is pinned where it is, so nothing else shifts
+      for (const [k, c] of p.items) T.pos[k] = [Math.round(c.x), Math.round(c.y)];
+      for (const k of new Set([...p.free, ...p.named.flatMap(p.membersOf)])) T.pos[k] = [Math.round(p.items.get(k).x + dx), Math.round(p.items.get(k).y + dy)];
+    }
+    tidy(g); return true;
+  }
+  // The group an item dropped at `c` belongs to, or null. It stays in its own while its centre is inside that group's box as it
+  // was before the drag (`home`) or as it is without what is dragged (`mine`); another group takes it from there only if smaller.
+  function pick(c, own, boxes, home = own && boxes.find(b => b.id === own), mine) {
+    const other = boxes.find(b => b.id !== own && centreIn(b, c)), at = home && centreIn(home, c);   // `boxes` are smallest first
+    if (other && (!at || other.w * other.h < home.w * home.h)) return other.id;
+    return own && (at || mine && centreIn(mine, c)) ? own : null;
+  }
+  const smallest = l => l.sort((a, b) => a.w * a.h - b.w * b.h);
+  // Where each dragged item would end up. `was` maps a group's id to its box before the drag.
+  function landing(g, tab, keys, o, was) {
+    const s0 = sceneFor(g, tab, o), p = picked(g, tab, keys, s0), loose = new Set(p.free), s = sceneFor(g, tab, o, loose), items = itemsOf(s), moving = new Set([...p.named, ...p.whole].map(G => G.id));
+    const carried = k => { if (s.under) for (; k; k = s.under.get(k)) if (loose.has(k) || moving.has(k)) return true; return false; };
+    const boxes = smallest(s.boxes.filter(b => b.tab && !moving.has(b.id) && !carried(b.id))), groups = tabOf(g, tab)?.groups || [], to = new Map();
+    for (const k of p.free) { const c = items.get(k); if (!c) continue; const own = groups.find(G => p.membersOf(G).includes(k))?.id; to.set(k, pick(c, own, boxes, own && was?.get(own), own && s.boxes.find(b => b.id === own))); }
+    return { p, s, items, to };
+  }
+  const dropTargets = (g, tab, keys, o, was) => new Set([...landing(g, tab, keys, o, was).to.values()].filter(Boolean));
+  // The same from the scene as the drag found it, moved by dx, dy: for scenes too large to lay out on every frame.
+  function dropAt(s, groups, keys, dx, dy) {
+    const set = new Set(keys), items = itemsOf(s), out = new Set();
+    const carried = k => { for (; k; k = s.under?.get(k)) if (set.has(k)) return true; return false; };
+    const boxes = smallest(s.boxes.filter(b => b.tab && !carried(b.id))), move = b => b && { x: b.x + dx, y: b.y + dy, w: b.w, h: b.h };
+    for (const k of set) {
+      const c = items.get(k); if (!c || groups.some(G => G.id === k)) continue;
+      const G = groups.find(G => G.items.includes(k) && (!s.under || s.under.get(k) === G.id)), home = G && s.boxes.find(b => b.id === G.id), all = G && G.items.every(i => set.has(i) || !items.has(i));
+      const t = pick(move(c), G?.id, boxes, home, all ? move(home) : undefined); if (t) out.add(t);
+    }
+    return out;
+  }
+  function dropItems(g, tab, keys, o, was) {    // after a drag: who joins a group, who leaves one
+    const { p, s, items, to } = landing(g, tab, keys, o, was); if (!to.size && !p.named.length) return;
+    const T = makeTab(g, tab), whole = new Set(p.whole.map(G => G.id)), joined = new Set();
+    for (const [k, t] of to) {
+      const had = T.groups.find(G => G.items.includes(k));
+      if (t && s.under && s.under.get(k) !== t) { let in_ = s.under.get(k); while (in_ && in_ !== t) in_ = s.under.get(in_); if (in_) continue; }   // moved about inside a grouped folder
+      if (had && (t ? had.id !== t : !whole.has(had.id))) had.items = had.items.filter(i => i !== k);
+      if (t) { const G = T.groups.find(G => G.id === t); if (!G.items.includes(k)) G.items.push(k); joined.add(k); }
+    }
+    if (tab !== 'file') return tidy(g);
+    for (const k of joined) delete T.pos[k];
+    T.groups.filter(G => !G.items.length).forEach(G => delete T.pos[G.id]); T.groups = T.groups.filter(G => G.items.length);
+    // The rest of what was dragged lands where it was let go, however the tree closed up around it.
+    const now = sceneFor(g, tab, o), after = itemsOf(now), fix = (k, m) => { const a = items.get(m), b = after.get(m); if (a && b && (a.x !== b.x || a.y !== b.y)) nudge(T.pos, k, a.x - b.x, a.y - b.y); };
+    for (const G of [...p.named, ...p.whole]) { const m = T.groups.includes(G) && G.items.find(k => now.under.get(k) === G.id && items.has(k)); if (m) fix(G.id, m); }
+    const stayed = new Set(T.groups.flatMap(G => whole.has(G.id) ? G.items : []));
+    for (const k of p.free) if (!joined.has(k) && !stayed.has(k)) fix(k, k);
+    tidy(g);
+  }
+  function gather(T, want, s) {            // packs the members by the top left one, moved down until their box is clear
+    const items = itemsOf(s), members = want.map(k => items.get(k)).filter(Boolean).sort((a, b) => a.y - b.y || a.x - b.x), at = members.reduce((a, c) => c.x + c.y < a.x + a.y ? c : a);
+    const l = members.map(c => ({ k: c.item, w: c.w, h: c.h })), size = pack(l, Math.max(700, Math.sqrt(l.reduce((a, i) => a + (i.w + 20) * (i.h + 20), 0)) * 1.35), 20), ids = new Set(want);
+    const others = [...s.cards.filter(c => !ids.has(c.item)), ...s.boxes.filter(b => b.tab && b.id !== T.groups.at(-1).id)]; let y = at.y;
+    for (;;) { const r = { x: at.x - 30, y: y - 50, w: size.w + 60, h: size.h + 80 }, hit = others.filter(b => meets(r, b)); if (!hit.length) break; y = Math.max(...hit.map(b => b.y + b.h)) + 60; }
+    for (const i of l) T.pos[i.k] = [Math.round(at.x + i.x), Math.round(y + i.y)];
+  }
+  function groupItems(g, tab, keys, name, o) {   // the new group's id, or null when there is nothing to group
+    const s = sceneFor(g, tab, o), groups = tabOf(g, tab)?.groups || [], items = itemsOf(s), files = tab === 'file';
+    let want = [...new Set([...keys].flatMap(k => groups.find(G => G.id === k)?.items || [k]))];
+    if (files) {                           // roots can't be grouped, and what is inside a picked or grouped folder comes with it
+      const all = new Set(want.filter(k => s.parents.get(k) != null)), taken = new Set([...all, ...groups.flatMap(G => G.items)]);
+      want = [...all].filter(k => { for (let p = s.parents.get(k); p; p = s.parents.get(p)) if (s.parents.get(p) !== null && taken.has(p)) return false; return true; });
+      if (!want.length) return null;
+    } else if (!want.some(k => items.has(k))) return null;
+    const T = makeTab(g, tab), id = CG.uid('g_'), set = new Set(want);
+    for (const G of T.groups) G.items = G.items.filter(k => !set.has(k));
+    T.groups.filter(G => !G.items.length).forEach(G => delete T.pos[G.id]); T.groups = T.groups.filter(G => G.items.length);
+    T.groups.push({ id, name: String(name), description: '', items: want });
+    if (files) want.forEach(k => delete T.pos[k]);
+    else {
+      for (const [k, c] of items) T.pos[k] = [Math.round(c.x), Math.round(c.y)];
+      const now = sceneFor(g, tab, o), box = now.boxes.find(b => b.id === id);
+      if (box && [...now.cards.filter(c => !set.has(c.item)), ...now.boxes.filter(b => b.tab && b !== box)].some(b => meets(box, b))) gather(T, want, now);
+    }
+    tidy(g); return id;
+  }
+  function ungroup(g, tab, id) {           // the group goes; what was in it stays
+    const T = tabOf(g, tab); if (!T?.groups?.some(G => G.id === id)) return false;
+    T.groups = T.groups.filter(G => G.id !== id); if (T.pos) delete T.pos[id]; tidy(g); return true;
+  }
+  function resetTab(g, tab) { if (g.views) delete g.views[tab]; tidy(g); }
+
   // ---------- wire geometry ----------
   const curvePts = (a, b) => { const d = Math.max(50, Math.abs(b.x - a.x) / 2); return [a, { x: a.x + d, y: a.y }, { x: b.x - d, y: b.y }, b]; };
   const curveBox = pts => ({ x0: Math.min(...pts.map(p => p.x)), y0: Math.min(...pts.map(p => p.y)), x1: Math.max(...pts.map(p => p.x)), y1: Math.max(...pts.map(p => p.y)) });
@@ -179,6 +371,6 @@
     return best;
   }
 
-  Object.assign(CG, { within, moveSet, groupMembers, tally, removal, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuTarget, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

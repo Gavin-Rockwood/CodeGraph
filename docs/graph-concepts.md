@@ -131,7 +131,9 @@ Records support: named typed fields, `default` values, `mutable` flag, generic p
 
 A group box can have its own colour (a preset or a custom one) and background opacity, set in its form. Under **Layer**, **To front**, **Forward**, **Backward** and **To back** change which box is drawn on top; **Forward** and **Backward** step past the nearest box that overlaps it. Until you set a layer, smaller boxes are drawn above larger ones. These are saved with the graph, and a compare or rebuild doesn't count them as changes.
 
-Modules can be nested. The file and folder boxes in the Files view are drawn from each function's file, and aren't stored in the graph.
+Modules can be nested.
+
+The Files view is a tree drawn from each function's file. Its folders and files aren't stored in the graph. Where you move them, and the groups you make there, are stored in `views`.
 
 ---
 
@@ -188,4 +190,5 @@ Each language is a separate module in the repository's `languages/` folder. To a
 | `externals` | Known external type and exception names (for type-checking and docstrings, without a full definition). |
 | `proposals` | Changes waiting to be accepted or rejected. |
 | `baseline` | A saved copy of the graph for the Compare view, if you made one. |
+| `views` | How you arranged the other views: for `file`, `call`, `type`, `deps` and `flow`, the places (`pos`) and `groups` of that view. In `file`, a place is an offset from where the tree puts the item. Absent until you arrange one. Code generation ignores it. |
 | `packages` | Overrides for the generated Python package name and/or Julia module name. |

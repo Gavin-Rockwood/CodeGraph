@@ -55,9 +55,9 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .box{position:absolute;border:1.5px solid var(--c);border-radius:10px;background:color-mix(in srgb,var(--c) 5%,transparent)}
 .box.class{--c:var(--class);background:color-mix(in srgb,var(--c) 9%,transparent)}.box.module{--c:var(--module)}.box.group{--c:var(--group);border-style:dashed;background:color-mix(in srgb,var(--c) var(--a,5%),transparent)}
 .box.group.custom .tag{color:color-mix(in srgb,var(--c) 40%,var(--ink))}.box.group.solid .tag{left:4px;top:4px;max-width:calc(100% - 8px);padding:2px 8px;border-radius:6px;background:var(--card)}
-.box.file{--c:var(--ink);background:color-mix(in srgb,var(--card) 55%,transparent)}.box.folder,.box.note{--c:var(--mute);border-style:solid;border-width:1px}
+.box.file{--c:var(--ink);background:color-mix(in srgb,var(--card) 55%,transparent)}.box.note{--c:var(--mute);border-style:solid;border-width:1px}
 .box .tag{position:absolute;left:0;top:0;max-width:100%;padding:6px 12px;color:var(--c);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-.box.ed .tag{cursor:move}.box .tag small{font-weight:400;font-size:13px;margin-right:6px}
+.box.ed .tag,.box.drag .tag{cursor:move}.box.file.drag .tag{width:100%}.box .tag small{font-weight:400;font-size:13px;margin-right:6px}
 .box.sel{box-shadow:0 0 0 2px var(--hot)}.box.over{background:color-mix(in srgb,var(--c) 22%,transparent)}
 .box .rs{position:absolute;right:-6px;bottom:-6px;width:32px;height:32px;cursor:nwse-resize}
 .box .rs::after{content:"";position:absolute;right:10px;bottom:10px;width:10px;height:10px;border:solid var(--c);border-width:0 2.5px 2.5px 0}.box.solid .rs::after{border-color:var(--ink)}
@@ -70,6 +70,7 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .node .d{position:absolute;left:12px;right:12px;bottom:6px;margin:0;font-size:12.5px;line-height:17px;max-height:34px;overflow:hidden;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .node .mh{position:absolute;left:0;right:0;height:24px;padding:0 12px;background:var(--bg);font:12px/24px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .node.mini h3{border:0;height:27px;line-height:29px;padding-right:12px}.node.mini p{margin:0;padding:0 12px;font-size:12px;line-height:15px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node[data-item]{cursor:move}.node.folder{border-color:var(--mute);border-left-width:5px;border-radius:6px;background:var(--bg);box-shadow:none;cursor:pointer}.node.folder h3{border:0;height:32px;padding-right:12px;font:500 14px/32px Geist,sans-serif}.node.folder.root h3{font-weight:600}.node.folder p{margin:0;padding:0 12px;font-size:12px;color:var(--mute);white-space:nowrap}.node.folder.sel{box-shadow:0 0 0 2px var(--hot)}
 .node.filec{border-color:var(--ink)}.node.filec h3{border:0;font-family:Geist,sans-serif;height:32px;padding-right:12px}.node.filec p{margin:0;padding:0 12px;font-size:13px;color:var(--mute);white-space:nowrap}.node.filec.bad{border-color:var(--hot)}
 .node.type h3{background:color-mix(in srgb,var(--class) 12%,var(--card));border-radius:8px 8px 0 0}.node.type h3 small{font:12px Geist,sans-serif;color:var(--mute);margin-right:6px}
 .node.type li{list-style:none;font:12.5px/20px var(--mono);padding:0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.node.type ul{margin:5px 0 0;padding:0}.node.type em,.port em{font-style:normal;color:var(--mute)}.node.type .acc{border-top:1px solid var(--line);margin-top:5px;padding-top:3px}.node.type .no{color:var(--hotink)}
@@ -88,6 +89,7 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .node.ghost{opacity:.4;border:2px dashed var(--del);box-shadow:none}.node.ghost.sel{opacity:.85;box-shadow:0 0 0 2px var(--hot)}.node.ghost.hit{opacity:.85;box-shadow:0 0 0 2px var(--chg)}.edit .node.ghost{cursor:pointer}
 .box.ghost{opacity:.4;border-style:dashed}.box.ghost.sel{opacity:.85}.box.ed.ghost .tag,.box.ghost .tag{cursor:pointer}.box.added{--c:var(--add);border-width:2px}.box.changed{--c:var(--chg);border-width:2px}
 .node.ghost *{pointer-events:none}.node.aim{box-shadow:0 0 0 3px var(--hot)}
+#menu{position:fixed;z-index:10;display:flex;flex-direction:column;min-width:170px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 24px #0004}#menu button{text-align:left}#menu button:hover,#menu button:focus{background:var(--bg)}
 .handle{position:absolute;width:16px;height:16px;border-radius:50%;background:var(--card);border:3px solid var(--hot);box-shadow:0 1px 4px #0006;cursor:grab;touch-action:none;z-index:2}.handle::before{content:"";position:absolute;inset:-8px;border-radius:50%}
 #ghost{position:absolute;border:2px dashed var(--hot);border-radius:10px;pointer-events:none}
 #tools{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:2px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:3px;max-width:calc(100% - 20px)}
@@ -158,7 +160,8 @@ aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mo
 @media(max-width:860px){aside{position:absolute;left:0;right:0;bottom:0;width:auto;max-height:64%;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0003;padding-top:8px}aside.shut{display:none}#closeSide{display:block;float:right;border:1px solid var(--line)}}
 </style>
   <aside id="side" class="shut" aria-label="Details"></aside>
-  <datalist id="typelist"></datalist><datalist id="filelist"></datalist>
+  <datalist id="typelist"></datalist>
+  <div id="menu" role="menu" hidden></div><datalist id="filelist"></datalist>
 </main>
 
 <style>

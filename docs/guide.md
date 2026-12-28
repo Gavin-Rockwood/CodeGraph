@@ -56,6 +56,7 @@ The graph holds only the code in `src`, and is saved as `codegraph_src.json` bes
 | Find a function, type or file | **Find**, or Ctrl/Cmd+K |
 | Undo and redo | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z |
 | Select several things | Shift+drag from an empty spot or inside a box, or use **Select area** and drag. Shift+click a card or a box title adds or removes it |
+| Focus on one function | Right-click its card (Ctrl+click on a Mac, or press and hold where the browser allows) and choose **Focus**. With a function selected, Shift+F10 or the menu key opens the same menu. The panel also has **Focus on this** |
 | Duplicate or delete the selection | Ctrl/Cmd+D, or Delete |
 
 With several things selected in the Default view, drag any one of them to move them all, or use **Group them** or **Delete** in the panel on the right (on a narrow screen, press the **selected** button in the toolbar to open it). Deleting functions asks you first.
@@ -66,20 +67,31 @@ A function with several methods can be collapsed with the arrow in its header. W
 
 ### Views
 
-The **View** menu redraws the same graph in different ways:
+The editor opens on **Default**. The **View** menu redraws the same graph in different ways:
 
 | View | Shows |
 |---|---|
-| Default | Your own layout. This is the one where you add and arrange things |
-| Files | Functions and types inside their files. Drag a function to another file to move it |
-| Focus | One function and what surrounds it |
+| Default | Your own layout and boxes. This is the one where you add things |
+| Files | A tree of folders and files, left to right, with functions and types inside their files. Click a folder to close or open it. Drag a function to another file to move it |
 | Calls | Which functions call which |
 | Types | How the types relate |
 | Dependencies | Which files depend on which |
 | Compare | What proposals, or your edits since a saved baseline, would change |
 | Data flow | Only the data arrows, in order |
 
+**Focus** shows one function and what surrounds it. It isn’t in the menu: right-click a function card to open it. **Back to …** in the toolbar returns to the view you came from, where you left it.
+
 **Colour by** tints the cards by language, file, build status or review findings.
+
+### Arrange a view
+
+Files, Calls, Types, Dependencies and Data flow can each be arranged. What you do in one changes only that one. Default, your files and your code stay as they are. In Files, once there are more than 60 connections, they show only for what you select, so the tree stays clear.
+
+- Drag a card, a folder or a file’s title. In Files, a folder takes everything in it along.
+- To group things, select them and press **Group them**, or use **Group** and draw around them. The group exists only in that view. Select it to name and colour it.
+- Drag a group by its title. Drag a card into a group to add it, or outside it to take it out. A group fits itself around its members.
+- **Delete group, keep contents** removes only the group.
+- **Reset this tab**, in the project panel, goes back to the automatic layout. Undo brings yours back.
 
 ![The Files view of the same project, with functions grouped by the file they live in](/files.png)
 

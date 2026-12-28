@@ -14,7 +14,7 @@ const andList = (l, and = ' and ') => l.length > 1 ? l.slice(0, -1).join(', ') +
 let g = CG.example(), pid = null;          // pid null: the example, not stored until it is edited
 let sel = null, chosen = new Set(), tool = 'select', view = { x: 30, y: 90, k: .8 }, wire = null, probs = [], scene = null, cards = new Map();
 let vname = 'default', overlay = store.get('codegraph:overlay') || 'language', lang = CG.langIds()[0], focusId = null, toggled = new Set(), cmpWith = 'proposals', cmp = null, hits = new Set();
-let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g);
+let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g), focusFrom = null;   // focusFrom: the view Focus was opened from, and its pan and zoom
 let foldKey = null, foldMap = new Map(), foldT = -1e9;   // which cards are folded: view state, kept per project in this browser
 const narrow = () => innerWidth <= 860;
 
@@ -26,14 +26,18 @@ function commit(tag) {                     // call after every change to g
 }
 function step(from, to) { if (!from.length) return; to.push(lastJson); lastJson = from.pop(); g = JSON.parse(lastJson); lastTag = null; if (sel && !find(sel)) sel = null; save(); draw(); side(); if ($('fn').open) nodeOf(g, fnSt.n) ? drawFn() : $('fn').close(); }
 const callOf = id => { const m = /^call:([^:]+):([^:]+):(.+)$/.exec(id || ''); if (!m) return null; const n = nodeOf(g, m[1]), q = n?.methods.find(x => x.id === m[2]), t = nodeOf(g, m[3]); return q && t && q.calls.some(c => c.node === t.id) ? { n, m: q, t } : null; };
-const find = id => CG.byId(g, id) || g.edges.find(e => e.id === id) || callOf(id) || ghostAt(id);
+// In an arrangeable tab, files, folders and dependencies can be selected by their keys, and the tab has groups of its own.
+const tabGroup = id => { const G = g.views?.[vname]?.groups?.find(G => G.id === id); return G || null; };
+const isItem = id => !!id && !!scene?.tab && (!!scene.parents?.has(id) || scene.cards.some(c => c.item === id));
+const picks = id => !!(CG.byId(g, id) || tabGroup(id) || isItem(id));
+const find = id => CG.byId(g, id) || g.edges.find(e => e.id === id) || callOf(id) || ghostAt(id) || (tabGroup(id) ? { tabGroup: tabGroup(id) } : isItem(id) ? { item: id } : null);
 
 // ---------- selection ----------
 // Two or more selected things are held in `chosen`, and then sel is null. One is an ordinary sel.
 const isSel = id => !!id && (sel === id || chosen.has(id));
 function only(id) { sel = id; chosen.clear(); }
 function pruneChosen() {                   // after g changed under the selection
-  if (!chosen.size) return; const have = new Set([...g.nodes, ...g.types, ...g.boxes].map(i => i.id)); for (const id of chosen) if (!have.has(id)) chosen.delete(id);
+  if (!chosen.size) return; const have = new Set([...g.nodes, ...g.types, ...g.boxes].map(i => i.id)); for (const id of chosen) if (!have.has(id) && !tabGroup(id) && !isItem(id)) chosen.delete(id);
   if (chosen.size < 2) only([...chosen][0] || null);
 }
 
@@ -78,10 +82,12 @@ const cv = $('wires'), ctx = cv.getContext('2d'), probe = document.body.appendCh
 const css = c => { let v = rgb.get(c); if (!v) { probe.style.color = c; rgb.set(c, v = getComputedStyle(probe).color); } return v; };   // the canvas can't read var() or light-dark()
 let pre = [], moving = false, frameId = 0, settleT = 0, seen = '', last = null, shownLite = false, pending = false;
 function prepWires() {
-  const compare = vname === 'compare', act = sel && (scene.wires.some(w => w.ends.includes(sel)) ? sel : null), crowd = scene.wires.length > 60;
-  const kept = scene.boxes.some(b => b.id === sel) && CG.groupMembers(shown, sel);   // a selected group shows only its own connections
-  pre = (kept ? scene.wires.filter(w => w.ends.every(i => kept.has(i))) : scene.wires).map(w => {
-    const gh = !!w.ghost, fresh = !compare && w.mark === 'added', sub = w.kind === 'sub', call = w.kind === 'call', pts = sub && !w.flip ? CG.curvePts(w.b, w.a) : CG.curvePts(w.a, w.b), on = !!w.id && (sel === w.id || hits.has(w.id)), faint = !!act && crowd && !gh && !fresh && !w.ends.includes(act);
+  const compare = vname === 'compare', lit = sel && (scene.wires.some(w => w.ends.includes(sel)) ? sel : null), crowd = scene.wires.filter(w => w.kind !== 'tree').length > 60;
+  const mine = scene.boxes.find(b => b.tab && b.id === sel), kept = mine ? new Set(mine.holds) : scene.boxes.some(b => b.id === sel) && CG.groupMembers(shown, sel);   // a selected group shows only its own connections
+  const hiding = CG.crowded(scene), drawn = CG.shownWires(scene, { sel, chosen, hits, busy: act?.kind === 'rewire' ? { wire: act.id } : wire && { node: wire.ref.node } });
+  pre = (kept ? drawn.filter(w => w.kind === 'tree' || w.ends.every(i => kept.has(i))) : drawn).map(w => {
+    if (w.kind === 'tree') { const stroke = css('var(--mute)'), pts = CG.curvePts(w.a, w.b); return { id: null, pts, box: CG.curveBox(pts), stroke, on: false, width: 1.6, alpha: .8, cap: 'butt', dash: null, key: `${stroke} tree` }; }   // the folder lines: always there, and quiet
+    const gh = !!w.ghost, fresh = !compare && w.mark === 'added', sub = w.kind === 'sub', call = w.kind === 'call', pts = sub && !w.flip ? CG.curvePts(w.b, w.a) : CG.curvePts(w.a, w.b), on = !!w.id && (sel === w.id || hits.has(w.id)), faint = !hiding && !!lit && crowd && !gh && !fresh && !w.ends.includes(lit);
     let bad = false; if (w.e && !gh) { const a = findPort(g, w.e.from), b = findPort(g, w.e.to); bad = !CG.fits(a?.p.type, b?.p.type, CG.withVars(env, a?.m.params || [], b?.m.params || [])); }
     const mark = compare && cmp?.marks.get(w.id); let stroke;
     if (on && !gh) stroke = css('var(--hot)'); else if (fresh) stroke = css('var(--add)'); else if (mark) stroke = css({ added: 'var(--add)', removed: 'var(--del)', changed: 'var(--chg)' }[mark]);
@@ -110,7 +116,7 @@ function marks(o) {                        // the cross-language circle and the 
 function paintWires() {
   const r = devicePixelRatio || 1, k = view.k, W = Math.round(SW * r), H = Math.round(SH * r); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.setTransform(r * k, 0, 0, r * k, r * view.x, r * view.y); ctx.miterLimit = 4;
-  const flat = k < .3 || moving || !!act?.moved && (act.kind === 'wire' || act.kind === 'move'), x0 = -view.x / k - 16, y0 = -view.y / k - 16, x1 = (SW - view.x) / k + 16, y1 = (SH - view.y) / k + 16;
+  const flat = k < .3 || moving || !!act?.moved && (act.kind === 'wire' || act.kind === 'move' || act.kind === 'arrange'), x0 = -view.x / k - 16, y0 = -view.y / k - 16, x1 = (SW - view.x) / k + 16, y1 = (SH - view.y) / k + 16;
   const vis = pre.filter(({ box: b }) => b.x1 > x0 && b.x0 < x1 && b.y1 > y0 && b.y0 < y1), rest = vis.filter(o => !o.on), by = new Map();
   for (const o of rest) by.get(o.key)?.push(o) || by.set(o.key, [o]);
   for (const o of vis) if (o.glow) strokeAll([{ pts: o.pts, stroke: o.glow, width: o.width + 8, alpha: .22 * o.alpha, cap: 'round', dash: null }]);
@@ -128,6 +134,7 @@ const langTag = l => el('span', { class: 'lang', style: `--lc:${LC(l)}`, textCon
 function drawCard(c, bad, two) {
   const mark = vname === 'compare' ? ' ' + (cmp?.marks.get(c.id) || '') : c.ghost ? ' ghost' : c.mark ? ' ' + c.mark : '', cls = `node ${c.kind === 'file' ? 'filec' + (c.bad ? ' bad' : '') : c.kind}${isSel(c.id) ? ' sel' : ''}${hits.has(c.id) ? ' hit' : ''}${mark}`, st = `left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px`, sg = shown;
   if (c.kind === 'file') return el('div', { class: cls, style: st, 'data-key': c.key }, el('h3', { textContent: c.title, title: c.title }), el('p', { textContent: c.sub }));
+  if (c.kind === 'folder') return el('div', { class: cls + (c.root ? ' root' : ''), style: st, 'data-key': c.key }, el('h3', { title: c.title }, el('span', { textContent: c.open ? '▾ ' : '▸ ', 'aria-hidden': 'true' }), c.title), el('p', { textContent: c.sub }));
   if (c.kind === 'mini') return el('div', { class: cls, style: st, 'data-key': c.key, 'data-id': c.id }, el('h3', { textContent: c.title }), el('p', { textContent: c.sub }), two && langTag(langOf(sg, c.n)));
   if (c.kind === 'type') { const t = c.t, L = t.kind === 'enum' ? t.values.slice(0, 7) : t.kind === 'alias' ? ['= ' + t.target] : t.fields?.length ? t.fields.slice(0, 7).map(f => [f.name, f.type]) : ['no fields'], extra = c.yes ? [...c.yes.map(n => el('li', { textContent: 'ƒ ' + n.name })), c.more > 0 ? el('li', { textContent: `and ${c.more} more` }) : null, ...c.no.map(n => el('li', { class: 'no', textContent: 'no method: ' + n.name }))] : []; return el('div', { class: cls + (bad.has(c.id) ? ' err' : ''), style: st, 'data-key': c.key, 'data-id': c.id }, el('h3', {}, el('small', { textContent: t.kind }), t.name + (t.params?.length ? `[${t.params.join(', ')}]` : '')), t.lang && two && langTag(t.lang), el('ul', {}, (t.kind === 'class' ? L.slice(0, 1) : L).map(f => Array.isArray(f) ? el('li', {}, f[0] + ' ', el('em', { textContent: canon(f[1]) })) : el('li', {}, el('em', { textContent: f })))), extra.length > 0 && el('ul', { class: 'acc' }, extra)); }
   const n = c.n, wired = drawCard.wired, port = (p, y, out) => el('div', { class: `port ${out ? 'o' : 'i'}${wired.has(n.id + '.' + p.id) ? ' on' : ''}`, style: `top:${y}px;--t:${color(p.type)}`, title: `${p.name}: ${canon(p.type) || 'no type'}`, 'data-node': n.id, 'data-port': p.id, 'data-out': out ? 1 : 0 }, el('i'), el('span', {}, (p.star || '') + (p.name || '?'), el('em', { textContent: ' ' + (canon(p.type) || 'no type') + (p.default ? ' = ' + p.default : '') })));
@@ -146,7 +153,10 @@ function boxLook(d, b) {                    // a group's own colour and opacity;
   d.classList.toggle('custom', custom); d.classList.toggle('solid', a > 35);   // on a strong background the title gets a backing
   return d;
 }
-const drawBox = b => boxLook(el('div', { class: `box ${b.kind}${b.edit ? ' ed' : ''}${b.ghost ? ' ghost' : b.mark ? ' ' + b.mark : ''}${isSel(b.id) ? ' sel' : ''}`, style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`, 'data-box': b.id || '', 'data-key': b.key }, el('div', { class: 'tag' }, ['class', 'module', 'group'].includes(b.kind) && el('small', { textContent: nodeLabel(b.kind, b.lang).toLowerCase() }), b.title || 'unnamed'), b.edit && el('div', { class: 'rs', 'data-rs': b.id })), b);
+const drawBox = b => { const d = el('div', { class: `box ${b.kind}${b.edit ? ' ed' : ''}${b.tab || b.item ? ' drag' : ''}${b.ghost ? ' ghost' : b.mark ? ' ' + b.mark : ''}${isSel(b.id) || isSel(b.item) ? ' sel' : ''}`, style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`, 'data-box': b.id || '', 'data-key': b.key }, el('div', { class: 'tag' }, ['class', 'module', 'group'].includes(b.kind) && el('small', { textContent: nodeLabel(b.kind, b.lang).toLowerCase() }), b.title || 'unnamed'), b.edit && el('div', { class: 'rs', 'data-rs': b.id })); if (b.item) d.dataset.item = b.item; return boxLook(d, b); };
+function mountCard(c) {                    // a card's element; one that can be arranged in this tab carries its item key
+  const d = drawCard(c, info.bad, info.two); if (c.item) { d.dataset.item = c.item; if (isSel(c.item)) d.classList.add('sel'); } d.small = lite(); return d;
+}
 // Only what is near the viewport is mounted on a big graph. These map a key to its element.
 const onBoxes = new Map(), onCards = new Map(); let info, listed = null, boxList, cardList;
 function lists() {                         // boxes large first, cards in scene order, each with a key of its own
@@ -170,7 +180,7 @@ function sync(parent, on, list, make, cost, stale, budget) {   // mount what cam
 function cullItems(budget = 40) {
   lists(); shownLite = lite(); last = { ...view };
   sync($('boxes'), onBoxes, boxList, drawBox, () => 0, () => false, budget);
-  const small = shownLite, { made, left } = sync($('nodes'), onCards, cardList, c => { const d = drawCard(c, info.bad, info.two); d.small = small; return d; }, c => small || c.kind === 'mini' || c.kind === 'file' ? .2 : 1, (d, c) => c.kind === 'fn' && d.small !== small, budget);
+  const small = shownLite, { made, left } = sync($('nodes'), onCards, cardList, mountCard, c => small || c.kind === 'mini' || c.kind === 'file' || c.kind === 'folder' ? .2 : 1, (d, c) => c.kind === 'fn' && d.small !== small, budget);
   pending = left > 0; if (wire && made.length) markPorts(made);
 }
 function drawItems() {                     // everything again, after the data changed
@@ -195,7 +205,7 @@ function markPorts(within) {               // while wiring, fade every port that
 }
 function drawView() {
   $('world').style.transform = $('world2').style.transform = `translate(${view.x}px,${view.y}px) scale(${view.k})`; const s = $('stage').style, d = 24 * view.k * (view.k < .5 ? 2 : 1); s.backgroundSize = `${d}px ${d}px`; s.backgroundPosition = `${view.x}px ${view.y}px`; $('stage').classList.remove('onwire');
-  const at = `${view.x} ${view.y} ${view.k}`; if (at !== seen) { seen = at; moving = true; clearTimeout(settleT); settleT = setTimeout(stopped, 120); } repaint();
+  const at = `${view.x} ${view.y} ${view.k}`; if (at !== seen) { closeMenu(); seen = at; moving = true; clearTimeout(settleT); settleT = setTimeout(stopped, 120); } repaint();
 }
 // Whole-graph work waits for a pause: drawT is the pending redraw after typing, checkT the pending validation.
 let env = CG.envOf(g), drawT = 0, checkT = 0, unchecked = false;
@@ -214,7 +224,7 @@ function refreshCard(id) {                 // rebuild the mounted card of one fu
     if (c.kind === 'fn') { c.geo = CG.card(g, c.n, c.ms, c.geo.rows[0]?.kind === 'folded'); c.h = c.geo.h; }
     else if (c.kind === 'type') { const h = CG.typeH(c.t); if (c.base) { c.h += h - c.base; c.base = h; } else c.h = h; }   // the Types view adds a list below
     else if (c.kind === 'mini') c.title = (classOf(g, c.n) ? classOf(g, c.n).name + '.' : '') + c.n.name;
-    const e = drawCard(c, info.bad, info.two); e.small = lite(); d.replaceWith(e); onCards.set(k, e); if (wire) markPorts([e]);
+    const e = mountCard(c); d.replaceWith(e); onCards.set(k, e); if (wire) markPorts([e]);
   }
 }
 function runChecks() {                     // problems, the badge, red cards and the suggestion lists
@@ -224,8 +234,8 @@ function runChecks() {                     // problems, the badge, red cards and
   $('typelist').replaceChildren(...[...g.types.map(t => t.name), ...g.boxes.filter(b => b.kind === 'class').map(b => b.name), 'float', 'int', 'index', 'str', 'bool', 'complex', 'Any', 'None', 'list[float]', 'dict[str, float]', 'array[float, 1]', 'array[complex, 2]', 'tuple[float, float]'].map(v => el('option', { value: v }))); $('filelist').replaceChildren(...[...new Set([...CG.units(g).map(u => fileOf(g, u.n, u.m)), ...g.types.map(t => t.file).filter(Boolean)])].sort().map(v => el('option', { value: v })));
 }
 function draw() {
-  clearTimeout(drawT); drawT = 0; pruneChosen(); env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); scene = mkScene(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
-  $('title').textContent = titleText(); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('propBtn').hidden = !g.proposals.length; $('propBtn').textContent = `${g.proposals.length} proposal${g.proposals.length > 1 ? 's' : ''}`;
+  clearTimeout(drawT); drawT = 0; env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); scene = mkScene(); pruneChosen(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
+  focusOption(); $('title').textContent = titleText(); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('propBtn').hidden = !g.proposals.length; $('propBtn').textContent = `${g.proposals.length} proposal${g.proposals.length > 1 ? 's' : ''}`;
   const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
   chatDraw(); planDrawn();
 }
@@ -238,20 +248,25 @@ function zoomAt(k, cx, cy) { k = Math.max(.05, Math.min(2.5, k)); view.x = cx - 
 
 // ---------- views ----------
 const VIEWS = [['default', 'Default'], ['file', 'Files'], ['focus', 'Focus'], ['call', 'Calls'], ['type', 'Types'], ['deps', 'Dependencies'], ['compare', 'Compare'], ['flow', 'Data flow']], OVER = [['none', 'Nothing'], ['language', 'Language'], ['file', 'File'], ['status', 'Build status'], ['review', 'Review']];
-$('view').replaceChildren(...VIEWS.map(([v, n]) => el('option', { value: v, textContent: n }))); $('overlay').replaceChildren(...OVER.map(([v, n]) => el('option', { value: v, textContent: n })));
-function setView(v, keep) { chosen.clear(); if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; vname = v; $('view').value = v; if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
+$('view').replaceChildren(...VIEWS.filter(([v]) => v !== 'focus').map(([v, n]) => el('option', { value: v, textContent: n }))); $('overlay').replaceChildren(...OVER.map(([v, n]) => el('option', { value: v, textContent: n })));
+function focusOption() {                   // Focus is in the View list only while it is showing, so the list always says where you are
+  let o = $('view').querySelector('[value=focus]'); if (vname !== 'focus') return o?.remove();
+  if (!o) $('view').append(o = el('option', { value: 'focus' })); o.textContent = `Focus: ${cut(nodeOf(shown, scene.center)?.name || 'unnamed', 24)}`; $('view').value = 'focus';
+}
+function backFromFocus() { const f = focusFrom; setView(f?.v || 'default', !!f); if (f) { view = { ...f.view }; drawView(); } $('stage').focus({ preventScroll: true }); }
+function setView(v, keep) { closeMenu(); if (v === 'focus' && vname !== 'focus') focusFrom = { v: vname, view: { ...view } }; chosen.clear(); if (sel && (tabGroup(sel) || isItem(sel) && !CG.byId(g, sel))) sel = null; if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; vname = v; $('view').value = v; if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); drawTools(); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
 $('view').onchange = e => setView(e.target.value); $('overlay').value = overlay; $('overlay').onchange = e => { overlay = e.target.value; store.set('codegraph:overlay', overlay); draw(); };
 function compareTo() { const own = cmpWith === 'plan' && plan?.base, saved = cmpWith === 'baseline' && g.baseline, base = own ? plan.base : saved ? g.baseline.graph : g, to = own || saved ? g : CG.withProposals(g); return { ...CG.diff(base, to), base, to }; }
 
 // ---------- tools ----------
 const toolsOf = l => [['select', 'Select'], ['area', 'Select area'], ...Object.entries(LANG(l).nodes).filter(([, n]) => n.tool).map(([k, n]) => [k, n.label]), ['group', 'Group']];
-function drawTools() { const s = el('select', { id: 'langSel', 'aria-label': 'Language for new nodes', title: 'Language for new nodes' }, CG.langIds().map(l => el('option', { value: l, textContent: label(l), selected: l === lang }))); s.onchange = () => { lang = s.value; if (!g.nodes.length && !g.boxes.length) { g.language = lang; commit(); side(); } setTool('select', true); }; $('tools').replaceChildren(s, ...toolsOf(lang).map(([t, n]) => el('button', { textContent: n, onclick: () => setTool(t), 'data-t': t, 'aria-pressed': t === tool })), el('button', { id: 'manyBtn', onclick: () => side('force') })); manyBar(); }
+function drawTools() { const s = el('select', { id: 'langSel', 'aria-label': 'Language for new nodes', title: 'Language for new nodes' }, CG.langIds().map(l => el('option', { value: l, textContent: label(l), selected: l === lang }))); s.onchange = () => { lang = s.value; if (!g.nodes.length && !g.boxes.length) { g.language = lang; commit(); side(); } setTool('select', true); }; $('tools').replaceChildren(...[vname === 'focus' && el('button', { id: 'backBtn', textContent: `← Back to ${VIEWS.find(v => v[0] === (focusFrom?.v || 'default'))[1]}`, onclick: backFromFocus }), s].filter(Boolean), ...toolsOf(lang).map(([t, n]) => el('button', { textContent: n, onclick: () => setTool(t), 'data-t': t, 'aria-pressed': t === tool })), el('button', { id: 'manyBtn', onclick: () => side('force') })); manyBar(); }
 // A narrow screen doesn't open the panel over the canvas by itself, so this opens it for several things.
 function manyBar() { const b = $('manyBtn'); if (b) { b.hidden = chosen.size < 2 || !narrow(); b.textContent = `${chosen.size} selected`; } }
-function setTool(t, quiet) { if (!quiet) flushDraw(); if (t !== 'select' && vname !== 'default') { setView('default'); } tool = t; wire = null; $('stage').classList.toggle('draw', t !== 'select'); drawTools(); if (!quiet) { markPorts(); drawWires(); } }
-function select(id, open = true, many = []) { flushDraw(); if (picked) { hits = new Set(); picked = false; for (const d of onCards.values()) d.classList.remove('hit'); } only(id); for (const i of many) chosen.add(i); lastTag = null; for (const d of [...onBoxes.values(), ...onCards.values()]) { const i = d.dataset.id || d.dataset.box; d.classList.toggle('sel', isSel(i)); if (d.dataset.id) d.classList.toggle('hit', hits.has(i)); } drawWires(); side(open); }
-function selectMany(ids, open) { const l = [...new Set(ids)].filter(i => CG.byId(g, i)); l.length > 1 ? select(null, open, l) : select(l[0] || null, open); }
-const current = () => chosen.size ? [...chosen] : sel && CG.byId(g, sel) ? [sel] : [];
+function setTool(t, quiet) { if (!quiet) flushDraw(); if (t !== 'select' && vname !== 'default' && !(scene?.tab && (t === 'area' || t === 'group'))) { setView('default'); } tool = t; wire = null; $('stage').classList.toggle('draw', t !== 'select'); drawTools(); if (!quiet) { markPorts(); drawWires(); } }
+function select(id, open = true, many = []) { flushDraw(); if (picked) { hits = new Set(); picked = false; for (const d of onCards.values()) d.classList.remove('hit'); } only(id); for (const i of many) chosen.add(i); lastTag = null; for (const d of [...onBoxes.values(), ...onCards.values()]) { const i = d.dataset.id || d.dataset.box || d.dataset.item; d.classList.toggle('sel', isSel(i)); if (d.dataset.id) d.classList.toggle('hit', hits.has(i)); } drawWires(); side(open); }
+function selectMany(ids, open) { const l = [...new Set(ids)].filter(picks); l.length > 1 ? select(null, open, l) : select(l[0] || null, open); }
+const current = () => chosen.size ? [...chosen] : sel && picks(sel) ? [sel] : [];
 const toggle = id => { const s = new Set(current()); s.delete(id) || s.add(id); selectMany(s); };
 const fresh = (base, used) => { let n = base, k = 2; while (used.includes(n)) n = base + '_' + k++; return n; };
 function addNode(x, y) { const n = CG.newNode({ name: fresh('new_function', g.nodes.map(n => n.name)), lang, x: Math.round(x - CG.NODE_W / 2), y: Math.round(y - 20) }, lang); const near = g.boxes.filter(b => b.kind !== 'group' && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]; const mate = near && g.nodes.find(q => q.parent === near.id && q.file); if (mate && langOf(g, mate) === lang) n.file = mate.file; g.nodes.push(n); added(n.id); }
@@ -266,28 +281,40 @@ function destroy(ids) { const c = ids.length === 1 && callOf(ids[0]); if (c) CG.
 function copyOf(n) { const c = clone(n); c.id = CG.uid('n_'); c.name = fresh(n.name, g.nodes.map(x => x.name)); c.x += 30; c.y += 30; c.methods.forEach(m => m.status = ''); g.nodes.push(c); return c.id; }
 function duplicate(id) { const n = nodeOf(g, id); if (!n) return; only(copyOf(n)); commit(); side(true); }
 function duplicateChosen() { const list = g.nodes.filter(n => chosen.has(n.id)); if (!list.length) return; const ids = list.map(copyOf); commit(); selectMany(ids); }
-function removeChosen() { askDelete([...chosen]); }
-function groupChosen() { flushDraw(); addBox('group', CG.groupRect(g, scene, chosen)); }
+function removeChosen() { const ids = [...chosen].filter(i => CG.byId(g, i)); if (ids.length) askDelete(ids); }
+function groupChosen() { flushDraw(); if (scene.tab) return groupInTab(current()); addBox('group', CG.groupRect(g, scene, chosen)); }
+function groupInTab(keys) {                // a group that exists only in this tab
+  const id = CG.groupItems(g, vname, keys.filter(k => isItem(k) || tabGroup(k)), fresh('New group', (g.views?.[vname]?.groups || []).map(G => G.name)), mkScene);
+  if (id) {                                // it may have been put below everything, out of sight
+    added(id); const b = scene.boxes.find(b => b.id === id), x = b && b.x * view.k + view.x, y = b && b.y * view.k + view.y;
+    if (b && (x < 0 || y < $('tools').offsetHeight || x + b.w * view.k > SW || y + b.h * view.k > SH)) center(id); return;
+  }
+  setTool('select', true); toast('Nothing there to group');
+}
+function dropGroup(id) { CG.ungroup(g, vname, id); only(null); commit(); side(false); }
 function join(a, b) { const no = why(a, b); if (no) return toast(no); const o = a.out ? a : b, i = a.out ? b : a; if (o.fn) { const n = nodeOf(g, i.node), m = n.methods.find(x => x.id === i.calls), c = m.calls.find(c => c.node === o.node); if (c && !c.uncertain) return toast('That call is already listed'); if (c) delete c.uncertain; else m.calls.push({ node: o.node }); commit(); return toast(`${n.name} can call ${nodeOf(g, o.node).name}. Open ${n.name} to place it`); } g.edges = g.edges.filter(e => !(e.to.node === i.node && e.to.port === i.port)); g.edges.push({ id: CG.uid('e_'), from: { node: o.node, port: o.port }, to: { node: i.node, port: i.port } }); commit(); }
 
 // ---------- pointer input ----------
 const stage = $('stage'), ptr = new Map(); let act = null;
+const mac = /Mac|iPhone|iPad/.test(navigator.platform);
 const world = e => { const r = stage.getBoundingClientRect(); return { x: (e.clientX - r.left - view.x) / view.k, y: (e.clientY - r.top - view.y) / view.k }; };
 const portAt = e => document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.port');
 const inside = b => { const kids = [...g.boxes, ...g.nodes].filter(i => i.parent === b.id); return kids.concat(kids.filter(k => k.kind !== 'function').flatMap(inside)); };
 const portXY = el => { const r = el.querySelector('i').getBoundingClientRect(), s = stage.getBoundingClientRect(); return { x: (r.left + r.width / 2 - s.left - view.x) / view.k, y: (r.top + r.height / 2 - s.top - view.y) / view.k }; };
 document.addEventListener('pointerdown', () => { if (!act) flushDraw(); }, true);   // costs nothing when nothing is pending
 stage.addEventListener('pointerdown', e => {
-  if (e.target.closest('#tools,#zoom,#key,#chat')) return; if (document.activeElement && document.activeElement !== stage) document.activeElement.blur(); stage.focus({ preventScroll: true }); stage.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
+  if (CG.rightPress(e, mac) || e.target.closest('#tools,#zoom,#key,#chat')) return; if (document.activeElement && document.activeElement !== stage) document.activeElement.blur(); stage.focus({ preventScroll: true }); stage.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
   if (ptr.size === 2) { if (act?.items) act.items.forEach(s => { s.i.x = s.x; s.i.y = s.y; }); if (act?.kind === 'size') { act.b.w = act.w; act.b.h = act.h; } const moved = act?.moved && act.kind !== 'pan' && act.kind !== 'marquee'; wire = null; $('ghost').hidden = true; act = pinch(); if (moved) { g = JSON.parse(lastJson); draw(); } else markPorts(); return; }
   if (ptr.size > 2) return; const p = world(e), t = e.target.isConnected ? e.target : document.elementFromPoint(e.clientX, e.clientY) || stage;   /* the flush above may have replaced the target */ act = { sx: e.clientX, sy: e.clientY, p, moved: false }; stage.classList.remove('onwire'); const port = t.closest('.port'), node = t.closest('.node'), edge = !node && edgeAt(p), rs = edge ? null : t.closest('.rs'), tag = edge ? null : t.closest('.tag'), ed = scene.edit;   // a wire lies over boxes, under nodes
-  const band = tool === 'area' || tool === 'select' && e.shiftKey && ed && !t.closest('.node,.port,.tag,.rs,.handle');
+  const band = tool === 'area' || tool === 'select' && e.shiftKey && (ed || scene.tab) && !t.closest('.node,.port,.tag,.rs,.handle');
+  const title = tag?.parentNode, item = scene.tab && (node ? node.dataset.item : title && (title.dataset.item || tabGroup(title.dataset.box) && title.dataset.box));   // what a drag would arrange
   if (e.button === 1) act.kind = 'pan'; else if (band) { act.kind = 'marquee'; act.add = e.shiftKey; act.edge = edge; } else if (tool !== 'select') act.kind = 'draw'; else if (t.closest('.handle')) { act.kind = 'rewire'; act.id = sel; act.end = t.closest('.handle').dataset.end; }
   else if (node?.classList.contains('ghost')) { act.kind = 'pan'; act.card = node.dataset; act.vx = view.x; act.vy = view.y; } else if (tag?.parentNode.classList.contains('ghost')) { act.kind = 'pan'; act.box = tag.parentNode.dataset.box; act.vx = view.x; act.vy = view.y; }
   else if (t.dataset?.open) { act.kind = 'open'; act.id = t.dataset.open; act.m = t.dataset.m; } else if (t.dataset?.fold) { act.kind = 'fold'; act.id = t.dataset.fold; act.key = node.dataset.key; } else if (port && vname !== 'compare') { act.kind = 'wire'; act.prev = wire; act.port = port; }
+  else if (item) { act.kind = 'arrange'; act.id = item; act.shift = e.shiftKey; act.many = chosen.has(item); act.keys = act.many ? [...chosen].filter(k => isItem(k) || tabGroup(k)) : [item]; act.before = JSON.stringify(g.views || null); act.dx = act.dy = 0; act.was = new Map(scene.boxes.filter(b => b.tab).map(b => [b.id, { x: b.x, y: b.y, w: b.w, h: b.h }])); }
   else if (node && node.dataset.id && ed) { act.kind = 'move'; act.id = node.dataset.id; const n = CG.byId(g, act.id); dragSet([n], e.shiftKey); } else if (node && scene.files && nodeOf(g, node.dataset.id)) { act.kind = 'refile'; act.id = node.dataset.id; act.key = node.dataset.key; act.el = node; }
   else if (rs) { act.kind = 'size'; act.b = CG.byId(g, rs.dataset.rs); act.id = act.b.id; act.w = act.b.w; act.h = act.b.h; } else if (tag && ed) { act.kind = 'move'; act.id = tag.parentNode.dataset.box; const b = CG.byId(g, act.id); dragSet([b, ...inside(b)], e.shiftKey); }
-  else { act.kind = 'pan'; act.edge = edge; act.box = edge ? null : t.closest('.box')?.dataset.box; act.card = node?.dataset; act.fbox = tag?.parentNode.dataset.key; } if (['pan', 'open', 'fold'].includes(act.kind)) { act.vx = view.x; act.vy = view.y; }
+  else { act.kind = 'pan'; act.edge = edge; act.box = edge ? null : t.closest('.box')?.dataset.box; act.card = node?.dataset; } if (['pan', 'open', 'fold'].includes(act.kind)) { act.vx = view.x; act.vy = view.y; }
 });
 function dragSet(items, shift) {             // what a drag of act.id moves: all of the selection, when it is part of one
   act.shift = shift; act.many = chosen.has(act.id); if (act.many) items = CG.moveSet(g, chosen);
@@ -302,15 +329,46 @@ stage.addEventListener('pointermove', e => {
   if (['pan', 'open', 'fold'].includes(act.kind)) { stage.classList.add('pan'); view.x = act.vx + e.clientX - act.sx; view.y = act.vy + e.clientY - act.sy; drawView(); }
   else if (act.kind === 'move') {
     for (const s of act.items) { s.i.x = Math.round(s.x + dx); s.i.y = Math.round(s.y + dy); const k = CSS.escape(s.i.id), d = document.querySelector(`#nodes [data-id="${k}"],#boxes [data-box="${k}"]`); if (d) { d.style.left = s.i.x + 'px'; d.style.top = s.i.y + 'px'; } } if (!act.busy) { act.busy = true; requestAnimationFrame(() => { if (act) act.busy = false; if (act?.kind !== 'move') return; if (scene.cards.length < 400) { scene = mkScene(); drawWires(); drawHalo(); } if (!act.many) hover(CG.byId(g, act.id)); }); }
-  } else if (act.kind === 'refile') { act.el.style.transform = `translate(${dx}px,${dy}px)`; act.el.style.zIndex = 9; const f = fileAt(p); act.to = f; document.querySelectorAll('#boxes .box').forEach(d => d.classList.toggle('over', !!f && d.dataset.key === f.key)); document.querySelectorAll('.filec').forEach(d => d.classList.toggle('hit', !!f && d.dataset.key === f.key)); }
+  } else if (act.kind === 'arrange') { act.dx = dx; act.dy = dy; arrangeMove(act); }
+  else if (act.kind === 'refile') { act.el.style.transform = `translate(${dx}px,${dy}px)`; act.el.style.zIndex = 9; const f = fileAt(p); act.to = f; document.querySelectorAll('#boxes .box').forEach(d => d.classList.toggle('over', !!f && d.dataset.key === f.key)); document.querySelectorAll('.filec').forEach(d => d.classList.toggle('hit', !!f && d.dataset.key === f.key)); }
   else if (act.kind === 'size') { act.b.w = Math.max(120, Math.round(act.w + dx)); act.b.h = Math.max(80, Math.round(act.h + dy)); const d = document.querySelector(`#boxes [data-box="${CSS.escape(act.id)}"]`); d.style.width = act.b.w + 'px'; d.style.height = act.b.h + 'px'; }
   else if (act.kind === 'marquee' || act.kind === 'draw' && ['class', 'module', 'group'].includes(tool)) { const r = rect(act.p, p), s = $('ghost').style; $('ghost').hidden = false; s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px'; }
   else if (act.kind === 'rewire') { if (first) rewireGrab(act); rewireMove(act, e, p); }
   else if (act.kind === 'wire') {
-    if (first) { const ref = refOf(act.port), old = !ref.out && !ref.calls && g.edges.find(x => x.to.node === ref.node && x.to.port === ref.port); if (old) { const src = document.querySelector(`#nodes .port[data-node="${CSS.escape(old.from.node)}"][data-port="${CSS.escape(old.from.port)}"]`); g.edges = g.edges.filter(x => x !== old); wire = { ref: { ...old.from, out: true, fn: false }, out: true, p: src ? portXY(src) : portXY(act.port), fn: false }; act.old = old; scene = mkScene(); drawItems(); drawWires(); } else wire = { ref, out: ref.out, p: portXY(act.port), fn: ref.fn || !!ref.calls }; markPorts(); }
+    if (first) { const ref = refOf(act.port), old = !ref.out && !ref.calls && g.edges.find(x => x.to.node === ref.node && x.to.port === ref.port); if (old) { const src = document.querySelector(`#nodes .port[data-node="${CSS.escape(old.from.node)}"][data-port="${CSS.escape(old.from.port)}"]`); g.edges = g.edges.filter(x => x !== old); wire = { ref: { ...old.from, out: true, fn: false }, out: true, p: src ? portXY(src) : portXY(act.port), fn: false }; act.old = old; scene = mkScene(); drawItems(); drawWires(); } else wire = { ref, out: ref.out, p: portXY(act.port), fn: ref.fn || !!ref.calls }; markPorts(); drawWires(); }
     wire.at = p; repaint(); document.querySelector('.port.aim')?.classList.remove('aim'); const o = portAt(e); if (o && !o.classList.contains('no')) o.classList.add('aim');
   }
 });
+// ----- arranging a tab -----
+const restore = a => { const v = JSON.parse(a.before); if (v) g.views = v; else delete g.views; };   // as the drag found them
+const mounted = () => [...$('boxes').children, ...$('nodes').children];
+function arrangeMove(a) {                  // while dragging: under 400 cards the tab is laid out again each frame, over that only what is held moves
+  if (scene.cards.length >= 400) {
+    const at = new Map([...scene.boxes, ...scene.cards].map(i => [i.key, i])), held = new Set([...a.keys, ...scene.boxes.filter(b => b.tab && a.keys.includes(b.id) && !scene.files).flatMap(b => b.holds)]);
+    const moves = i => { for (let k = i.item || i.host || i.id; k; k = scene.under?.get(k)) if (held.has(k)) return true; return false; };
+    const over = CG.dropAt(scene, g.views?.[vname]?.groups || [], a.keys, a.dx, a.dy);
+    for (const d of mounted()) { const i = at.get(d.dataset.key); if (!i) continue; if (i.tab) d.classList.toggle('over', over.has(i.id)); if (moves(i)) { d.style.left = i.x + a.dx + 'px'; d.style.top = i.y + a.dy + 'px'; } }
+    return;
+  }
+  if (a.busy) return; a.busy = true;
+  requestAnimationFrame(() => {
+    a.busy = false; if (act !== a) return; restore(a); CG.shiftItems(g, vname, a.keys, a.dx, a.dy, mkScene); scene = mkScene(new Set(a.keys)); cards = new Map(scene.cards.map(c => [c.key, c]));
+    const at = new Map([...scene.boxes, ...scene.cards].map(i => [i.key, i])), over = g.views?.[vname]?.groups ? CG.dropTargets(g, vname, a.keys, mkScene, a.was) : new Set();
+    for (const d of mounted()) { const i = at.get(d.dataset.key); if (!i) continue; d.style.left = i.x + 'px'; d.style.top = i.y + 'px'; if (d.classList.contains('box')) { d.style.width = i.w + 'px'; d.style.height = i.h + 'px'; d.classList.toggle('over', over.has(i.id)); } }
+    drawWires(); drawHalo();
+  });
+}
+function arrangeDrop(a) {                  // let go: one undo step
+  restore(a); CG.shiftItems(g, vname, a.keys, a.dx, a.dy, mkScene); CG.dropItems(g, vname, a.keys, mkScene, a.was); if (!a.many) only(a.id); commit(); side(false);
+}
+function arrangeTap(a) {                   // a press without a drag
+  if (a.shift) return toggle(a.id);
+  const c = scene.cards.find(c => c.item === a.id) || scene.boxes.find(b => b.item === a.id);
+  if (c?.dep) { hits = new Set(); only(a.id); drawWires(); return side(depPanel(c)); }
+  if (c?.kind === 'folder' || c?.kind === 'file') { toggled.has(a.id) ? toggled.delete(a.id) : toggled.add(a.id); hits = new Set(); only(a.id); draw(); return side(); }   // selected too, so its connections show
+  select(a.id);
+}
+
 const fileAt = p => { const h = [...scene.cards.filter(c => c.kind === 'file'), ...scene.boxes.filter(b => b.kind === 'file')].find(b => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h); return h ? { key: h.key, file: h.file.file, lang: h.lang } : null; };
 function hover(i) { if (!i) return; const s = CG.anchorOf(g, i), x = i.x + s.w / 2, y = i.y + s.h / 2, isBox = ['class', 'module', 'group'].includes(i.kind), skip = new Set(isBox ? [i.id, ...inside(i).map(k => k.id)] : []), min = isBox ? i.w * i.h : 0, b = CG.isType(i) ? null : g.boxes.filter(b => !skip.has(b.id) && b.w * b.h > min && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]; document.querySelectorAll('.box').forEach(d => d.classList.toggle('over', !!b && d.dataset.box === b.id)); }
 const shutAt = e => { const c = cards.get(document.elementFromPoint(e.clientX, e.clientY)?.closest?.('#nodes .node')?.dataset.key); return c?.geo?.folded ? c : null; };   // the folded card under the pointer
@@ -321,19 +379,19 @@ function up(e) {
     $('ghost').hidden = true; if (wire) { wire = null; markPorts(); drawWires(); } if (tool === 'area') setTool('select', true);
     if (a.moved) selectMany([...(a.add ? current() : []), ...CG.within(scene, rect(a.p, p))]); else if (a.add && a.edge) select(a.edge); return;
   }
-  if (a.kind === 'draw') { $('ghost').hidden = true; if (tool === 'function') return addNode(p.x, p.y); if (['record', 'enum', 'abstract', 'alias'].includes(tool)) return addType(tool, p.x, p.y); const r = rect(a.p, p); return addBox(tool, r.w > 60 && r.h > 50 ? { ...r, w: Math.max(120, r.w), h: Math.max(80, r.h) } : { x: a.p.x - 20, y: a.p.y - 20, w: 340, h: 240 }); }
+  if (a.kind === 'draw') { $('ghost').hidden = true; if (tool === 'group' && scene.tab) return groupInTab(CG.inRect(scene, rect(a.p, p))); if (tool === 'function') return addNode(p.x, p.y); if (['record', 'enum', 'abstract', 'alias'].includes(tool)) return addType(tool, p.x, p.y); const r = rect(a.p, p); return addBox(tool, r.w > 60 && r.h > 50 ? { ...r, w: Math.max(120, r.w), h: Math.max(80, r.h) } : { x: a.p.x - 20, y: a.p.y - 20, w: 340, h: 240 }); }
   if (a.kind === 'wire') {
     if (a.moved) { const w = wire, o = portAt(e); wire = null; const n = g.edges.length; const shut = !o && shutAt(e); if (o && w) { const r = refOf(o); if (r.node !== w.ref.node || r.port !== w.ref.port || r.calls !== w.ref.calls) join(w.ref, r); } else if (shut && shut.id !== w?.ref.node) shutHint(shut); if (a.old && g.edges.length === n && (o || shut)) g.edges.push(a.old); a.old ? commit() : draw(); return; }
     const ref = refOf(a.port); if (a.prev) { const q = a.prev.ref; wire = null; if (q.node !== ref.node || q.port !== ref.port || q.calls !== ref.calls || q.fn !== ref.fn) join(q, ref); return draw(); } wire = { ref, out: ref.out, p: portXY(a.port), fn: ref.fn || !!ref.calls }; markPorts(); return toast(ref.fn ? `Now tap the calls row of the function that should call ${nodeOf(g, ref.node).name}` : ref.calls ? 'Now tap the diamond at the top right of the function to call' : `${findPort(g, ref).p.name}: ${canon(findPort(g, ref).p.type) || 'no type'}. Now tap a port to connect it to`);
   }
   if (a.kind === 'rewire') return a.moved ? rewireDrop(a, e) : undefined;
   if (wire) { const shut = !a.moved && a.kind !== 'fold' && shutAt(e); if (shut && shut.id !== wire.ref.node) shutHint(shut); wire = null; markPorts(); drawWires(); }
+  if (a.kind === 'arrange') return a.moved ? arrangeDrop(a) : arrangeTap(a);
   if (a.kind === 'fold' && !a.moved) return toggleFold(a.id, a.key);
   if (a.kind === 'open' && !a.moved) { if (chosen.size) select(a.id, false); only(a.id); drawWires(); if (vname === 'compare') return select(a.id); return openFn(a.id, a.m); }
   if (a.kind === 'refile' && a.moved) { const c = cards.get(a.key), n = nodeOf(g, a.id), l = langOf(g, n); if (a.to && a.to.key !== c.key.slice(c.id.length + 1)) { if (a.to.lang !== l) toast(`${n.name} is ${label(l)}, so it can’t go in a ${label(a.to.lang)} file`); else if (LANG(l).rules.classes === 'scope' && classOf(g, n)) toast(`${n.name} is a method. Move its class instead`); else { if (c.ms.length === n.methods.length) { n.file = a.to.file; n.methods.forEach(m => m.file = ''); } else c.ms.forEach(m => m.file = a.to.file === n.file ? '' : a.to.file); commit(); side(); return toast(`${n.name} now lives in ${a.to.file || 'the default file'}`); } } return draw(); }
   if (a.moved) { if (a.kind === 'move' || a.kind === 'size') { if (!a.many) only(a.id); commit(); side(false); } return; }
   if (a.kind === 'move' && a.shift) return toggle(a.id);
-  if (a.card?.key && !a.card.id || a.fbox && scene.files) { const k = a.fbox?.slice(1) || a.card.key, c = scene.cards.find(c => c.key === k); if (scene.files && (c || a.fbox?.startsWith('f'))) { toggled.has(k) ? toggled.delete(k) : toggled.add(k); return draw(); } if (c?.dep) { hits = new Set(); only(c.key); drawWires(); return side(depPanel(c)); } }
   select(a.edge || a.id || a.card?.id || a.box || null);
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
@@ -341,16 +399,55 @@ stage.addEventListener('dblclick', e => { const t = document.elementFromPoint(e.
 let hovered = null;                        // the pointer over a wire shows it can be clicked
 stage.addEventListener('pointermove', e => { if (e.buttons || ptr.size || tool !== 'select') return; const queued = hovered; hovered = e; if (!queued) requestAnimationFrame(() => { const h = hovered; hovered = null; stage.classList.toggle('onwire', !ptr.size && !h.target.closest('.node,#tools,#zoom,#key,#chat') && !!edgeAt(world(h))); }); });
 stage.addEventListener('wheel', e => { if (e.target.closest('#chat') && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (e.target.closest('#chat')) return; const r = stage.getBoundingClientRect(), wheel = Math.abs(e.deltaY) >= 100 && !e.deltaX; if (e.ctrlKey || e.metaKey || (e.deltaMode === 0 && wheel)) zoomAt(view.k * Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 100 ? .0015 : .01)), e.clientX - r.left, e.clientY - r.top); else { view.x -= e.deltaX; view.y -= e.deltaY; drawView(); } }, { passive: false });
-addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); remove(sel); } else if (k === 'escape') { setTool('select'); select(null, false); } });
+addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if ((k === 'contextmenu' || k === 'f10' && e.shiftKey) && menuKey()) return e.preventDefault(); if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); if (tabGroup(sel)) dropGroup(sel); else if (CG.byId(g, sel) || !isItem(sel)) remove(sel); } else if (k === 'escape') { setTool('select'); select(null, false); } });
+
+// ---------- the menu on a function ----------
+// Right-click (Ctrl+click on a Mac, a long press where the browser sends one), Shift+F10 or the menu key.
+let menuBack = null;                       // where focus goes back to
+function closeMenu(back = true) { const m = $('menu'); if (m.hidden) return; const inside = m.contains(document.activeElement); m.hidden = true; if (back && inside) (menuBack?.isConnected ? menuBack : stage).focus({ preventScroll: true }); }
+function openMenu(id, x, y) {
+  closeMenu(); const m = $('menu'), item = (textContent, run) => el('button', { role: 'menuitem', tabIndex: -1, textContent, onclick: () => { closeMenu(); if (nodeOf(g, id)) run(); } });
+  m.replaceChildren(item('Focus', () => { only(id); setView('focus'); }), item('Open outline', () => openFn(id))); m.setAttribute('aria-label', nodeOf(g, id).name || 'unnamed');
+  menuBack = document.activeElement; m.hidden = false; const at = CG.keepInside(x, y, m.offsetWidth, m.offsetHeight, innerWidth, innerHeight); m.style.left = at.x + 'px'; m.style.top = at.y + 'px'; m.firstChild.focus({ preventScroll: true });
+}
+stage.addEventListener('contextmenu', e => {
+  const n = e.target.closest('#nodes .node'), id = CG.menuTarget(g, n?.dataset.id, n?.classList.contains('ghost')); if (!id) return;   // anywhere else the browser's own menu shows
+  e.preventDefault(); if (act?.moved) return; act = null; ptr.clear(); openMenu(id, e.clientX, e.clientY);   // a long press had started as a drag
+});
+$('menu').addEventListener('contextmenu', e => e.preventDefault());
+$('menu').addEventListener('keydown', e => {
+  e.stopPropagation(); const l = [...$('menu').children], i = l.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); l[(to + l.length) % l.length].focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(); }
+});
+document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(false); }, true);
+stage.addEventListener('wheel', () => closeMenu(), { passive: true }); addEventListener('resize', () => closeMenu()); addEventListener('blur', () => closeMenu());
+function menuKey() {                       // the keyboard's way in, for the selected function
+  const id = CG.menuTarget(g, sel); if (!id) return false;
+  const d = [...$('nodes').children].find(d => d.dataset.id === id), r = (d || stage).getBoundingClientRect(); openMenu(id, d ? r.left + 20 : r.left + r.width / 2, d ? r.top + 20 : r.top + r.height / 2); return true;
+}
 
 // ---------- inspector ----------
 function side(open) {                      // open: true, false, 'force' (also on a phone with nothing selected), or an array of panel content
   const s = $('side'), top = s.dataset.for === String(sel) ? s.scrollTop : 0, x = sel && find(sel); s.dataset.for = sel; if (open === false && sel === null && planOpen && plan && !narrow()) open = true; if (open !== undefined) s.classList.toggle('shut', !open || (sel === null && narrow() && open !== 'force' && !Array.isArray(open)));
-  if (!Array.isArray(open) && planShowing(x) && s.contains(planBox)) return planRender(); const body = Array.isArray(open) ? open : chosen.size ? manyForm() : x?.ghost ? ghostForm(x) : planShowing(x) ? [planBox] : vname === 'compare' && !x ? comparePanel() : !x ? projectForm() : x.t && x.m ? callForm(x) : x.kind === 'function' ? nodeForm(x) : CG.isType(x) ? typeForm(x) : x.kind ? boxForm(x) : edgeForm(x); s.replaceChildren(el('button', { id: 'closeSide', textContent: 'Done', onclick: () => s.classList.add('shut') }), ...body.flat(9).filter(Boolean)); planRender(); chatSide(); manyBar(); s.scrollTop = top;
+  if (!Array.isArray(open) && planShowing(x) && s.contains(planBox)) return planRender(); const body = Array.isArray(open) ? open : chosen.size ? manyForm([...chosen]) : x?.tabGroup ? tabGroupForm(x.tabGroup) : x?.item ? itemForm(x.item) : x?.ghost ? ghostForm(x) : planShowing(x) ? [planBox] : vname === 'compare' && !x ? comparePanel() : !x ? projectForm() : x.t && x.m ? callForm(x) : x.kind === 'function' ? nodeForm(x) : CG.isType(x) ? typeForm(x) : x.kind ? boxForm(x) : edgeForm(x); s.replaceChildren(el('button', { id: 'closeSide', textContent: 'Done', onclick: () => s.classList.add('shut') }), ...body.flat(9).filter(Boolean)); planRender(); chatSide(); manyBar(); s.scrollTop = top;
 }
-function manyForm() {
-  const fns = g.nodes.some(n => chosen.has(n.id));
-  return [el('h2', { textContent: `${chosen.size} selected` }), el('p', { class: 'sub', textContent: CG.tally(g, chosen) }), el('div', { class: 'acts' }, btn('Group them', groupChosen, 'go'), fns && btn('Duplicate functions', duplicateChosen), btn('Delete', removeChosen, 'danger'))];
+function manyForm(ids) {
+  const one = ids.length === 1 && [...scene.cards, ...scene.boxes].find(c => c.item === ids[0]), real = ids.filter(i => CG.byId(g, i)), fns = g.nodes.some(n => real.includes(n.id)), other = new Map();
+  for (const i of ids) if (!real.includes(i)) { const w = tabGroup(i) ? 'group' : scene.cards.find(c => c.item === i)?.kind === 'file' || scene.boxes.some(b => b.item === i) ? 'file' : 'folder'; other.set(w, (other.get(w) || 0) + 1); }
+  return [el('h2', { textContent: one?.title || `${ids.length} selected` }), el('p', { class: 'sub', textContent: [CG.tally(g, real), ...[...other].map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`)].filter(Boolean).join(', ') }), el('div', { class: 'acts' }, btn(one ? 'Group it' : 'Group them', groupChosen, 'go'), fns && btn('Duplicate functions', duplicateChosen), real.length > 0 && btn('Delete', removeChosen, 'danger')), hiddenNote()];
+}
+const hiddenNote = () => CG.crowded(scene) && el('p', { class: 'sub', style: 'margin-top:12px', textContent: 'Connections show for what you select.' });
+function itemForm(k) {                     // one file, folder or dependency
+  const c = scene.cards.find(c => c.item === k); return c?.dep ? depPanel(c) : manyForm([k]);
+}
+const viewName = () => VIEWS.find(v => v[0] === vname)?.[1];
+function tabGroupForm(G) {                 // b() reads the live group, because undo replaces the objects
+  const id = G.id, b = () => tabGroup(id), n = G.items.length;
+  return [el('h2', { textContent: 'Group' }), el('p', { class: 'sub', textContent: `Exists only in the ${viewName()} tab. It changes no file and nothing in Default.` }), field('Name', 'f-name', G.name, v => b().name = v.trim()), field('Description', 'f-desc', G.description, v => b().description = v, { area: 1 }), boxStyle(G, b, false), el('p', { class: 'sub', style: 'margin-top:12px', textContent: `${n} member${n === 1 ? '' : 's'}` }), el('div', { class: 'acts' }, btn('Delete group, keep contents', () => dropGroup(id), 'danger'))].flat();
+}
+function tabSection() {                    // in the project panel, for a tab that keeps its own arrangement
+  if (!scene.tab) return null;
+  return [el('h4', { textContent: 'This tab' }), el('p', { class: 'sub', textContent: `What you drag and group in ${viewName()} affects only this tab.` }), hiddenNote(), g.views?.[vname] && el('div', { class: 'acts' }, btn('Reset this tab', () => { CG.resetTab(g, vname); only(null); commit(); side(); }))];
 }
 // Inputs change the live object and redraw only the canvas, so typing never loses focus.
 function field(label, id, value, set, o = {}) { const i = el(o.area ? 'textarea' : 'input', { id, value, spellcheck: !o.mono, autocapitalize: o.mono ? 'off' : 'sentences', autocomplete: 'off', class: o.mono ? 'mono' : '', placeholder: o.ph || '' }); if (o.list) i.setAttribute('list', o.list); i.oninput = () => { set(i.value); commit(id + sel); }; return el('label', { class: 'f' }, label, i); }
@@ -386,7 +483,7 @@ const langOptions = () => CG.langIds().map(l => [l, label(l)]);
 const swapExt = (f, l) => f.replace(new RegExp(`(${CG.langIds().map(i => '\\' + LANG(i).ext).join('|')})$`), LANG(l).ext);
 const boxTitle = x => nodeLabel(x.kind, x.lang) + ' box';
 // A group's colour, background opacity and layer. b() reads the live box, because undo replaces the objects.
-function boxStyle(x, b) {
+function boxStyle(x, b, layer = true) {
   const id = x.id, names = ['', ...CG.BOX_COLORS], custom = x.color?.[0] === '#';
   const pick = v => { const q = b(); v ? q.color = v : delete q.color; commit(); side(); $('side').querySelector(`[data-color="${v}"]`)?.focus(); };
   const swatches = names.map(v => el('button', { 'data-color': v, style: `--sw:var(${v ? '--box-' + v : '--group'})`, title: cap(v || 'default'), 'aria-label': cap(v || 'default'), 'aria-pressed': String((x.color || '') === v), onclick: () => pick(v) }));
@@ -395,7 +492,7 @@ function boxStyle(x, b) {
   const pct = el('output', { textContent: (x.opacity ?? 5) + '%' }), range = el('input', { type: 'range', id: 'f-alpha', min: 0, max: 100, value: x.opacity ?? 5, oninput: () => { b().opacity = +range.value; pct.textContent = range.value + '%'; live(); commit('alpha' + id); }, onchange: () => { lastTag = null; } });
   const move = (where, no) => () => { if (CG.moveBox(g, id, where)) commit(); else toast(no); };
   return [el('h4', { textContent: 'Colour' }), el('div', { class: 'swatches', role: 'group', 'aria-label': 'Colour' }, swatches, el('label', {}, picker, 'Custom')), el('label', { class: 'f' }, 'Background opacity', el('span', { class: 'alpha' }, range, pct)),
-    btnRow('Layer', [['To front', move('front', 'Already at the front')], ['Forward', move('forward', 'No overlapping box above it')], ['Backward', move('backward', 'No overlapping box below it')], ['To back', move('back', 'Already at the back')]])];
+    layer && btnRow('Layer', [['To front', move('front', 'Already at the front')], ['Forward', move('forward', 'No overlapping box above it')], ['Backward', move('backward', 'No overlapping box below it')], ['To back', move('back', 'Already at the back')]])].filter(Boolean);
 }
 function boxForm(x) {
   const id = x.id, b = () => CG.byId(g, id), cls = x.kind === 'class'; return [el('h2', { textContent: boxTitle(x) }), el('p', { class: 'sub', textContent: boxHelp(x) }), field('Name', 'f-name', x.name, v => b().name = v.trim(), { mono: x.kind !== 'group' }), field('Description', 'f-desc', x.description, v => b().description = v, { area: 1 }), choose('Kind', 'f-kind', x.kind, [...boxKinds(), 'group'].map(k => [k, nodeLabel(k, k === x.kind ? x.lang : boxLang(k))]), v => { const q = b(); q.kind = v; q.lang = v === 'group' ? '' : boxLang(v); if (v !== 'group') { q.name = q.name.replace(/\W+/g, '_'); delete q.color; delete q.opacity; } }),
@@ -428,7 +525,7 @@ function typesNote() {
     has.length && `Use index for positions in an array: it counts from ${andList(has.map(l => `${LANG(l).words.countsFrom} in ${label(l)}`))}.`,
     ...told.map(l => LANG(l).words.typesNote)].filter(Boolean).join(' ');
 }
-function projectForm() { const n = CG.units(g), d = n.filter(u => u.m.status).length; return [el('h2', { textContent: 'Project' }), el('p', { class: 'sub', textContent: `${g.nodes.length} functions, ${d} of ${n.length} implemented` }), field('Name', 'f-name', g.name, v => g.name = v), field('What the application does', 'f-desc', g.description, v => g.description = v, { area: 1 }), CG.languages(g).length > 1 && choose('Main language, which runs the data arrows', 'f-ml', g.language, langOptions(), v => g.language = v), CG.languages(g).map(l => field(`Extra ${LANG(l).words.imports} lines`, 'f-imp' + l, g.imports[l] || '', v => g.imports[l] = v, { area: 1, mono: 1, ph: LANG(l).words.importExample })), field('Types from other packages, separated by commas', 'f-ext', g.externals.join(', '), v => g.externals = commas(v), { mono: 1, ph: 'Path, DataFrame' }), el('p', { class: 'sub', style: 'margin-top:14px', textContent: typesNote() }), foldForm(), el('div', { class: 'acts' }, btn('Add a type', () => addType('record')))].flat(); }
+function projectForm() { const n = CG.units(g), d = n.filter(u => u.m.status).length; return [el('h2', { textContent: 'Project' }), el('p', { class: 'sub', textContent: `${g.nodes.length} functions, ${d} of ${n.length} implemented` }), tabSection(), field('Name', 'f-name', g.name, v => g.name = v), field('What the application does', 'f-desc', g.description, v => g.description = v, { area: 1 }), CG.languages(g).length > 1 && choose('Main language, which runs the data arrows', 'f-ml', g.language, langOptions(), v => g.language = v), CG.languages(g).map(l => field(`Extra ${LANG(l).words.imports} lines`, 'f-imp' + l, g.imports[l] || '', v => g.imports[l] = v, { area: 1, mono: 1, ph: LANG(l).words.importExample })), field('Types from other packages, separated by commas', 'f-ext', g.externals.join(', '), v => g.externals = commas(v), { mono: 1, ph: 'Path, DataFrame' }), el('p', { class: 'sub', style: 'margin-top:14px', textContent: typesNote() }), foldForm(), el('div', { class: 'acts' }, btn('Add a type', () => addType('record')))].flat(); }
 function foldForm() {
   const ids = g.nodes.filter(n => n.methods.length > 1).map(n => n.id); if (!ids.length) return null;
   const close = () => { if (!CG.closeGaps(g, folds())) return toast('No gaps to close'); commit(); toast('Moved cards up. Undo puts them back'); fit(); };
@@ -548,7 +645,7 @@ async function flush() {
 }
 function take(n, msg) { const j = JSON.stringify(n); if (j === lastJson) return; undo.push(lastJson); redo = []; g = n; lastJson = j; lastTag = null; if (sel && !find(sel)) sel = null; draw(); if (!$('side').contains(document.activeElement)) side(); if ($('fn').open && !$('fn').contains(document.activeElement)) fnNode() ? drawFn() : $('fn').close(); if ($('props').open) openProps(); toast(msg); }
 function adoptDisk(b, clash) { const old = JSON.parse(lastJson), n = CG.normalize(b.graph); rev = b.rev; if (clash) { const bare = x => JSON.stringify({ ...CG.pack(x), proposals: 0 }); if (bare(n) === bare(JSON.parse(undo[0] || lastJson)) || n.proposals.length > old.proposals.length && !n.proposals.every(p => old.proposals.some(q => q.id === p.id))) { const seen = new Set(old.proposals.map(p => p.id)); n.proposals.forEach(p => { if (!seen.has(p.id)) g.proposals.push(p); }); lastJson = JSON.stringify(g); dirty = true; draw(); return toast('A new proposal arrived'); } } take(n, clash ? `${graphName()} changed on disk, so that version was loaded. Undo brings yours back` : n.proposals.length > old.proposals.length ? 'A new proposal arrived' : `Updated from ${graphName()}`); }
-function open(id, graph) { pid = id; g = graph; planLoad(true); lang = g.language; lastJson = JSON.stringify(g); undo = []; redo = []; only(null); lastTag = null; wire = null; hits = new Set(); toggled = new Set(); focusId = null; if (id) store.set(LK + ':last', id); setTool('select', true); setView(g.nodes.length > 80 ? 'file' : 'default'); runChecks(); side(!narrow()); watch(); }
+function open(id, graph) { pid = id; g = graph; planLoad(true); lang = g.language; lastJson = JSON.stringify(g); undo = []; redo = []; only(null); lastTag = null; wire = null; hits = new Set(); toggled = new Set(); focusId = null; if (id) store.set(LK + ':last', id); setTool('select', true); setView('default'); runChecks(); side(!narrow()); watch(); }
 function watch() {                         // pick up edits made on another device or by Claude
   stopWatch?.(); stopWatch = null; if (mode !== 'db' || !pid) return; const id = pid; try { stopWatch = db.doc('projects/' + id).onSnapshot(async s => { if (!s.exists || s.metadata?.hasPendingWrites || s.metadata?.fromCache || id !== pid || dirty || busy || act) return; const d = s.data(); if (d.updated <= (projects[id]?.updated || 0)) return; try { const n = CG.normalize(await readDoc(id, d)); if (id !== pid || dirty || busy) return; projects[id] = { ...clone(d) }; take(n, 'Updated from another device'); } catch { /* the next snapshot has it whole */ } }, () => {}); } catch { /* live updates are optional */ }
 }
@@ -566,7 +663,7 @@ function convertButtons() {                // one for each language the project 
   document.querySelectorAll('[data-convert]').forEach(b => b.remove());
   if (mode !== 'disk') $('dupProj').after(...CG.langIds().filter(l => l !== g.language).map(l => el('button', { textContent: `Convert a copy to ${label(l)}`, 'data-convert': l, onclick: () => convertTo(l) })));
 }
-$('baseBtn').onclick = () => { const c = clone(g); c.baseline = null; c.proposals = []; g.baseline = { name: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' baseline', at: Date.now(), graph: c }; cmpWith = 'baseline'; commit(); $('proj').close(); toast('Baseline saved. Change the graph, then open the Compare view'); };
+$('baseBtn').onclick = () => { const c = clone(g); c.baseline = null; c.proposals = []; delete c.views; g.baseline = { name: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' baseline', at: Date.now(), graph: c }; cmpWith = 'baseline'; commit(); $('proj').close(); toast('Baseline saved. Change the graph, then open the Compare view'); };
 $('exJson').onclick = () => saveFile(CG.snake(g.name) + '.json', JSON.stringify(CG.pack(g), null, 1)); $('imJson').onclick = () => $('fileIn').click();
 $('fileIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { await start(CG.normalize(JSON.parse(await f.text()))); } catch (x) { $('proj').close(); toast(x instanceof SyntaxError ? 'That file isn’t valid JSON' : x.message); } };
 $('delProj').onclick = async e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = `Really delete “${g.name}”?`; return; } const id = pid, d = projects[id]; clearTimeout(timer); dirty = false; stopWatch?.(); stopWatch = null; try { if (mode === 'db') { await db.doc('projects/' + id).delete(); for (let i = 0; i < (d?.parts || 0); i++) db.doc(`projects/${id}/parts/${d.updated}-${i}`).delete().catch(() => {}); } delete projects[id]; if (mode === 'local') store.set(LK, JSON.stringify(projects)); } catch { return toast('Couldn’t delete it. Try again.'); } $('proj').close(); open(null, CG.example()); status('Example'); };
@@ -700,14 +797,14 @@ function planSync() {                      // before every scene: what differs f
   plan.ch = plan.ix ? CG.changes(plan.ix, g) : null;
   plan.after = plan.since ? CG.changes(plan.since, g).count : 0;
 }
-function mkScene() {                       // the one place that adds what was removed to a view
+function mkScene(loose) {                  // the one place that adds what was removed to a view; `loose` is what is being dragged in a tab
   const ch = NO_GHOSTS.includes(vname) ? null : plan?.ch;
   let h = ch ? CG.withGhosts(g, ch) : g;
   shown = vname === 'compare' && cmp ? cmp.union : h;
   // Data flow and Focus pick their cards by the arrows, so they are shown the old ones too.
   if ((vname === 'flow' || vname === 'focus') && ch?.ghosts.arrows.length) h = { ...h, edges: [...g.edges, ...ch.ghosts.arrows.map(a => ({ ...a.e, id: a.id }))] };
   const near = vname === 'focus' ? ch?.ghosts.calls.map(c => [c.to, c.from]) : undefined;   // old calls: their ends need cards
-  const s = CG.scene(h, vname, { near, focus: focusId, toggled, folds: vname === 'compare' ? null : folds(), union: cmp?.union, marks: cmp?.marks });
+  const s = CG.scene(h, vname, { loose, near, focus: focusId, toggled, folds: vname === 'compare' ? null : folds(), union: cmp?.union, marks: cmp?.marks });
   if (!ch) return s;
   // A removed function still lists its calls, and those arrows were added: only the faded wires below are wanted.
   const gone = new Set(ch.ghosts.nodes.map(n => n.id));
@@ -799,7 +896,7 @@ function planDiscard() {                   // one undo step back to the graph th
   planDisarm();
   const h = CG.normalize(clone(plan.base)), status = new Map(g.nodes.flatMap(n => n.methods.map(m => [n.id + '/' + m.id, m.status])));
   for (const n of h.nodes) for (const m of n.methods) m.status = status.get(n.id + '/' + m.id) ?? m.status;
-  Object.assign(h, { uuid: g.uuid, proposals: g.proposals, baseline: g.baseline });
+  Object.assign(h, { uuid: g.uuid, proposals: g.proposals, baseline: g.baseline }); if (g.views) h.views = g.views; else delete h.views;   // arranging a tab is not part of the plan
   g = h; lastTag = null; only(null); commit(); planEnd(); toast('Changes discarded. Undo brings them back');
 }
 function planText() { return CG.changeText(plan.base, g, { id: plan.id, note: planNote }); }

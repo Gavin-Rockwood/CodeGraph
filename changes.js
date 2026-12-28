@@ -201,7 +201,8 @@
   function cardFinder(scene) {
     const byMethod = new Map(), byId = new Map();
     for (const c of scene.cards) {
-      if (c.kind === 'file' && c.file) c.file.fns.forEach?.((ms, id) => { if (Array.isArray(ms)) { ms.forEach(m => byMethod.set(id + '/' + m.id, c)); if (!byId.has(id)) byId.set(id, c); } });
+      const fns = c.kind === 'file' ? c.file?.fns : c.kind === 'folder' ? c.fns : null;   // a closed file or folder stands for what it holds
+      if (fns) fns.forEach?.((ms, id) => { if (Array.isArray(ms)) { ms.forEach(m => byMethod.set(id + '/' + m.id, c)); if (!byId.has(id)) byId.set(id, c); } });
       else if (c.kind === 'fn') { c.ms.forEach(m => byMethod.set(c.id + '/' + m.id, c)); byId.set(c.id, c); }
       else if (c.kind === 'mini') byId.set(c.id, c);
     }

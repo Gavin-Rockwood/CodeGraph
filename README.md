@@ -67,7 +67,7 @@ The editor is a canvas. The main building blocks:
 - **Types** — records, enums, aliases, and abstract types (can span both languages)
 - **Outline** — structured pseudo-code steps inside a function node
 
-Views: default, files, focus, calls, types, dependencies, compare, and data flow.
+Views: default, files, calls, types, dependencies, compare, and data flow. Right-click a function to focus on it. Files, calls, types, dependencies and data flow can each be arranged and grouped on their own.
 
 Colour by language, file, build status, or review findings.
 
