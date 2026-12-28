@@ -6,16 +6,39 @@ const { CG, check, sync, importProject } = require('../project.js');
 const { CLI, tempDir, cleanEnv, graph, hasCommand } = require('./helpers.js');
 
 const ROOT = path.join(__dirname, '..'), TOY = path.join(__dirname, 'fixtures', 'languages', 'toy'), PRELOAD = path.join(__dirname, 'fixtures', 'load-toy.js');
+// A Python project as it is without Toy, to see that loading Toy changes nothing in it.
+const plain = () => JSON.stringify([CG.blank('x', 'python').imports, CG.normalize({
+  version: 2, uuid: '00000000-0000-4000-8000-000000000000', name: 'plain', language: 'python', imports: { python: 'import os' },
+  packages: { python: 'plain', julia: '', pydir: '', imported: true, known: [] }, nodes: [{ id: 'n_a', name: 'load', lang: 'python' }]
+})]);
+const installed = CG.langIds(), before = plain();
 CG.loadLanguage(TOY);
 
 const run = (args, cwd) => spawnSync(process.execPath, ['-r', PRELOAD, CLI, ...args], { cwd, env: cleanEnv(), encoding: 'utf8', timeout: 60000 });
 const port = (id, name, type) => ({ id, name, type });
 const errors = g => CG.validate(g).filter(p => p.level === 'error').map(p => p.msg);
 
-test('the command line offers Toy', t => {
-  assert.match(run(['help']).stdout, /--lang python\|julia\|toy/);
+test('installing Toy leaves a Python project as it was', t => {
+  assert.deepStrictEqual(CG.langIds(), [...installed, 'toy']);
+  assert.strictEqual(plain(), before);
   const dir = tempDir(t);
-  assert.match(run(['init', '--lang', 'nope'], dir).stderr, /--lang must be python, julia or toy/);
+  sync(CG.normalize({ version: 2, name: 'x', language: 'python', nodes: [{ id: 'n_a', name: 'load', lang: 'python' }] }), dir);
+  fs.rmSync(path.join(dir, 'graph.json'), { force: true });
+  const g = importProject(dir).graph;
+  assert.ok(!('toy' in g.imports) && !('toy' in g.packages), JSON.stringify([g.imports, g.packages]));
+});
+
+test('graph.json keeps every string a reader saved, and only non-empty slots for Toy', () => {
+  const g = CG.normalize({ version: 2, nodes: [], imports: { toy: 'use math;' }, packages: { toy: 'demo', toydir: 'lib', toyroot: '', count: 2, imported: 'no', known: ['a'] } });
+  assert.strictEqual(g.imports.toy, 'use math;');
+  assert.deepStrictEqual(g.packages, { python: null, julia: '', pydir: '', toy: 'demo', toydir: 'lib', toyroot: '', imported: true, known: ['a'] });
+  assert.deepStrictEqual(CG.normalize(JSON.parse(JSON.stringify(g))).packages, g.packages);
+});
+
+test('the command line offers Toy', t => {
+  assert.ok(run(['help']).stdout.includes('--lang ' + CG.langIds().join('|')));
+  const dir = tempDir(t);
+  assert.ok(run(['init', '--lang', 'nope'], dir).stderr.includes(`--lang must be ${CG.orList(CG.langIds())}`));
   const r = run(['init', '--lang', 'toy'], dir);
   assert.strictEqual(r.status, 0, r.stderr);
   assert.strictEqual(graph(dir).language, 'toy');
@@ -26,7 +49,7 @@ test('from a blank project to Toy code that reads back', async t => {
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['-r', PRELOAD, CLI, 'mcp', '--apply'], cwd: dir, env: cleanEnv(), stderr: 'ignore' }));
   t.after(() => client.close());
   const { tools } = await client.listTools(), add = tools.find(x => x.name === 'add_function');
-  assert.deepStrictEqual(add.inputSchema.properties.language.enum, ['python', 'julia', 'toy']);
+  assert.deepStrictEqual(add.inputSchema.properties.language.enum, CG.langIds());
   assert.match(client.getInstructions(), /"# node" or "\/\/ node" comment/);
 
   const ok = async (name, args) => { const r = await client.callTool({ name, arguments: args }); assert.ok(!r.isError, r.content[0].text); return r.content[0].text; };

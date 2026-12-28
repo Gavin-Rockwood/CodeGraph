@@ -412,7 +412,9 @@ const CG = (() => {
 
   // ================= load and migrate =================
   function uuid() { const h = [...Array(32)].map(() => Math.floor(Math.random() * 16)); h[12] = 4; h[16] = 8 + (h[16] % 4); const s = h.map(x => x.toString(16)).join(''); return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`; }
-  const emptyImports = () => Object.fromEntries(IDS.map(l => [l, '']));
+  // Only languages whose names are reserved everywhere keep an empty slot, so that installing another one changes no graph.
+  const slot = (l, v) => v !== '' || !!LANGS.get(l)?.rules.reservedEverywhere;
+  const emptyImports = () => Object.fromEntries(IDS.filter(l => slot(l, '')).map(l => [l, '']));
   const blank = (name, language) => ({ format: 'code-graph', version: 2, uuid: uuid(), name: name || 'New project', language: language || IDS[0], description: '', imports: emptyImports(), externals: [], types: [], boxes: [], nodes: [], edges: [], proposals: [], baseline: null, packages: null });
   const S = v => v == null ? '' : String(v), N = (v, d) => Number.isFinite(+v) && v !== null ? Math.round(+v) : d, A = v => Array.isArray(v) ? v : [], L = v => LANGS.has(v) ? v : '';
   const newPort = (p, q = {}) => ({ id: S(q.id) || uid(p), name: S(q.name), type: S(q.type), default: S(q.default), kw: !!q.kw, star: q.star === '*' || q.star === '**' ? q.star : '' });
@@ -430,11 +432,16 @@ const CG = (() => {
     A(x.types).forEach(t => need(t?.lang, `Type ${S(t?.name)}`));
     A(x.boxes).forEach(b => { if (b?.kind === 'class' || b?.kind === 'module') need(b.lang, `The ${b.kind} ${S(b.name)}`); });
   }
+  // Every string a reader saved is kept. `imported` and `known` are ours.
+  function newPackages(p) {
+    const own = ['python', 'julia', 'pydir', 'imported', 'known'], more = [...new Set([...IDS, ...Object.keys(p)])].filter(k => !own.includes(k) && typeof p[k] === 'string' && (!LANGS.has(k) || slot(k, p[k])));
+    return { python: p.python == null ? null : S(p.python), julia: S(p.julia), pydir: S(p.pydir), ...Object.fromEntries(more.map(k => [k, p[k]])), imported: !!p.imported, known: A(p.known).map(S) };
+  }
   function normalize(x, inner) {           // accepts version 1 and 2; fills gaps and drops what doesn't belong
     if (!x || typeof x !== 'object' || !Array.isArray(x.nodes)) throw new Error('This file isn’t a code graph');
     installed(x);
     const lang = L(x.language) || IDS[0], g = blank(S(x.name), lang), old = !(x.version >= 2); if (/^[0-9a-f-]{36}$/.test(S(x.uuid))) g.uuid = x.uuid;
-    g.description = S(x.description); g.imports = emptyImports(); for (const [k, v] of Object.entries(x.imports || {})) g.imports[k] = S(v); g.externals = A(x.externals).map(S); if (x.packages && typeof x.packages === 'object') g.packages = { python: x.packages.python == null ? null : S(x.packages.python), julia: S(x.packages.julia), pydir: S(x.packages.pydir), ...Object.fromEntries(IDS.filter(l => l !== 'python' && l !== 'julia').map(l => [l, S(x.packages[l])])), imported: !!x.packages.imported, known: A(x.packages.known).map(S) };
+    g.description = S(x.description); g.imports = emptyImports(); for (const [k, v] of Object.entries(x.imports || {})) if (!LANGS.has(k) || slot(k, S(v))) g.imports[k] = S(v); g.externals = A(x.externals).map(S); if (x.packages && typeof x.packages === 'object') g.packages = newPackages(x.packages);
     g.types = A(x.types).map(newType); g.boxes = A(x.boxes).map(b => newBox(b, lang)); g.nodes = A(x.nodes).map(n => newNode(n, lang));
     g.edges = A(x.edges).filter(e => e?.from && e?.to).map(e => ({ id: S(e.id) || uid('e_'), from: { node: S(e.from.node), port: S(e.from.port) }, to: { node: S(e.to.node), port: S(e.to.port) } }));
     const ids = new Set(); for (const i of [...g.nodes, ...g.boxes, ...g.types, ...g.edges]) { if (!/^[\w-]{1,60}$/.test(i.id) || ids.has(i.id)) { if (!g.nodes.includes(i)) i.id = uid('x_'); else if (ids.has(i.id)) i.id = uid('n_'); else i.id = i.id.replace(/[^\w-]/g, '_').slice(0, 60); } ids.add(i.id); }

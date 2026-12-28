@@ -1726,6 +1726,35 @@
      "y": 44
     },
     {
+     "id": "n_taken",
+     "kind": "function",
+     "name": "run_print_line",
+     "lang": "julia",
+     "file": "report.jl",
+     "description": "Already has the name a wiring function would take.",
+     "decorators": [],
+     "async": false,
+     "exported": false,
+     "methods": [
+      {
+       "id": "m1",
+       "description": "",
+       "params": [],
+       "inputs": [],
+       "outputs": [],
+       "errors": [],
+       "tests": [],
+       "calls": [],
+       "outline": [],
+       "file": "",
+       "status": ""
+      }
+     ],
+     "parent": "b_rep",
+     "x": 2550,
+     "y": 44
+    },
+    {
      "id": "n_plot",
      "kind": "function",
      "name": "plot",

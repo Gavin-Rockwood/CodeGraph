@@ -43,6 +43,6 @@ const freePort = () => new Promise(done => {
   const s = net.createServer().listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => done(port)); });
 });
 
-const hasCommand = name => spawnSync(name, ['--version'], { encoding: 'utf8' }).status === 0;
+const hasCommand = name => ['--version', 'version'].some(arg => spawnSync(name, [arg], { encoding: 'utf8' }).status === 0);   // Go only knows the second
 
 module.exports = { CLI, tempDir, cleanEnv, write, graph, run, startEditor, freePort, hasCommand };

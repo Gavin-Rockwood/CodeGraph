@@ -40,7 +40,7 @@ function importProject(root) {
   if (!ids.some(l => P[l].length)) throw new Error(`No ${CG.orList(ids.filter(readerOf).map(l => readerOf(l).sources || CG.lang(l).label + ' sources'))} found in ${root}`);
   for (const l of ids) if (where[l]?.others?.length) warn.push(`Read the package ${where[l].name}; skipped ${where[l].others.join(', ')}`);
   const count = l => P[l].reduce((a, f) => a + f.functions.length, 0), lang = ids.reduce((best, l) => count(l) > count(best) ? l : best), g = CG.blank(where[lang]?.name || where[ids[0]]?.name || path.basename(path.resolve(root)), lang);
-  g.packages = Object.assign({}, ...ids.filter(readerOf).map(l => readerOf(l).packages ? readerOf(l).packages(where[l]) : { [l]: where[l]?.name || '' }), { imported: true }); const taken = new Set(), idOf = x => { const i = (x.node || '').split('/')[0]; if (!i || taken.has(i)) return undefined; taken.add(i); return i; }, info = [];
+  g.packages = Object.assign({}, ...ids.filter(l => readerOf(l) && (where[l] || CG.lang(l).rules.reservedEverywhere)).map(l => readerOf(l).packages ? readerOf(l).packages(where[l]) : { [l]: where[l]?.name || '' }), { imported: true }); const taken = new Set(), idOf = x => { const i = (x.node || '').split('/')[0]; if (!i || taken.has(i)) return undefined; taken.add(i); return i; }, info = [];
   for (const f of everyFile(P)) if (f.error) warn.push(`${f.file}: ${f.error}`);
   for (const l of ids) if (where[l]) (readerOf(l).importFiles || tools.importFiles)({ g, lang: l, files: P[l], where: where[l], root, warn: m => warn.push(m), info, idOf });
   // a parameterised type written without its parameters is fine; anything unknown is external

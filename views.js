@@ -31,7 +31,7 @@
 
   const V = {
     default(g, o) {
-      const cards = [...g.nodes.map(n => fnCard(g, n, n.x, n.y, n.methods, '', o)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
+      const cards = [...g.nodes.map(n => fnCard(g, n, n.x, n.y, n.methods, '', o)), ...g.types.map(t => typeCard(g, t))], by = new Map(cards.map(c => [c.id, c])), boxes = g.boxes.map(b => ({ key: b.id, id: b.id, kind: b.kind, lang: b.lang, title: b.name, x: b.x, y: b.y, w: b.w, h: b.h, edit: true })), bb = new Map(boxes.map(b => [b.id, b])), up = typeRef(g), wires = wiresFor(g, id => by.get(id));
       for (const t of g.types) for (const s of up(t)) { const A = by.get(t.id), B = by.get(s.id) || bb.get(s.id); if (B) wires.push({ key: 's' + t.id + s.id, id: null, kind: 'sub', a: { x: A.x, y: A.y + 17 }, b: { x: B.x + B.w, y: B.y + 17 }, ends: [t.id, s.id] }); } return { boxes, cards, wires, edit: true };
     },
     file(g, o) {

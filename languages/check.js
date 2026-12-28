@@ -25,6 +25,7 @@ function sampleGraph(id) {
   let x = 0;
   const node = (name, inputs, outputs, extra = {}) => ({ id: 'n_' + name, name, lang: id, description: `The ${name} function.`, x: (x += 400), y: 0, ...method(inputs, outputs), ...extra });
   const types = [{ id: 't_point', name: 'Point', kind: 'record', lang: id, description: 'A point.', super: has('abstract') ? 'Shape' : '', fields: [port('x', 'float'), port('tags', 'list[str]'), port('y', 'float', { default: '0' })] }];
+  types.push({ id: 't_blank', name: 'Blank', kind: 'record', lang: id, description: 'No fields.', fields: [] });
   if (has('enum')) types.push({ id: 't_mode', name: 'Mode', kind: 'enum', lang: id, values: ['fast', 'slow'] });
   if (has('abstract')) types.push({ id: 't_shape', name: 'Shape', kind: 'abstract', lang: id });
   if (has('alias')) types.push({ id: 't_span', name: 'Span', kind: 'alias', lang: id, target: 'tuple[float, float]' });
@@ -163,6 +164,13 @@ function behaviour(L, tmp, test) {
     }
     none(wrong, 'parse() disagrees with the graph');
   });
+  test('graph.json keeps what packages() returns', () => {
+    if (!L.reader.packages) return;
+    const got = L.reader.packages(locate(base)[id]);
+    const kept = JSON.parse(JSON.stringify(CG.normalize(copy({ ...g, packages: { ...got, imported: true } })).packages));
+    const again = CG.normalize(copy(CG.pack({ ...g, packages: kept }))).packages;
+    none(Object.entries(got).filter(([k, v]) => v !== '' && v !== null && v !== undefined && (kept[k] !== v || again[k] !== v)).map(([k]) => k), 'only strings are saved, and “imported” and “known” are taken; these are lost');
+  });
   test('a second sync writes nothing', () => none(sync(g, base).files, 'these were written again'));
 
   // Writes `emptyBody` where the placeholder of `double` is. Returns the file.
@@ -198,6 +206,20 @@ function behaviour(L, tmp, test) {
     must(x?.inputs.some(p => p.name === 'extra'), `the new input isn’t in ${file}`);
     must(text.includes(L.emptyBody) && !x.stub, `the body of double was lost from ${file}`);
     clean(h, dir);
+  });
+  // As above, in code a person has touched: a comment after the signature, and a function of their own.
+  test('after a change, a second sync of hand-edited code writes nothing', () => {
+    const h = change(edited), dir = folder(filled), file = L.outPath(g, target.n, target.m, F), x = functionOf(functions(g, dir), target);
+    const chars = Array.from(read(dir, file)), head = chars.slice(x.start, x.headEnd).join('').split('\n');
+    const at = head.findLastIndex(l => !l.trim().startsWith(L.comment) && l.includes(target.n.name + '('));
+    if (at >= 0) head[at] += `  ${L.comment} by hand`;
+    const other = units.find(u => u.n.id === 'n_halve'), own = L.fn(g, other.n, other.m, '').replace(CG.gen.mark(id, other.n, other.m) + '\n', '').replace(/halve/g, 'by_hand');
+    fs.writeFileSync(path.join(dir, file), chars.slice(0, x.start).join('') + head.join('\n') + chars.slice(x.headEnd).join('') + '\n'.repeat(L.gap) + own);
+    sync(h, dir);
+    const text = read(dir, file);
+    none(sync(h, dir).files, 'the second sync wrote these again');
+    must(text.includes(own.trimEnd()), `sync changed a function that isn’t in the graph, in ${file}`);
+    must(text.includes(L.emptyBody), `the body of double was lost from ${file}`);
   });
   const added = h => {
     h.nodes.push({ id: 'n_later', name: 'later', lang: id, description: 'Added later.', x: 4000, y: 0, inputs: [{ id: 'i1', name: 'x', type: 'float' }], outputs: [] });

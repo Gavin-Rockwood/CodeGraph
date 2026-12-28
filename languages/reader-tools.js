@@ -17,7 +17,8 @@
 //               async false, stub false (still a generated placeholder; ignored without `node`),
 //               calls [], outline [], imports [] (inside the body), inline false (one-line form) }
 //             headEnd is the end of the signature and doc comment: the part `sync` may rewrite.
-//   input     { name req, type '', default '', kw false, star '' ('*' or '**') }. Leave out the instance (self) of a method.
+//   input     { name req, type '', default '', kw false, star '' ('*' or '**') }. Leave out the instance of a method when
+//             rules.classes is 'scope'; with 'argument' it is an ordinary first input named self.
 //   type      { name req, start req, headEnd req, end req, line 1, node '', module '',
 //               kind 'record' ('record', 'class', 'abstract', 'enum' or 'alias'), fields [] ({ name req, type '', default '' }),
 //               values [] (enum), target '' (alias), super '', params [], bases [], mutable false, decorators [],
@@ -32,7 +33,7 @@
 //   locate(root, g)         g is the graph, or nothing when looking for code to import -> { dir, name, others? } or null
 //   parse(list, run)        list is [[name, text]]; run(args, input) starts `command` and reads its JSON
 //   files(root, where)      -> file names relative to where.dir            link(files, where)   after a whole scan
-//   doc(text)               -> { description, tests, errors }             packages(where)      -> fields for g.packages
+//   doc(text)               -> { description, tests, errors }             packages(where)      -> strings to save in g.packages
 //   importFiles(ctx)        ctx: { g, lang, files, where, root, warn(msg), info, idOf(x) }
 //   resolver(files, info)   -> (entry, call) -> { node, uncertain? } or null
 //                           info entries: { n (graph node), m (method), x (parsed function), f (its file), extra? }
@@ -40,7 +41,8 @@
 //   indent                  of methods inside a class ('    ')
 //   isOverload(x), ignore(x)  parsed functions that aren't their own method; that `check` passes over
 //   joinHead(head, rest)    -> a rewritten header on top of the rest of the old function
-//   keepDoc({ g, n, m, x, old, rest, indent })    -> new text, null to leave it, undefined to carry on as usual
+//   keepDoc({ g, n, m, x, old, rest, indent })    -> new text, null to leave it, undefined to carry on as usual;
+//                           only for functions without a marker
 //   expandInline({ x, head, rest })               -> new text, or null if it can't be done
 //   addImports({ g, file, generated, added })     -> [{ a, b, t }] replacements in file.cp
 //   includeNotes({ g, file, target, files, planned, exists, note(msg) })   -> true to leave `target` alone

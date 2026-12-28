@@ -31,7 +31,15 @@ test('the demo build loads the sample and the shim before the editor', t => {
   for (let i = 0; i < 2; i++) { const r = build(dir); assert.strictEqual(r.status, 0, r.stderr); }   // the second run clears the first
   assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['app.js', 'changes.js', 'core.js', 'demo.js', 'gen.js', 'index.html', 'languages', 'sample.js', 'views.js']);
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
-  assert.deepStrictEqual([...page.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]), ['core.js', 'gen.js', 'languages/python/language.js', 'languages/julia/language.js', 'languages/bridges/python-julia.js', 'views.js', 'changes.js', 'sample.js', 'demo.js', 'app.js']);
+  const scripts = html => [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]), loaded = scripts(page);
+  // the editor's own list, with the sample and the shim put in just before the editor
+  assert.deepStrictEqual(loaded, scripts(fs.readFileSync(path.join(root, 'index.html'), 'utf8')).flatMap(f => f === 'app.js' ? ['sample.js', 'demo.js', f] : [f]));
+  assert.deepStrictEqual(loaded.slice(0, 2), ['core.js', 'gen.js']);
+  assert.deepStrictEqual(loaded.slice(-3), ['sample.js', 'demo.js', 'app.js']);
+  const at = f => { const i = loaded.indexOf(f); assert.ok(i >= 0, f + ' is not loaded'); return i; }, views = at('views.js');
+  const languages = CG.langIds().map(l => at(`languages/${l}/language.js`)), bridges = loaded.flatMap((f, i) => f.startsWith('languages/bridges/') ? [i] : []);
+  assert.strictEqual(bridges.length, CG.bridges().length);
+  assert.ok(Math.max(...languages) < Math.min(...bridges, views) && bridges.every(i => i < views), loaded.join(' '));
   for (const f of fs.readdirSync(dir, { recursive: true }).filter(f => /\.\w+$/.test(f))) assert.ok(!fs.readFileSync(path.join(dir, f), 'utf8').includes('/Users/'), f);
   const window = {}; vm.runInNewContext(fs.readFileSync(path.join(dir, 'sample.js'), 'utf8'), { window });
   assert.strictEqual(window.CG_DEMO_GRAPH.name, 'Weather station');

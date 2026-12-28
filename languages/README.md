@@ -6,7 +6,7 @@ These instructions are for people and for coding agents. Follow the steps in ord
 
 ## The steps
 
-1. **Read an example.** [test/fixtures/languages/toy/](../test/fixtures/languages/toy/) is the smallest complete language, and the best one to copy. `python/` and `julia/` show what a full one can do.
+1. **Read an example.** [test/fixtures/languages/toy/](../test/fixtures/languages/toy/) is the smallest complete language, and the best one to copy. Its parser is written by hand only because Toy isn't a real language, so don't copy that part. `python/` and `julia/` show what a full one can do.
 2. **Copy it** to `languages/<id>/`:
 
    ```
@@ -25,6 +25,7 @@ These instructions are for people and for coding agents. Follow the steps in ord
    ```
 7. **Run `npm test`.** The files in `test/golden/expected/` must not change: a new language never alters what the others generate.
 8. **Look at it.** Start the editor in an empty folder with `codegraph --lang <id>`, place one node of each kind, and open its form.
+9. **Build what it generates.** `check.js` can't run your compiler, so do this yourself. Generate a project that has an empty type, a default value, a union, a method and a data arrow. Run your language's compiler, formatter and tests on it: they should report nothing. Then change a description, run `codegraph sync` twice, and build again. The second `sync` should change nothing.
 
 ## Design choices
 
@@ -33,8 +34,9 @@ Decide these first. The rest follows from them.
 | Question | Field | Options |
 |---|---|---|
 | Can one function name have several signatures? | `rules.methods` | `dispatch`: each has its own body, chosen by argument types (Julia). `overloads`: they share one body (Python). `none`: one signature per function |
-| Where do a class's methods go? | `rules.classes` | `scope`: inside the class, in its file (Python). `argument`: outside, taking the instance first (Julia). With no `class` node, use `argument` |
+| Where do a class's methods go? | `rules.classes` | `scope`: they belong to the class and are written in its file, and the instance is not an input. This fits Python, and languages with receivers, such as Go. `argument`: they are ordinary functions whose first input is the instance, named `self` (Julia). With no `class` node, use `argument` |
 | Which node kinds does it have? | `nodes` | See below. Leave out what the language doesn't have, and don't imitate it |
+| What can't the language say? | `type`, `header` | It may have no default values, keyword inputs or unions, but the graph can still hold them. Write the closest code that compiles and keep the graph's words in a comment beside it, such as `retries int /* = 3 */`. The parser reads the comment back, so nothing is lost on import |
 | Where does the source go? | `folder(g)` | The folder its own tools expect, such as `src` |
 
 ## Tools and nodes
@@ -111,7 +113,9 @@ It is a plain script with no build step. It can't use `require`, `fs` or `proces
 | `checks(g)` | Commands to test the project, for `AGENTS.md` |
 | `gap` | Blank lines between top-level items |
 | `emptyBody` | One statement that counts as a written body, such as `return 0`. The check uses it |
-| `wiringNames(g)`, `check`, `converted(g, item)` | Optional. Names the wiring already uses, extra rules for `validate` (`{ type, function, project }`), and notes after converting to this language |
+| `wiringNames(g)` | Optional. Names your wiring code uses for itself, such as `err`, so no variable takes them |
+| `check` | Optional. What `validate` should refuse because your language can't write it. See below |
+| `converted(g, item)` | Optional. Notes after converting to this language |
 | `internals` | Optional. Anything else your reader or a bridge needs. Nothing outside may use it |
 
 ### Types
@@ -140,7 +144,48 @@ Keep to these, so that a project reads the same way in every language:
 8. **The same graph gives the same bytes.** Sort anything that has no order, and use no dates or random names.
 9. **Escape what people wrote.** Descriptions can hold quotes, backslashes and the end of your doc comment.
 
-Data arrows become a wiring file when this is the project's main language. `CG.gen.flows(g)` works out the calls, and you only spell them.
+### Shared helpers
+
+`CG.gen` has the parts every language needs. Use these before writing your own.
+
+| Helper | What it gives you |
+|---|---|
+| `mark(lang, item, m)` | The marker comment, in your comment syntax |
+| `GEN` | The sentence that says a file is generated |
+| `line(s)`, `wrap(s, indent)` | Text on one line; text with each line indented |
+| `order(inputs)` | Inputs in the order a signature needs: plain, `*`, keyword, `**` |
+| `orderedNodes(g, lang)` | Your functions, with the ones that are called first |
+| `outlineLines(g, n, m)` | The outline as text lines, without comment signs. It uses your `call` and `blockEnd` |
+| `flows(g)` | The data arrows, worked out as calls. See below |
+| `bridged(g, lang)` | The languages this project calls from yours. Empty without a bridge |
+
+Data arrows become a wiring file when yours is the project's main language. `flows(g)` returns one entry for each connected set of arrows, and you write each one as a function:
+
+```js
+{ name,                      // the function's name, such as run_fit
+  params: [{ name, type }],  // its inputs
+  calls: [{ u: { n, m },     // the function to call, in the order to call them
+            args: [{ p, v, skip }],
+            outs: [] }],     // the variables that receive its outputs
+  returns: [{ name, type }], // its outputs
+  vars: [] }                 // type parameters its signature needs
+```
+
+In `args`, `p` is the input and `v` is the variable to pass. `p.self` marks the instance a method is called on. `skip` means no arrow arrives and the input has a default or is a `*` or `**` input, so leave it out. If your language has no defaults, pass `p.default` for those.
+
+### Refusing what can't be written
+
+If the graph can hold something your language can't compile, say so in `check` instead of generating broken code. Each function is optional:
+
+```js
+check: {
+  type(g, t, { add }) {},      // each type
+  function(g, n, { add }) {},  // each function node
+  project(g, { add }) {}       // once
+}
+```
+
+`add(id, message)` reports an error on that item. Name the problem and what to do: "Go only allows a * input as the last one. Move it to the end".
 
 ## `reader.js`
 
@@ -162,7 +207,31 @@ The top of [reader-tools.js](reader-tools.js) lists every field a parser returns
 - **Report a file that doesn't parse** in its `error`, and carry on with the others.
 - **Count offsets in code points**, not bytes or UTF-16 units. The check tests this with an emoji.
 - **Return neutral types.** Put what can't be expressed in backticks. Only an output's type is read back, not its name.
+- **Include trailing comments.** `headEnd` and `end` go to the end of their line, so a comment after the code isn't left behind when `sync` replaces it.
 - **Say `uncertain`** when a call might mean something else. A wrong link is worse than none.
+
+### What the project remembers
+
+`packages(where)` returns what your reader has to find again, such as the package's name and folder. It is saved in `g.packages`, which all languages share. Return only strings, name the first field after your `id`, and start any other with it: `{ go: 'shapes', godir: 'internal/shapes' }`. Empty strings aren't saved, so treat a missing field as `''`. The same goes for `g.imports.<id>`, the import lines people add in the project's settings: read it as `g.imports.<id> || ''`.
+
+### Doc comments
+
+`docSections(text)` in `reader-tools.js` finds the sections Python and Julia use: `Args:`, `Returns:`, `Raises:` and `Acceptance:`, or the same as `#` headings. If your convention has other headings, write your own `doc(text)` and split on exactly the headings your `header` writes.
+
+### What `sync` needs
+
+`sync` changes people's real files, so test it on code that Code Graph didn't write.
+
+| Member | Give it when |
+|---|---|
+| `srcDir(g)` | An imported project's code isn't in `folder(g)` |
+| `indent` | Methods aren't indented by four spaces. Use `''` if they are written outside the class |
+| `link(files, where)` | Something only shows once all files are read, such as which types have methods |
+| `addImports` | A file must import what a new signature names |
+| `joinHead(head, rest)` | A new header can't simply go on top of the old body |
+| `keepDoc` | The old header holds something to keep. `sync` calls it only for functions without a marker, which is how imported code starts |
+
+`header` never sees the old code. If a signature holds a name the body uses but the graph doesn't store, such as a receiver, put the old name back in `keepDoc`. Don't add a marker there: the next `sync` would skip `keepDoc` and lose the name.
 
 ## Calling another language
 
@@ -179,8 +248,9 @@ A pair of languages can call each other only through a bridge in `bridges/<a>-<b
 ## Before you say it's done
 
 - [ ] `node languages/check.js` and `npm test` pass, with the language's own tools installed
+- [ ] You built, formatted and tested a generated project, and a second `sync` changed nothing
 - [ ] `git diff --stat` shows only your folder, `languages/index.js`, `index.html`, tests and docs
 - [ ] `test/golden/expected/` is unchanged
-- [ ] You imported a real project in the language, and ran `codegraph check` on it
+- [ ] You imported a copy of a real project, ran `codegraph check`, changed a signature with `codegraph sync`, and it still builds
 - [ ] The main README lists the language, the version it needs and its `CODEGRAPH_` variable
-- [ ] You wrote down what isn't supported yet
+- [ ] The main README says what isn't supported yet
