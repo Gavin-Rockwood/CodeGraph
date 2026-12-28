@@ -118,6 +118,42 @@
     return moved;
   }
 
+  // ---------- selecting several ----------
+  const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const holds = (a, b) => b.x >= a.x && b.y >= a.y && b.x + b.w <= a.x + a.w && b.y + b.h <= a.y + a.h;
+  const everything = g => new Map([...g.nodes, ...g.types, ...g.boxes].map(i => [i.id, i]));
+  // What a dragged rectangle catches: cards it reaches into, but boxes only whole, or dragging inside a group would take the group.
+  function within(scene, r) {
+    const real = i => i.id && !i.ghost;
+    return [...new Set([...scene.boxes.filter(b => real(b) && holds(r, b)), ...scene.cards.filter(c => real(c) && meets(r, c))].map(i => i.id))];
+  }
+  function moveSet(g, ids) {               // the selected things and all that is inside selected boxes, each once
+    const all = everything(g), kids = new Map(), out = new Set();
+    for (const i of [...g.boxes, ...g.nodes]) if (i.parent) (kids.get(i.parent) || kids.set(i.parent, []).get(i.parent)).push(i);
+    const add = i => { if (!i || out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(add); };
+    for (const id of ids) add(all.get(id));
+    return [...out];
+  }
+  function tally(g, ids) {                 // '2 functions, 1 type, 1 box'
+    const all = everything(g), n = { function: 0, type: 0, box: 0 };
+    for (const id of ids) { const i = all.get(id); if (i) n[i.kind === 'function' ? 'function' : CG.isType(i) ? 'type' : 'box']++; }
+    return Object.entries(n).filter(([, k]) => k).map(([w, k]) => `${k} ${w}${k > 1 ? w === 'box' ? 'es' : 's' : ''}`).join(', ');
+  }
+  // Where a new group box goes so that it holds the selection, as drawn.
+  function groupRect(g, scene, ids) {
+    const sel = new Set(ids), drawn = [...scene.boxes, ...scene.cards].filter(i => sel.has(i.id));
+    const x0 = Math.min(...drawn.map(i => i.x)), y0 = Math.min(...drawn.map(i => i.y)), x1 = Math.max(...drawn.map(i => i.x + i.w)), y1 = Math.max(...drawn.map(i => i.y + i.h));
+    let l = x0 - 30, t = y0 - 50, r = x1 + 30, b = y1 + 30;   // the top leaves room for the title
+    const all = everything(g), mid = [...sel].map(id => all.get(id)).filter(Boolean).map(i => { const s = CG.anchorOf(g, i); return { x: i.x + s.w / 2, y: i.y + s.h / 2, w: 0, h: 0 }; });
+    const home = g.boxes.filter(q => !sel.has(q.id) && mid.every(p => holds(q, p))).sort((p, q) => p.w * p.h - q.w * q.h)[0];
+    if (home) {                            // stay smaller than the box they were all in, or it would end up inside the new one
+      l = Math.min(x0, Math.max(l, home.x + 1)); t = Math.min(y0, Math.max(t, home.y + 1));
+      r = Math.max(x1, Math.min(r, home.x + home.w - 1)); b = Math.max(y1, Math.min(b, home.y + home.h - 1));
+    }
+    const low = g.boxes.filter(q => sel.has(q.id)).map(q => q.z || 0), z = home ? home.z || 0 : low.length ? Math.min(...low) : 0;
+    return { x: l, y: t, w: r - l, h: b - t, ...(z && { z }) };
+  }
+
   // ---------- wire geometry ----------
   const curvePts = (a, b) => { const d = Math.max(50, Math.abs(b.x - a.x) / 2); return [a, { x: a.x + d, y: a.y }, { x: b.x - d, y: b.y }, b]; };
   const curveBox = pts => ({ x0: Math.min(...pts.map(p => p.x)), y0: Math.min(...pts.map(p => p.y)), x1: Math.max(...pts.map(p => p.x)), y1: Math.max(...pts.map(p => p.y)) });
@@ -131,6 +167,6 @@
     return best;
   }
 
-  Object.assign(CG, { curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { within, moveSet, tally, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

@@ -55,7 +55,10 @@ The graph holds only the code in `src`, and is saved as `codegraph_src.json` bes
 | Open a function's outline | Double-click its card, or click **Outline** or **Open** on it |
 | Find a function, type or file | **Find**, or Ctrl/Cmd+K |
 | Undo and redo | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z |
+| Select several things | Shift+drag from an empty spot or inside a box, or use **Select area** and drag. Shift+click a card or a box title adds or removes it |
 | Duplicate or delete the selection | Ctrl/Cmd+D, or Delete |
+
+With several things selected in the Default view, drag any one of them to move them all, or use **Group them** or **Delete** in the panel on the right (on a narrow screen, press the **selected** button in the toolbar to open it).
 
 A **function card** has its inputs on the left and its outputs on the right. **Data arrows** join an output to an input and are checked for matching types. **Call arrows** are dashed and show which functions may call which. **Boxes** hold classes, Julia modules and groups.
 
