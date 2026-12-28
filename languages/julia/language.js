@@ -1,7 +1,7 @@
 // Everything specific to Julia. The registry checks this definition; see core.js.
 (CG => {
   const { T, names, tryType, canon, parseParam, snake, pascal, classOf, langOf, modulesOf, groupName, fileOf, typeFile, inputsOf, units, allTypes, sortedTypes, typeDeps } = CG;
-  const { GEN, line, jstr, wrap, marker, order, retOf, uniq, splitSup, orderedNodes, flows, outlineLines, bridged } = CG.gen;
+  const { GEN, line, jstr, wrap, mark, order, retOf, uniq, splitSup, orderedNodes, flows, outlineLines, bridged } = CG.gen;
   const KEYWORDS = 'baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module quote return struct true try using while mutable abstract primitive type where in isa'.split(' ');
   // what a neutral exception name is called here
   const EXCEPTIONS = { ValueError: 'ArgumentError', TypeError: 'ArgumentError', KeyError: 'KeyError', IndexError: 'BoundsError', RuntimeError: 'ErrorException', ZeroDivisionError: 'DivideError', OverflowError: 'OverflowError', Exception: 'Exception', AssertionError: 'AssertionError', OSError: 'SystemError', IOError: 'SystemError', ArgumentError: 'ArgumentError', DomainError: 'DomainError', BoundsError: 'BoundsError', DimensionMismatch: 'DimensionMismatch', ErrorException: 'ErrorException', MethodError: 'MethodError' };
@@ -35,9 +35,9 @@
     const D = [`    ${n.name}(${pos.map(p => p.name).join(', ')}${kw.length ? '; ' + kw.map(p => p.name).join(', ') : ''})`, '', jlDoc(String(m.description || n.description || n.name).trim())];
     if (m.outputs.length) D.push('', '# Returns', ...m.outputs.map(p => `- \`${p.name}::${jlType(T(p.type))}\``)); if (m.errors.length) D.push('', '# Throws', ...m.errors.map(e => `- \`${EXCEPTIONS[e] || e}\``)); if (m.tests.length) D.push('', '# Acceptance', ...m.tests.map(t => `- ${jlDoc(line(t))}`)); return `"""\n${D.join('\n')}\n"""\n${sig}`;
   }
-  const jlFunction = (g, n, m) => { const o = outlineLines(g, n, m); return `${marker(n, m)}\n${jlHeader(g, n, m)}\n${o.length ? '    # Outline:\n' + o.map(x => '    # ' + x + '\n').join('') : ''}    error("not implemented: ${n.id} ${n.name}")\nend\n`; };
+  const jlFunction = (g, n, m) => { const o = outlineLines(g, n, m); return `${mark('julia', n, m)}\n${jlHeader(g, n, m)}\n${o.length ? '    # Outline:\n' + o.map(x => '    # ' + x + '\n').join('') : ''}    error("not implemented: ${n.id} ${n.name}")\nend\n`; };
   function jlTypeDef(g, t) {
-    const doc = `# node ${t.id}\n"""\n${jlDoc(line(t.description) || t.name)}\n"""\n`, ps = t.params?.length ? `{${t.params.map(jlParam).join(', ')}}` : '', sup = splitSup(t.super)[0], s = sup ? ' <: ' + jlType(T(sup)) : ''; if (t.kind === 'alias') return `${doc}const ${t.name}${ps} = ${jlType(T(t.target))}\n`; if (t.kind === 'enum') return `${doc}@enum ${t.name} ${t.values.join(' ')}\n`; if (t.kind === 'abstract') return `${doc}abstract type ${t.name}${ps}${s} end\n`;
+    const doc = `${mark('julia', t)}\n"""\n${jlDoc(line(t.description) || t.name)}\n"""\n`, ps = t.params?.length ? `{${t.params.map(jlParam).join(', ')}}` : '', sup = splitSup(t.super)[0], s = sup ? ' <: ' + jlType(T(sup)) : ''; if (t.kind === 'alias') return `${doc}const ${t.name}${ps} = ${jlType(T(t.target))}\n`; if (t.kind === 'enum') return `${doc}@enum ${t.name} ${t.values.join(' ')}\n`; if (t.kind === 'abstract') return `${doc}abstract type ${t.name}${ps}${s} end\n`;
     const kd = t.fields.some(f => f.default), dec = t.decorators ? t.decorators.map(d => '@' + d + ' ').join('') : kd ? 'Base.@kwdef ' : ''; return `${doc}${dec}${t.mutable || t.kind === 'class' ? 'mutable ' : ''}struct ${t.name}${ps}${s}\n${t.fields.map(f => `    ${f.name}::${jlType(T(f.type))}${f.default && kd ? ' = ' + f.default : ''}\n`).join('')}end\n`;
   }
   const jlErrors = g => uniq(orderedNodes(g, 'julia').flatMap(n => n.methods.flatMap(m => m.errors))).filter(e => !EXCEPTIONS[e] && !e.includes('.') && !g.externals.includes(e)).sort();
@@ -84,7 +84,7 @@
   }
 
   CG.addLanguage({
-    id: 'julia', label: 'Julia', tag: 'jl', ext: '.jl', color: { light: '#8e3fc7', dark: '#cb93ff' },
+    id: 'julia', label: 'Julia', tag: 'jl', ext: '.jl', comment: '#', color: { light: '#8e3fc7', dark: '#cb93ff' },
     nodes: {
       function: { label: 'Function', as: 'a function', tool: true },
       record: { label: 'Struct', as: 'a struct', tool: true },
@@ -112,6 +112,7 @@
     scaffold: p => /Project\.toml$|^tests?\//.test(p),
     checks: g => [`\`julia --project=. -e "using Pkg; Pkg.test()"\`${g.imports.julia ? `. Add the packages used in \`src/${moduleName(g)}.jl\` with \`Pkg.add\` first` : ''}`],
     gap: 1,
+    emptyBody: 'return 0',
     check: { type: checkType, project: checkProject },
     converted,
     internals: { moduleName, doc: jlDoc, ret: jlRet, arg: jlArg, param: jlParam, includeOrder }

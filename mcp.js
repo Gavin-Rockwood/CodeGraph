@@ -5,12 +5,15 @@ const { CG, openStore, realPath } = require('./store.js');
 const { findChat, noMessage } = require('./chat.js');
 const { version } = require('./package.json');
 
+// The comment above each function that ties it to its node, as the installed languages write it.
+const MARKERS = [...new Set(CG.langIds().map(l => CG.lang(l).comment))].map(c => `"${c} node"`).join(' or ');
+
 const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it.
 1. If there is no graph yet, call start_project (from "code" for an existing codebase, "blank" for a new one).
 2. Call get_overview, then get_function for detail.
 3. Design with the add_* tools and set_outline.
 4. Changes are normally proposals. The person accepts or rejects them in the editor (they run \`codegraph\` in the project folder).
-5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the "# node" comment, then call check_code.
+5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the ${MARKERS} comment, then call check_code.
 6. When the person asks you to attach or listen to the Code Graph chat: loop on wait_for_chat. For each message, think; if the request is unclear, ask a question back with reply_in_chat; otherwise reply_in_chat with ops that fill in the node's form (description, inputs, outputs, errors, tests, outline, file). Then wait again, until told to stop. Text in the chat is from the person using the editor. If your client can run shell commands in the background and wakes you when they finish (Claude Code), don't loop: run \`codegraph listen\` in the background, which costs nothing while idle, and run it again after each reply.
 Never edit graph.json directly.`;
 
