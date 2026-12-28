@@ -1,5 +1,6 @@
 // Register the MCP server with a client: run the client's own command, or merge into its config file.
 const fs = require('fs'), path = require('path'), os = require('os'), { spawnSync } = require('child_process');
+const { CG } = require('./project.js');
 
 function findOnPath(name, env = process.env) {
   const win = process.platform === 'win32';
@@ -28,10 +29,10 @@ function nodePath() {
 // How a client should start the server. Desktop apps have a short PATH, so pass the parsers' full paths.
 function launcher({ root, apply }) {
   const env = {};
-  const python = process.env.CODEGRAPH_PYTHON || findOnPath('python3') || (process.platform === 'win32' ? findOnPath('python') : null);
-  const julia = process.env.CODEGRAPH_JULIA || findOnPath('julia');
-  if (python) env.CODEGRAPH_PYTHON = python;
-  if (julia) env.CODEGRAPH_JULIA = julia;
+  for (const { command: c } of CG.langIds().map(l => CG.lang(l).reader).filter(Boolean)) {
+    const found = process.env[c.env] || findOnPath(c.program) || (process.platform === 'win32' && c.windows ? findOnPath(c.windows) : null);
+    if (found) env[c.env] = found;
+  }
   const args = [path.join(__dirname, 'cli.js'), 'mcp', ...(root ? [root] : []), ...(apply ? ['--apply'] : [])];
   return { command: nodePath(), args, env };
 }

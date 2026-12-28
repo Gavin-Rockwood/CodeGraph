@@ -31,8 +31,6 @@
     "views.js",
     "app.js",
     "index.html",
-    "parse_py.py",
-    "parse_jl.jl",
     "README.md"
   ],
   "scripts": {

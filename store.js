@@ -56,10 +56,9 @@ function openStore(folder) {
     }
   }
 
-  // True if there is Python or Julia code here that `import` would read.
+  // True if there is code here that `import` would read.
   function hasSource() {
-    const where = locate(root);
-    return !!(where.python || where.julia);
+    return Object.values(locate(root)).some(Boolean);
   }
 
   function createBlank({ language, name } = {}) {

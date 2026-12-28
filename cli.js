@@ -2,14 +2,16 @@
 // codegraph: design a codebase as a graph, and keep the graph and the code in step.
 // This file only reads the command line. The work is in store.js, server.js, mcp.js and connect.js.
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const { CG } = require('./project.js');
+const LANGS = CG.langIds(), LANG_OPTION = `[--lang ${LANGS.join('|')}]`;
 
 const HELP = `codegraph [folder]               open the editor on a codebase, making graph.json if needed
 codegraph <command> [folder]     (the folder defaults to the current one)
 
-  open [--blank] [--lang python|julia] [--port n] [--no-open]
+  open [--blank] ${LANG_OPTION} [--port n] [--no-open]
                                the same as plain \`codegraph\`
-  init [--lang python|julia]   start an empty graph.json
-  import [--force]             build graph.json from existing Python or Julia code
+  ${`init ${LANG_OPTION}`.padEnd(28)} start an empty graph.json
+  import [--force]             build graph.json from existing ${CG.orList(LANGS.map(l => CG.lang(l).label))} code
   serve [--port 4177]          open the editor without starting a browser
   sync [--dry-run]             write code from the graph, keeping finished function bodies
   check                        fail if the code has drifted from the graph
@@ -42,7 +44,7 @@ function parse(argv) {
       options[name] = value;
     } else throw new Error(`Unknown option ${a}. Run \`codegraph help\``);
   }
-  if (options.lang !== undefined && !['python', 'julia'].includes(options.lang)) throw new Error('--lang must be python or julia');
+  if (options.lang !== undefined && !LANGS.includes(options.lang)) throw new Error(`--lang must be ${CG.orList(LANGS)}`);
   if (options.port !== undefined) {
     if (!/^\d+$/.test(options.port) || +options.port > 65535) throw new Error('--port must be a number from 0 to 65535');
     options.port = +options.port;

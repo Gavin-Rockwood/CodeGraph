@@ -113,7 +113,6 @@
     return [...g.nodes.map(n => pyMod(fileOf(g, n)).replace(/\./g, '_') + '_mod'), ...CG.langIds().filter(l => used(l) && CG.bridge('python', l)).map(l => CG.bridge('python', l).module + '_mod')];
   }
 
-  CG.pkgOf = pkgOf;
   CG.addLanguage({
     id: 'python', label: 'Python', tag: 'py', ext: '.py', color: { light: '#2a6fdb', dark: '#6ea8ff' },
     nodes: {
@@ -124,7 +123,7 @@
       abstract: { label: 'Abstract type', as: 'an ABC', tool: false },
       alias: { label: 'Alias', as: 'a TypeAlias', tool: false }
     },
-    words: { decorators: 'Decorators', decoratorExample: 'cache', methodDecoratorExample: 'property', imports: 'Python import', importExample: 'import scipy.optimize', methodAdded: 'Python writes these as overloads with one shared body', file: 'core.py' },
+    words: { decorators: 'Decorators', decoratorExample: 'cache', methodDecoratorExample: 'property', imports: 'Python import', importExample: 'import scipy.optimize', methodAdded: 'Python writes these as overloads with one shared body', file: 'core.py', countsFrom: '0' },
     names: { keywords: KEYWORDS, exceptions: EXCEPTIONS, valid: s => /^[\p{L}_][\p{L}\p{N}_]*$/u.test(s) },
     rules: { methods: 'overloads', classes: 'scope', reservedEverywhere: true },
     unbound: n => (n.decorators || []).some(d => /^(staticmethod|classmethod)$/.test(d)),

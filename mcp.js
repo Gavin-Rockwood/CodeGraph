@@ -63,16 +63,19 @@ const step = {
 
 const F = str('Function name, Class.method, or node id'), M = str('Which method, when a function has several: its id or number');
 const summary = str('One line telling the person why');
-const FILE = str('A file, relative to the package’s source folder as shown by get_overview: analysis/fit.py, not mypackage/analysis/fit.py (Julia: relative to src/)');
+const LANGS = CG.langIds(), LABELS = CG.orList(LANGS.map(l => CG.lang(l).label));
+const example = 'analysis/fit' + CG.lang(LANGS[0]).ext;
+const fileNotes = LANGS.map(l => CG.lang(l)).filter(d => d.words.fileNote).map(d => ` (${d.label}: ${d.words.fileNote})`).join('');
+const FILE = str(`A file, relative to the package’s source folder as shown by get_overview: ${example}, not mypackage/${example}${fileNotes}`);
 
 // name: [description, arguments, required, overwrites something]
 const EDITS = {
   set_description: ['Write what a function or type does. Describe intended behaviour, not implementation. If you derived it from code that looks wrong, say so in the summary.', { function: F, type: str('Type name, instead of a function'), method: M, description: str() }, ['description'], true],
   set_outline: ['Lay out a function’s internal steps and the project functions it calls. Calls are type-checked and added to its call list.', { function: F, method: M, outline: step }, ['function', 'outline'], true],
-  add_function: ['Add a function node.', { name: str(), description: str(), language: oneOf(['python', 'julia']), file: FILE, class: str('Class to add it to'), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, calls: strs, outline: step }, ['name', 'description'], false],
+  add_function: ['Add a function node.', { name: str(), description: str(), language: oneOf(LANGS), file: FILE, class: str('Class to add it to'), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, calls: strs, outline: step }, ['name', 'description'], false],
   update_function: ['Change a function’s name, description, inputs, outputs, errors, tests, decorators or type parameters. Lists replace the old list.', { function: F, method: M, name: str(), description: str(), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, decorators: strs }, ['function'], true],
   add_method: ['Add another method (overload) to a function.', { function: F, description: str(), inputs: port, outputs: port, params: strs, file: FILE, outline: step }, ['function', 'inputs'], false],
-  add_type: ['Add a data type.', { name: str(), kind: oneOf(['record', 'abstract', 'enum', 'alias']), description: str(), super: str(), params: strs, fields: port, values: strs, target: str(), file: FILE, language: oneOf(['python', 'julia'], 'Leave out for a type used by both languages') }, ['name', 'kind'], false],
+  add_type: ['Add a data type.', { name: str(), kind: oneOf(['record', 'abstract', 'enum', 'alias']), description: str(), super: str(), params: strs, fields: port, values: strs, target: str(), file: FILE, language: oneOf(LANGS, `Leave out for a type used by ${LANGS.length === 2 ? 'both' : 'all the'} languages`) }, ['name', 'kind'], false],
   connect: ['Connect an output to an input with a typed data arrow.', { from: str('function.output'), to: str('function.input') }, ['from', 'to'], true],
   disconnect: ['Remove the arrow into an input.', { to: str('function.input') }, ['to'], true],
   add_call: ['Allow a function to call another.', { function: F, method: M, call: F }, ['function', 'call'], false],
@@ -94,8 +97,8 @@ function toolDefs({ apply = false, pinned = false } = {}) {
 
   const start = {
     ...(pinned ? {} : { path: str('Absolute path of an existing folder. Defaults to the current project folder') }),
-    from: oneOf(['code', 'blank'], 'code: build the graph from the Python or Julia code. blank: start empty'),
-    language: oneOf(['python', 'julia'], 'For a blank project'),
+    from: oneOf(['code', 'blank'], `code: build the graph from the ${LABELS} code. blank: start empty`),
+    language: oneOf(LANGS, 'For a blank project'),
     name: str('Project name')
   };
 
@@ -168,22 +171,20 @@ function fileTag(root, g, given, language) {
   }
   file = file.split('/').filter(part => part && part !== '.').join('/');
 
-  const lang = /\.jl$/.test(file) ? 'julia' : /\.py$/.test(file) ? 'python' : language;
+  const lang = CG.langOfFile(file) || language;
   // A path the graph already uses means what it says, such as a real demo/demo/ folder.
   if (!absolute) {
     const tags = new Set([...g.nodes.flatMap(n => [n.file, ...n.methods.map(m => m.file)]), ...g.types.map(t => t.file), ...g.boxes.map(b => b.file)].filter(Boolean));
     if (tags.has(file) || tags.has(file + CG.lang(lang).ext)) return file;
   }
-  const pkg = CG.pkgOf(g), pydir = g.packages?.pydir ?? pkg;
-  // With the package in src/, its import name is as likely to be given as its folder.
-  const prefixes = lang === 'julia' ? ['src'] : !pydir ? [] : [pydir, ...(path.posix.basename(pydir) === pkg ? [pkg] : [])];
+  const L = CG.lang(lang), prefixes = L.reader?.folders ? L.reader.folders(g) : [L.folder(g)].filter(Boolean);
   const prefix = prefixes.find(p => file.startsWith(p + '/'));
   return prefix ? file.slice(prefix.length + 1) : file;
 }
 
 // The language of the thing an edit puts in a file, for a name without an extension.
 function opLanguage(g, o) {
-  if (o.language === 'python' || o.language === 'julia') return o.language;
+  if (LANGS.includes(o.language)) return o.language;
   const type = o.type && [...g.types, ...g.boxes].find(t => t.id === o.type || t.name === o.type);
   if (type) return type.lang || g.language;
   const n = o.function && g.nodes.find(n => n.id === o.function || n.name === o.function);
@@ -286,7 +287,7 @@ function openProject(state, args) {
 function startProject(state, args) {
   const a = clean(args, ['from']);
   if (!['code', 'blank'].includes(a.from)) throw new Error('from must be "code" or "blank"');
-  if (a.language && !['python', 'julia'].includes(a.language)) throw new Error('language must be "python" or "julia"');
+  if (a.language && !LANGS.includes(a.language)) throw new Error(`language must be ${CG.orList(LANGS.map(l => `"${l}"`))}`);
   const store = openStore(folderArgument(!state.pinned && a.path ? a.path : state.root));
   if (store.exists()) throw new Error(`${store.root} already has a graph.json.${state.pinned || store.root === state.root ? ' Call get_overview' : ' Call open_project'}`);
 

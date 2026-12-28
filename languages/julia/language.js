@@ -83,7 +83,6 @@
     return [`${b.name}: becomes a mutable struct with functions that take it as their first argument`, ...(b.super ? [`${b.name}: inherits from ${b.super}, which Julia only allows if that is abstract`] : [])];
   }
 
-  CG.jlName = moduleName;
   CG.addLanguage({
     id: 'julia', label: 'Julia', tag: 'jl', ext: '.jl', color: { light: '#8e3fc7', dark: '#cb93ff' },
     nodes: {
@@ -95,7 +94,7 @@
       enum: { label: 'Enum', as: 'an @enum', tool: false },
       alias: { label: 'Alias', as: 'a const', tool: false }
     },
-    words: { decorators: 'Macros', decoratorExample: 'inline', methodDecoratorExample: 'inline', imports: 'Julia using', importExample: 'using LinearAlgebra', methodAdded: 'Change its input types so Julia can tell the methods apart', file: 'core.jl' },
+    words: { decorators: 'Macros', decoratorExample: 'inline', methodDecoratorExample: 'inline', imports: 'Julia using', importExample: 'using LinearAlgebra', methodAdded: 'Change its input types so Julia can tell the methods apart', file: 'core.jl', countsFrom: '1', typesNote: 'Julia names such as Vector{Float64} work too.', fileNote: 'relative to src/' },
     names: { keywords: KEYWORDS, exceptions: Object.keys(EXCEPTIONS), valid: s => /^(?:[\p{L}_][\p{L}\p{N}_]*\.)*(?:[\p{L}_\p{So}][\p{L}\p{N}\p{M}\p{So}_′″‴]*!*|:?\(?[^\s\p{L}\p{N}_(),;:]+\)?)$/u.test(s) },
     rules: { methods: 'dispatch', classes: 'argument', exportList: true, functionMayShareTypeName: true, untypedKwargs: true, reservedEverywhere: true },
     folder: () => 'src',

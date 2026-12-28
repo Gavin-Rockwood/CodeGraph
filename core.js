@@ -101,14 +101,14 @@ const CG = (() => {
   const KINDS = ['function', 'class', 'record', 'abstract', 'enum', 'alias', 'module'];
   const FIELDS = {                         // a trailing ? marks an optional field
     id: 'string', label: 'string', tag: 'string', ext: 'string', color: 'object', 'color.light': 'string', 'color.dark': 'string', nodes: 'object',
-    words: 'object', 'words.decorators': 'string', 'words.decoratorExample': 'string', 'words.methodDecoratorExample': 'string', 'words.imports': 'string', 'words.importExample': 'string', 'words.methodAdded': 'string', 'words.file': 'string',
+    words: 'object', 'words.decorators': 'string', 'words.decoratorExample': 'string', 'words.methodDecoratorExample': 'string', 'words.imports': 'string', 'words.importExample': 'string', 'words.methodAdded': 'string', 'words.file': 'string', 'words.countsFrom': 'string?', 'words.typesNote': 'string?', 'words.fileNote': 'string?',
     names: 'object', 'names.keywords': 'array', 'names.exceptions': 'array', 'names.valid': 'function',
     rules: 'object', 'rules.methods': 'dispatch|overloads|none', 'rules.classes': 'scope|argument', 'rules.exportList': 'boolean?', 'rules.functionMayShareTypeName': 'boolean?', 'rules.untypedKwargs': 'boolean?', 'rules.reservedEverywhere': 'boolean?',
     unbound: 'function?', folder: 'function', title: 'function', type: 'function', header: 'function', fn: 'function', typeDef: 'function', call: 'function', blockEnd: 'string', project: 'function', typePath: 'function', outPath: 'function', generatedOnly: 'function', scaffold: 'function', checks: 'function', gap: 'number', wiringNames: 'function?',
     check: 'object?', 'check.type': 'function?', 'check.function': 'function?', 'check.project': 'function?', converted: 'function?', internals: 'object?'
   };
   const NODE_FIELDS = { label: 'string', as: 'string', tool: 'boolean', help: 'string?' };
-  const BRIDGE_FIELDS = { between: 'array', notes: 'function?', from: 'object' };
+  const BRIDGE_FIELDS = { between: 'array', notes: 'function?', indexNote: 'string?', from: 'object' };
   const DIRECTION_FIELDS = { module: 'string', dependencies: 'array', nameOf: 'function', files: 'function', write: 'function' };
   const KIND_OF = { string: 'a string', function: 'a function', object: 'an object', array: 'an array of strings', boolean: 'true or false', number: 'a number' };
   const isA = (v, kind) => kind === 'array' ? Array.isArray(v) && v.every(x => typeof x === 'string') : kind === 'object' ? !!v && typeof v === 'object' && !Array.isArray(v) : kind.includes('|') ? kind.split('|').includes(v) : typeof v === kind;
@@ -138,6 +138,19 @@ const CG = (() => {
     for (const d of LANGS.values()) for (const k of ['ext', 'tag']) if (d[k] === def[k]) fail(`"${k}" ${def[k]} is already used by ${d.label}`);
     LANGS.set(def.id, def); IDS.push(def.id); CLEAN.set(def.id, new Map()); return def;
   }
+  // What languages/<id>/reader.js exports (Node only). Members marked ? have a default.
+  const READER_FIELDS = {
+    command: 'object', 'command.env': 'string', 'command.program': 'string', 'command.windows': 'string?',
+    locate: 'function', parse: 'function', files: 'function?', link: 'function?', doc: 'function?', packages: 'function?', sources: 'string?', importFiles: 'function?', resolver: 'function?',
+    srcDir: 'function?', folders: 'function?', asTag: 'function?', indent: 'string?', isOverload: 'function?', ignore: 'function?', addImports: 'function?', includeNotes: 'function?', expandInline: 'function?', keepDoc: 'function?', joinHead: 'function?', internals: 'object?'
+  };
+  function addReader(id, reader) {
+    const fail = why => { throw new Error(`Language "${id}": reader ${why.startsWith('missing') ? 'is ' : why.startsWith('unknown') ? 'has an ' : ''}${why}`); };
+    checkFields(reader, READER_FIELDS, fail);
+    getLang(id).reader = reader; return reader;
+  }
+  // "A", "A or B", "A, B or C"
+  const orList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a.at(-1);
   function getLang(id) { const d = LANGS.get(id); if (!d) throw new Error(`The language “${id}” isn’t installed`); return d; }
   const langIds = () => IDS.slice();
   const langOfFile = name => IDS.find(l => String(name || '').endsWith(LANGS.get(l).ext)) || '';
@@ -512,6 +525,6 @@ const CG = (() => {
         { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
       edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
   }
-  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
 })();
 if (typeof module !== 'undefined') module.exports = CG;

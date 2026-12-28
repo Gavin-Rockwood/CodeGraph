@@ -8,7 +8,7 @@ CG.loadLanguage = dir => {
   const before = CG.langIds().length;
   require(path.resolve(dir, 'language.js'));
   const id = CG.langIds()[before], reader = path.resolve(dir, 'reader.js');
-  if (id && fs.existsSync(reader)) CG.lang(id).reader = require(reader);
+  if (id && fs.existsSync(reader)) CG.addReader(id, require(reader));
 };
 
 CG.loadLanguage(path.join(__dirname, 'python'));

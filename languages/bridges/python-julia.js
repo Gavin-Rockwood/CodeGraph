@@ -34,6 +34,7 @@
 
   CG.addBridge({
     between: ['python', 'julia'],
+    indexNote: ' Indices shift by one, because Python counts from 0 and Julia from 1.',
     notes: (g, F) => ' An `index` counts from 0 in Python and 1 in Julia, and the bridge adjusts it.' + (F['src/python_bridge.jl'] ? ' For Julia to find the Python package, set `JULIA_CONDAPKG_BACKEND=Null` and point `JULIA_PYTHONCALL_EXE` at a Python that has it installed.' : ''),
     from: {
       python: { module: 'julia_bridge', dependencies: ['juliacall'], nameOf: bridgeName, files: g => { const p = CG.lang('python').folder(g); return [`${p}/julia_bridge.py`, `${p}/juliapkg.json`]; }, write: fromPython },

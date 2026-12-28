@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--dot:light-dark(#c6c8cd,#2b2d31);--card:light-dark(#fff,#212327);--ink:light-dark(#101113,#eeeff1);--mute:light-dark(#5b5e66,#a2a6ae);--line:light-dark(#d3d5d9,#383b41);--head:light-dark(#101113,#0b0c0d);--hot:#ff4f00;--hotink:light-dark(#c23c00,#ff8a57);--class:light-dark(#1d5fd1,#7fb0ff);--module:light-dark(#101113,#d5d8dd);--group:light-dark(#8a5a00,#e0b154);--py:light-dark(#2a6fdb,#6ea8ff);--jl:light-dark(#8e3fc7,#cb93ff);--add:light-dark(#15803d,#5ad27f);--chg:light-dark(#a16207,#eab84b);--del:light-dark(#c4261d,#ff8078);--mono:"Geist Mono",ui-monospace,Menlo,monospace}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--dot:light-dark(#c6c8cd,#2b2d31);--card:light-dark(#fff,#212327);--ink:light-dark(#101113,#eeeff1);--mute:light-dark(#5b5e66,#a2a6ae);--line:light-dark(#d3d5d9,#383b41);--head:light-dark(#101113,#0b0c0d);--hot:#ff4f00;--hotink:light-dark(#c23c00,#ff8a57);--class:light-dark(#1d5fd1,#7fb0ff);--module:light-dark(#101113,#d5d8dd);--group:light-dark(#8a5a00,#e0b154);--add:light-dark(#15803d,#5ad27f);--chg:light-dark(#a16207,#eab84b);--del:light-dark(#c4261d,#ff8078);--mono:"Geist Mono",ui-monospace,Menlo,monospace}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -178,7 +178,7 @@ dialog h2{margin:0 0 10px;font-size:18px;overflow-wrap:anywhere}dialog h3{margin
 @media(max-width:860px){#fn .body{grid-template-columns:none;grid-template-rows:auto minmax(0,1fr)}#pal{border:0;border-bottom:1px solid var(--line);max-height:30vh;padding:8px 12px}.chip{padding:6px 10px;margin-bottom:5px}.kids{margin-left:8px;padding-left:7px}}
 </style>
 <dialog id="proj" aria-labelledby="projH"><h2 id="projH">Projects</h2><div class="list" id="projList"></div>
-  <div class="acts"><button id="newPy">New Python project</button><button id="newJl">New Julia project</button><button id="dupProj">Duplicate</button><button id="convProj">Convert a copy</button></div>
+  <div class="acts"><button id="dupProj">Duplicate</button></div>
   <div class="acts"><button id="exJson">Export JSON</button><button id="imJson">Import JSON</button><button id="baseBtn">Save a baseline to compare with</button><button id="delProj" class="danger">Delete this project</button><button data-close>Close</button></div><input type="file" id="fileIn" accept=".json,application/json" hidden></dialog>
 <dialog id="probs" aria-labelledby="probH"><h2 id="probH">Problems and review</h2><div id="probList"></div><div class="acts"><button data-close>Close</button></div></dialog>
 <dialog id="props" aria-labelledby="propH"><h2 id="propH">Proposed changes</h2><p class="sub">From a coding agent or Claude. Nothing changes until you accept it.</p><div id="propList"></div><div class="acts"><button id="propCmp">Show on the canvas</button><button id="propAll">Accept all</button><button data-close>Close</button></div></dialog>
