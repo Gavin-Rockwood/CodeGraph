@@ -7,6 +7,7 @@ const { resolveRoot } = require('../mcp.js');
 const ERAS = { legacy: 'legacy', modern: { pin: '2026-07-28' } };
 const NEW_TOOLS = ['start_project', 'open_project'];
 const CHAT_TOOLS = ['wait_for_chat', 'reply_in_chat'];   // these need the editor: see chat.test.js
+const REBUILD_TOOLS = ['get_rebuild', 'write_rebuild_skeletons', 'finish_rebuild'];   // see rebuild.test.js
 
 async function connect(t, transport, era) {
   const client = new Client({ name: 'test', version: '1' }, { versionNegotiation: { mode: ERAS[era] } });
@@ -89,7 +90,7 @@ for (const era of Object.keys(ERAS)) {
     assert.ok((await s.call('open_project', { path: 'relative' })).error);
     assert.ok((await s.call('open_project', { path: tempDir(t) })).error);
     assert.ok((await s.call('start_project', { path: path.join(dir, 'missing'), from: 'blank' })).error);
-    assert.deepStrictEqual([...used, ...NEW_TOOLS, ...CHAT_TOOLS].sort(), listed.sort());
+    assert.deepStrictEqual([...used, ...NEW_TOOLS, ...CHAT_TOOLS, ...REBUILD_TOOLS].sort(), listed.sort());
   });
 }
 
@@ -184,7 +185,7 @@ function lint(schema, at, top) {
 }
 
 test('every schema on the wire is portable, and readers are marked read-only', async t => {
-  const dir = tempDir(t), readers = ['get_overview', 'get_function', 'get_problems', 'check_code', 'next_function', 'wait_for_chat'];
+  const dir = tempDir(t), readers = ['get_overview', 'get_function', 'get_problems', 'check_code', 'next_function', 'wait_for_chat', 'get_rebuild'];
   for (const args of [[], [dir], ['--apply']]) {
     const s = await stdio(t, args, { cwd: dir });
     const { tools } = await s.client.listTools();

@@ -108,6 +108,45 @@ The screenshot is from the demo, which offers a zip instead of writing to disk.
 
 ![The Code window, listing the generated files beside the contents of one](/code.png)
 
+## Plan a rebuild
+
+Use a rebuild to reshape a project that already has code. You edit the graph, and an agent changes the code for those edits only. Here a connection means a data arrow or a call.
+
+### Plan
+
+Press **Plan rebuild** in the top bar. The graph as it is now is kept, and the **Rebuild** panel opens on the right. The button then counts your changes, such as **Rebuild · 5**.
+
+Edit the graph as usual. While you plan:
+
+- Old connections stay faded, and new ones are drawn in green.
+- Removed functions, types and class or module boxes stay on the canvas, faded. Click one and press **Put it back**.
+- To reconnect a data arrow or a call, select it and drag the round handle at either end onto another port, or for a call, onto another function. Dropping it on an empty spot disconnects it. The handles work without a rebuild too.
+
+The panel lists the changes under New, Changed, Reconnected and Removed. Press a row to find it on the canvas, or **Undo** beside it to take back that one change. **Show only the changes** opens the Compare view for this rebuild. Write anything else the agent needs under **Anything the agent should know**.
+
+To get the panel back after selecting something, click an empty spot, or press the **Rebuild** button.
+
+There are two ways to stop without submitting:
+
+- **Stop planning, keep edits** ends the rebuild and leaves the graph as you edited it.
+- **Discard changes**, pressed twice, puts the graph back as it was when you started. Undo brings the edits back, but not the plan.
+
+### Submit
+
+Press **Submit to agent**. It is refused if your edits added errors to the graph.
+
+An agent attached to the [chat](./mcp-integration#agent-chat) gets the job. If none is attached, the panel says so: tell an agent session you have open in the project to "Do the Code Graph rebuild". **Open chat** shows its questions and answer.
+
+You can go on editing while the agent works, but those edits aren't part of this rebuild. **Take it back** returns it to planning. The agent can then no longer finish it, though code it has already changed stays changed.
+
+### Afterwards
+
+The agent reports that it is done, and the tool [checks the code](./mcp-integration#what-finish-rebuild-checks). The button then says **Rebuilt**, and the panel shows the agent's summary, anything changed outside the plan or not done as planned, and why. Press **Close**. If you edited the graph after submitting, those edits stay as a new plan instead.
+
+The check doesn't prove the code is right, and [it has limits](./mcp-integration#limits-of-the-check). Review the changes before you commit them.
+
+In the [demo](./demo/index.html){target="_self"} you can plan a rebuild and press **Copy for an agent**, which copies the changes as text, but there is nothing to submit to. The plan is kept in your browser.
+
 ## Keep code and graph in step
 
 ```bash

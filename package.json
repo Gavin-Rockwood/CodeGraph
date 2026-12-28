@@ -29,6 +29,9 @@
     "gen.js",
     "languages/",
     "views.js",
+    "changes.js",
+    "rebuild.js",
+    "verify.js",
     "app.js",
     "index.html",
     "README.md"

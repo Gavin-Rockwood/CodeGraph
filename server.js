@@ -5,6 +5,7 @@ const { toNodeHandler } = require('@modelcontextprotocol/node');
 const { CG, openStore, sameFolder, realPath } = require('./store.js');
 const { buildServer, createState } = require('./mcp.js');
 const { createChat, probe, DEFAULT_PORT, EXTRA_PORTS } = require('./chat.js');
+const { openRebuild } = require('./rebuild.js');
 const { version } = require('./package.json');
 
 // What may be served: the page and the scripts it names, so a new language needs no change here.
@@ -27,14 +28,26 @@ function createEditor(store) {
   try { last = now().rev; } catch { /* reported when the page asks */ }
   const announce = () => subscribers.forEach(s => s.write(`data: ${last}\n\n`));
 
-  // Tell open pages when something else (an agent, a command) changes the graph.
+  const rebuild = openRebuild(store.root);
+  let stamp = rebuild.stamp();
+  const lookRebuild = () => {
+    const now = rebuild.stamp();
+    if (now === stamp) return;
+    const state = rebuild.read()?.state ?? null;
+    stamp = rebuild.stamp();   // reading a broken file moves it
+    subscribers.forEach(s => s.write(`event: rebuild\ndata: ${JSON.stringify({ state })}\n\n`));
+  };
+
+  // Tell open pages when something else (an agent, a command) changes the graph or the rebuild.
   const look = () => {
     try { const rev = now().rev; if (rev !== last) { last = rev; announce(); } } catch { /* mid-write */ }
+    try { lookRebuild(); } catch { /* reported when the page asks */ }
   };
   const watch = setInterval(look, 500);
 
   // The name of a function, type or class box, counting proposed ones.
   const nodeName = id => {
+    if (id === ':rebuild') return 'Rebuild';
     const g = CG.withProposals(store.load());
     return (g.nodes.find(n => n.id === id) || g.types.find(t => t.id === id) || g.boxes.find(b => b.kind === 'class' && b.id === id))?.name ?? null;
   };
@@ -48,7 +61,28 @@ function createEditor(store) {
   const mcp = createMcpHandler(() => buildServer(state));
   const mcpNode = toNodeHandler(mcp);
 
+  // Saved as sent first, so the agent that gets the message finds the rebuild.
+  function submitRebuild(note) {
+    const { sent } = rebuild.submit(note, store.load());
+    let message;
+    try { message = chat.send(':rebuild', String(note || '').trim() || `Rebuild ${sent.count === 1 ? 'this 1 change' : `these ${sent.count} changes`}.`); }
+    catch (e) { rebuild.withdraw(); throw e; }
+    return rebuild.attach(message.id);
+  }
+
+  const REBUILD = {
+    '/rebuild/start': () => rebuild.start(store.load()),
+    '/rebuild/submit': body => submitRebuild(body.note),
+    '/rebuild/withdraw': () => rebuild.withdraw(),
+    '/rebuild/end': () => rebuild.end()
+  };
+
   function post(url, body, send) {
+    if (Object.hasOwn(REBUILD, url)) {
+      let result;
+      try { result = REBUILD[url](body); } finally { lookRebuild(); }
+      return send(200, { rebuild: result });
+    }
     if (url === '/graph') {
       const current = now();
       if (body.rev !== current.rev) return send(409, current);
@@ -96,6 +130,9 @@ function createEditor(store) {
       }
       if (url === '/info') return send(200, { app: 'codegraph', root: realPath(store.root), version });
       if (url === '/chat') return send(200, chat.snapshot());
+      if (url === '/rebuild') {
+        try { return send(200, { rebuild: rebuild.read() }); } catch (e) { return send(500, { error: e.message }); }
+      }
       if (url === '/graph') {
         try { return send(200, now()); } catch (e) { return send(500, { error: e.message }); }
       }
