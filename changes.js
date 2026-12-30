@@ -411,8 +411,9 @@
     if (item.mark === 'added') { if (isType) g.types = g.types.filter(t => t !== now); else g.boxes = g.boxes.filter(b => b !== now); return; }
     if (!was) return;
     if (!now) { all.push(clone(was)); return; }
-    const { x, y, w, h, parent, z } = now;
+    const { x, y, w, h, parent, z, tags } = now;          // tags aren't part of a rebuild, so they stay as they are
     Object.assign(now, clone(was), isType ? { x, y } : { x, y, w, h, parent });
+    CG.setTags(now, tags);
     if (!isType) {                         // the layer stays where it is now, like the position; only groups have a colour
       if (z) now.z = z; else delete now.z;
       if (now.kind !== 'group') { delete now.color; delete now.opacity; }

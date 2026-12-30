@@ -86,6 +86,7 @@ const FILE = str(`A file, relative to the package’s source folder as shown by 
 // name: [description, arguments, required, overwrites something]
 const EDITS = {
   set_description: ['Write what a function or type does. Describe intended behaviour, not implementation. If you derived it from code that looks wrong, say so in the summary.', { function: F, type: str('Type name, instead of a function'), method: M, description: str() }, ['description'], true],
+  set_tags: ['Set the tags of a function, type or class: the person’s own labels, used to find and filter. They never reach the code. The list replaces the old one.', { function: F, type: str('Type or class name, instead of a function'), tags: strs }, ['tags'], true],
   set_outline: ['Lay out a function’s internal steps and the project functions it calls. Calls are type-checked and added to its call list.', { function: F, method: M, outline: step }, ['function', 'outline'], true],
   add_function: ['Add a function node.', { name: str(), description: str(), language: oneOf(LANGS), file: FILE, class: str('Class to add it to'), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, calls: strs, outline: step }, ['name', 'description'], false],
   update_function: ['Change a function’s name, description, inputs, outputs, errors, tests, decorators or type parameters. Lists replace the old list.', { function: F, method: M, name: str(), description: str(), inputs: port, outputs: port, errors: strs, tests: strs, params: strs, decorators: strs }, ['function'], true],
@@ -221,15 +222,17 @@ function findFunction(g, ref) {
   return n;
 }
 
+const tagNote = i => i.tags?.length ? ` [tags: ${i.tags.join(', ')}]` : '';
 function overview(g, file) {
   const byFile = {};
   for (const { n, m } of CG.units(g)) {
-    const about = n.description ? ' - ' + n.description.split('\n')[0].slice(0, 140) : '';
+    const about = (n.description ? ' - ' + n.description.split('\n')[0].slice(0, 140) : '') + tagNote(n);
     (byFile[CG.fileOf(g, n, m)] ||= []).push(`${sig(g, n, m)} [${n.id}] ${m.status || 'not started'}${about}`);
   }
-  const types = g.types.map(t => `${t.name} (${t.kind}${t.super ? ' <: ' + t.super : ''}): ${t.kind === 'enum' ? t.values.join(', ') : t.kind === 'alias' ? t.target : ports(t.fields.map(f => ({ ...f, star: '' })))}`);
+  const types = g.types.map(t => `${t.name} (${t.kind}${t.super ? ' <: ' + t.super : ''}): ${t.kind === 'enum' ? t.values.join(', ') : t.kind === 'alias' ? t.target : ports(t.fields.map(f => ({ ...f, star: '' })))}${tagNote(t)}`);
+  const classes = g.boxes.filter(b => b.kind === 'class' && b.tags?.length).map(b => b.name + tagNote(b));
   const files = Object.entries(byFile).filter(([f]) => !file || f === file).map(([f, l]) => `## ${f}\n${l.join('\n')}`);
-  return `${g.name}: ${g.description}\n\n${files.join('\n\n')}\n\n## Types\n${types.join('\n')}`;
+  return `${g.name}: ${g.description}\n\n${files.join('\n\n')}\n\n## Types\n${types.join('\n')}${classes.length ? `\n\n## Tagged classes\n${classes.join('\n')}` : ''}`;
 }
 
 function functionDetail(g, ref) {
@@ -244,7 +247,7 @@ function functionDetail(g, ref) {
     return `${p.n.name}.${p.p.name} -> ${q.n.name}.${q.p.name}`;
   });
   const calledBy = g.nodes.filter(x => x.methods.some(m => m.calls.some(c => c.node === n.id))).map(x => x.name);
-  return JSON.stringify({ id: n.id, name: n.name, language: CG.langOf(g, n), class: CG.classOf(g, n)?.name, description: n.description, methods, calledBy, arrows }, null, 2);
+  return JSON.stringify({ id: n.id, name: n.name, language: CG.langOf(g, n), class: CG.classOf(g, n)?.name, description: n.description, ...(n.tags && { tags: n.tags }), methods, calledBy, arrows }, null, 2);
 }
 
 function problems(g) {
@@ -450,7 +453,8 @@ function nodeDetail(g, id) {
   if (g.nodes.some(n => n.id === id)) return functionDetail(g, id);
   const t = g.types.find(t => t.id === id) || g.boxes.find(b => b.id === id && b.kind === 'class');
   if (!t) return 'This node is no longer in the graph.';
-  const { x, y, w, h, parent, z, ...fields } = t;
+  const { x, y, w, h, parent, z, tags, ...fields } = t;
+  if (tags?.length) fields.tags = tags;
   const methods = g.nodes.filter(n => CG.classOf(g, n)?.id === id).map(n => ({ id: n.id, signature: sig(g, n, n.methods[0]) }));
   return JSON.stringify(t.kind === 'class' ? { ...fields, methods } : fields, null, 2);
 }

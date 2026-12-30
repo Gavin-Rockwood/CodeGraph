@@ -16,6 +16,7 @@ A **node** is the fundamental unit of the graph. Each node represents one functi
 | `description` | Plain-text explanation of what it does. Becomes the docstring. |
 | `lang` | `"python"` or `"julia"`. Inherits from the project default if omitted. |
 | `file` | Path relative to the package source folder. |
+| `tags` | Your own labels, for finding and filtering. Types and class boxes have them too. They describe the graph and never reach the code. |
 | `methods` | One or more method definitions (see below). |
 
 ### Methods (overloads)

@@ -3,7 +3,7 @@
 {
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k === 'class' ? e.className = v : k === 'style' ? e.style.cssText = v : k.includes('-') ? e.setAttribute(k, v) : e[k] = v; e.append(...kids.flat(9).filter(x => x != null && x !== false)); return e; };
-const { clone, nodeOf, classOf, langOf, fileOf, inputsOf, findPort, methodLabel, canon } = CG;
+const { clone, nodeOf, classOf, langOf, fileOf, inputsOf, findPort, methodLabel, canon, cleanTags, setTags, statusOf } = CG;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } } };
 const fill = (id, ...kids) => $(id).replaceChildren(...kids.flat(9).filter(x => x != null && x !== false));
 const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s, cap = s => s[0].toUpperCase() + s.slice(1), LANG = CG.lang, label = l => LANG(l).label;
@@ -16,7 +16,7 @@ let sel = null, chosen = new Set(), tool = 'select', view = { x: 30, y: 90, k: .
 let vname = 'default', overlay = store.get('codegraph:overlay') || 'language', lang = CG.langIds()[0], focusId = null, toggled = new Set(), cmpWith = 'proposals', cmp = null, hits = new Set();
 let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g), focusFrom = null;   // focusFrom: the view Focus was opened from, and its pan and zoom
 let foldKey = null, foldMap = new Map(), foldT = -1e9;   // which cards are folded: view state, kept per project in this browser
-let filterKey = null, filterSet = new Set();             // the files Default hides, kept the same way
+let filterKey = null, filterSet = new Set();             // what Default hides, kept the same way
 const narrow = () => innerWidth <= 860;
 
 // ---------- history ----------
@@ -48,7 +48,6 @@ const ok = (h, l = .55, d = .76) => `light-dark(oklch(${l} .16 ${h}),oklch(${d} 
 function color(type) { const t = CG.tryType(type); if (!t) return type ? 'var(--hot)' : 'var(--mute)'; const c = ['list', 'array', 'set'].includes(t.n) && t.a[0] ? t.a[0].n : t.n; return c === 'Any' ? 'var(--mute)' : ok(PC[c] ?? hash(c)); }
 for (const l of CG.langIds()) document.documentElement.style.setProperty('--lang-' + l, `light-dark(${LANG(l).color.light}, ${LANG(l).color.dark})`);
 const LC = l => `var(--lang-${l})`, ST = { '': ['Not started', 'var(--mute)'], implemented: ['Implemented', 'var(--chg)'], tested: ['Tests passing', 'var(--add)'] };
-const statusOf = n => n.methods.every(m => m.status === 'tested') ? 'tested' : n.methods.every(m => m.status) ? 'implemented' : '';
 function overlayMap() {                    // node id -> [label, colour] for the chosen colouring
   const m = new Map(); if (vname === 'compare' && cmp) { const L = { added: ['Added', 'var(--add)'], changed: ['Changed', 'var(--chg)'], removed: ['Removed', 'var(--del)'] }; cmp.marks.forEach((k, id) => m.set(id, L[k])); return m; }
   if (overlay === 'language' && CG.languages(g).length > 1) { for (const n of g.nodes) m.set(n.id, [label(langOf(g, n)), LC(langOf(g, n))]); for (const t of g.types) if (t.lang) m.set(t.id, [label(t.lang), LC(t.lang)]); }
@@ -68,8 +67,8 @@ function setFold(ids, value, key) {        // redraws without commit: no undo en
 }
 function toggleFold(id, key) { const c = cards.get(key); foldT = performance.now(); if (c?.geo) setFold([id], !c.geo.folded, key); }
 
-// ---------- the file filter ----------
-// Default can leave files out. It is view state: nothing in the graph changes, and there is nothing to undo.
+// ---------- the filter ----------
+// Default can leave things out, by file or attribute. It is view state: nothing in the graph changes, and there is nothing to undo.
 const filterOpen = new Map(); let filterSig = '';   // folders opened or closed by hand in the panel
 function filterOf() {                      // the hidden keys; read again when another project is open
   const k = 'codegraph:filter:' + (g.uuid || pid); if (k !== filterKey) { filterKey = k; let a = []; try { a = JSON.parse(store.get(k)); } catch { /* unreadable: show all */ } filterSet = new Set(Array.isArray(a) ? a.filter(v => typeof v === 'string') : []); } return filterSet;
@@ -80,7 +79,18 @@ const endsOf = id => { const e = g.edges.find(x => x.id === id), m = /^call:([^:
 function reveal(id, said = []) {           // shows the files of a hidden thing; true if the filter changed
   const now = filterOf(); if (!now.size) return false;
   const h = wholeG(), keys = CG.toReveal(h, now)(id); if (!keys.length) return false;
-  const tree = CG.filterTree(h); keepFilter(keys.reduce((set, k) => CG.setShown(tree, set, k, true), now)); said.push(...keys.map(k => k.slice(k.indexOf(':') + 1))); return true;
+  keepFilter(CG.showKeys(h, now, keys)); said.push(...keys.map(k => keyName(h, k))); return true;
+}
+// What the filter's words are: the toolbar's names for kinds, the build statuses, and the language's word for decorators.
+const kindName = (k, langs) => nodeLabel(k, langs.find(l => LANG(l).nodes[k]) || CG.langIds().find(l => LANG(l).nodes[k]));
+const decoratorWord = langs => langs.length === 1 && LANG(langs[0]).words.decorators || 'Decorators';
+const NONE = { tag: 'No tags', dec: 'No decorators' };
+function valueName(section, v, langs) { return section === 'kind' ? kindName(v.name, langs) : section === 'status' ? ST[v.name]?.[0] || v.name : v.name || NONE[section]; }
+function keyName(h, key) {                 // for the toast: a file is its path
+  const m = /^@(\w+):/.exec(key); if (!m) return key.slice(key.indexOf(':') + 1);
+  const section = m[1], v = CG.filterSections(h).find(s => s.id === section)?.values.find(v => v.key === key) || { name: key.slice(m[0].length) };
+  if (!v.name && NONE[section]) return `“${NONE[section]}”`;
+  return `the ${{ tag: 'tag', kind: 'kind', status: 'status', dec: 'decorator' }[section]} ${valueName(section, v, CG.languages(h))}`;
 }
 function uncover(id) {                     // for something the person is being taken to: show it, and say what else came back
   const said = []; endsOf(id).forEach(i => reveal(i, said)); if (!said.length) return false;
@@ -102,34 +112,51 @@ function setFilter(next) {                 // the person's own choice: the selec
 const leaves = n => n.kids.length ? n.kids.flatMap(leaves) : [n.key];
 function filterBar() {                     // the toolbar buttons and the panel, on every draw
   const b = $('filterBtn'); if (!b) return;
-  const tree = CG.filterTree(g), hidden = filterOf(), all = tree.flatMap(leaves), seen = all.filter(k => !CG.isHidden(hidden, k)).length, on = seen < all.length, open = !$('filter').hidden;
-  b.textContent = on ? `Filter: ${seen} of ${all.length} files` : 'Filter'; b.classList.toggle('on', on); b.hidden = all.length < 2 && !on && !open; b.setAttribute('aria-expanded', String(open)); $('filterAllBtn').hidden = !on;
-  if (open) { placeFilter(); filterRows(tree, hidden, all.length, on); }
+  const tree = CG.filterTree(g), sections = CG.filterSections(g), hidden = filterOf(), { seen, total } = CG.filterCount(g, hidden), on = seen < total, open = !$('filter').hidden;
+  const worth = sections.some(s => s.values.length > 1) || tree.flatMap(leaves).length > 1;
+  b.textContent = on ? `Filter: ${seen} of ${total} cards` : 'Filter'; b.classList.toggle('on', on); b.hidden = !worth && !on && !open; b.setAttribute('aria-expanded', String(open)); $('filterAllBtn').hidden = !on;
+  if (open) { placeFilter(); filterRows(tree, sections, hidden); }
 }
 function placeFilter() { const top = $('tools').offsetTop + $('tools').offsetHeight + 6, p = $('filter').style; p.top = top + 'px'; p.maxHeight = `calc(100% - ${top + 10}px)`; }   // under the toolbar, however it wraps
 new ResizeObserver(placeFilter).observe($('tools'));
-function filterRows(tree, hidden, total, on) {   // rebuilt only when something in it changed, keeping focus and scroll
-  const q = $('filterIn').value.trim().toLowerCase(), sig = JSON.stringify([tree, [...hidden], q, [...filterOpen]]);
-  $('filterAll').disabled = !on; if (sig === filterSig) return; filterSig = sig;
+function filterRows(tree, sections, hidden) {   // rebuilt only when something in it changed, keeping focus and scroll
+  const q = $('filterIn').value.trim().toLowerCase(), langs = CG.languages(g), files = tree.flatMap(leaves), total = files.length;
+  const sig = JSON.stringify([tree, sections, [...hidden], q, [...filterOpen], langs]);
+  const anyHidden = files.some(k => CG.isHidden(hidden, k)) || sections.some(s => s.values.some(v => hidden.has(v.key)));
+  $('filterAll').disabled = !anyHidden; if (sig === filterSig) return; filterSig = sig;
   const box = $('filterRows'), top = box.scrollTop, at = box.contains(document.activeElement) && { k: document.activeElement.dataset.k, c: document.activeElement.className }, rows = [];
   const found = n => !q || n.key.slice(n.key.indexOf(':') + 1).toLowerCase().includes(q) || n.kids.some(found);
+  const cardCount = n => `${n} card${n === 1 ? '' : 's'}`;
+  const line = (depth, key, name, path, twist, check, count, only) => el('div', { class: 'fr', style: `padding-left:${depth * 16}px` }, twist || el('span', { class: 'tw' }),
+    el('label', { title: path }, check, el('span', { textContent: name })), count && el('span', { class: 'n', textContent: count }),
+    el('button', { class: 'only', 'data-k': key, textContent: 'Only', 'aria-label': `Show only ${path}`, onclick: only }));
+  const tick = (key, checked, some, onchange) => el('input', { type: 'checkbox', class: 'ck', 'data-k': key, checked, indeterminate: some, onchange });
+  const head = (id, name) => {               // a section, closed or open; a search opens them all
+    const open = !!q || (filterOpen.get('#' + id) ?? true);
+    rows.push(el('button', { class: 'sec', 'data-k': '#' + id, disabled: !!q, 'aria-expanded': String(open), onclick: () => { filterOpen.set('#' + id, !open); filterBar(); } }, el('span', { textContent: open ? '▾' : '▸', 'aria-hidden': 'true' }), name));
+    return open;
+  };
+  for (const s of sections) {
+    if (s.values.length < 2 && !s.values.some(v => hidden.has(v.key)) || q && s.id !== 'tag' && s.id !== 'dec') continue;
+    const list = s.values.map(v => ({ ...v, label: valueName(s.id, v, langs) })).filter(v => !q || v.label.toLowerCase().includes(q)); if (!list.length) continue;
+    if (!head(s.id, { tag: 'Tags', kind: 'Kind', status: 'Build status', dec: decoratorWord(langs) }[s.id])) continue;
+    for (const v of list) rows.push(line(0, v.key, v.label, v.label, null, tick(v.key, !hidden.has(v.key), false, e => { const next = new Set(filterOf()); e.target.checked ? next.delete(v.key) : next.add(v.key); setFilter(next); }), cardCount(v.count), () => showOnly(CG.onlyValue(s.values, filterOf(), v.key))));
+  }
   const row = (n, depth) => {
     if (!found(n)) return;
-    const path = n.key.slice(n.key.indexOf(':') + 1) || n.name, dir = n.kids.length > 0, files = leaves(n), seen = files.filter(k => !CG.isHidden(hidden, k)).length;
+    const path = n.key.slice(n.key.indexOf(':') + 1) || n.name, dir = n.kids.length > 0, under = leaves(n), seen = under.filter(k => !CG.isHidden(hidden, k)).length;
     const open = dir && (!!q || (filterOpen.get(n.key) ?? (total <= 40 || n.key.split('/').length <= 2)));   // many files: only the top folders are open
-    const check = el('input', { type: 'checkbox', class: 'ck', 'data-k': n.key, checked: seen === files.length, indeterminate: seen > 0 && seen < files.length, onchange: e => setFilter(CG.setShown(CG.filterTree(g), filterOf(), n.key, e.target.checked)) });
-    rows.push(el('div', { class: 'fr', style: `padding-left:${depth * 16}px` },
-      dir ? el('button', { class: 'tw', 'data-k': n.key, textContent: open ? '▾' : '▸', disabled: !!q, 'aria-expanded': String(open), 'aria-label': `${open ? 'Collapse' : 'Expand'} ${path}`, onclick: () => { filterOpen.set(n.key, !open); filterBar(); } }) : el('span', { class: 'tw' }),
-      el('label', { title: path }, check, el('span', { textContent: n.name })), dir && el('span', { class: 'n', textContent: `${n.files} file${n.files === 1 ? '' : 's'}` }),
-      el('button', { class: 'only', 'data-k': n.key, textContent: 'Only', 'aria-label': `Show only ${path}`, onclick: () => showOnly(n.key) })));
+    const twist = dir && el('button', { class: 'tw', 'data-k': n.key, textContent: open ? '▾' : '▸', disabled: !!q, 'aria-expanded': String(open), 'aria-label': `${open ? 'Collapse' : 'Expand'} ${path}`, onclick: () => { filterOpen.set(n.key, !open); filterBar(); } });
+    rows.push(line(depth, n.key, n.name, path, twist, tick(n.key, seen === under.length, seen > 0 && seen < under.length, e => setFilter(CG.setShown(CG.filterTree(g), filterOf(), n.key, e.target.checked))), dir && `${n.files} file${n.files === 1 ? '' : 's'}`, () => showOnly(CG.onlyShown(CG.filterTree(g), n.key, filterOf()))));
     if (open) n.kids.forEach(k => row(k, depth + 1));
   };
-  (tree.length === 1 ? tree[0].kids : tree).forEach(n => row(n, 0));
-  box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'sub', textContent: q ? 'No file or folder matches.' : 'No files yet.' })])); box.scrollTop = top;
+  const top1 = tree.length === 1 ? tree[0].kids : tree;
+  if ((total > 1 || files.some(k => CG.isHidden(hidden, k))) && top1.some(found) && head('file', 'Files')) top1.forEach(n => row(n, 0));
+  box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'sub', textContent: q ? 'No tag, file or folder matches.' : 'Nothing to filter by yet.' })])); box.scrollTop = top;
   if (at) box.querySelector(`.${at.c.split(' ')[0]}[data-k="${CSS.escape(at.k)}"]`)?.focus({ preventScroll: true });
 }
-function showOnly(key) {
-  setFilter(CG.onlyShown(CG.filterTree(g), key)); home();
+function showOnly(next) {
+  setFilter(next); home();
   const b = bounds(), edge = $('filter').offsetLeft + $('filter').offsetWidth + 16; if (b && SW - edge > 320 && b.x0 * view.k + view.x < edge) { view.x = edge - b.x0 * view.k; drawView(); }   // out from under the panel, where there is room
 }
 const fineFocus = () => $(matchMedia('(pointer:fine)').matches ? 'filterIn' : 'filterClose').focus({ preventScroll: true });   // no keyboard popping up on a phone
@@ -574,7 +601,8 @@ function side(open) {                      // open: true, false, 'force' (also o
 function manyForm(ids) {
   const one = ids.length === 1 && [...scene.cards, ...scene.boxes].find(c => c.item === ids[0]), real = ids.filter(i => CG.byId(g, i)), fns = g.nodes.some(n => real.includes(n.id)), other = new Map();
   for (const i of ids) if (!real.includes(i)) { const w = tabGroup(i) ? 'group' : scene.cards.find(c => c.item === i)?.kind === 'file' || scene.boxes.some(b => b.item === i) ? 'file' : 'folder'; other.set(w, (other.get(w) || 0) + 1); }
-  return [el('h2', { textContent: one?.title || `${ids.length} selected` }), el('p', { class: 'sub', textContent: [CG.tally(g, real), ...[...other].map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`)].filter(Boolean).join(', ') }), el('div', { class: 'acts' }, btn(one ? 'Group it' : 'Group them', groupChosen, 'go'), fns && btn('Duplicate functions', duplicateChosen), real.length > 0 && btn('Delete', removeChosen, 'danger')), hiddenNote()];
+  const taggable = real.filter(i => { const x = CG.byId(g, i); return x.kind === 'function' || x.kind === 'class' || CG.isType(x); });
+  return [el('h2', { textContent: one?.title || `${ids.length} selected` }), el('p', { class: 'sub', textContent: [CG.tally(g, real), ...[...other].map(([w, n]) => `${n} ${w}${n > 1 ? 's' : ''}`)].filter(Boolean).join(', ') }), el('div', { class: 'acts' }, btn(one ? 'Group it' : 'Group them', groupChosen, 'go'), fns && btn('Duplicate functions', duplicateChosen), real.length > 0 && btn('Delete', removeChosen, 'danger')), taggable.length > 0 && tagChosen(taggable), hiddenNote()];
 }
 const hiddenNote = () => CG.crowded(scene) && el('p', { class: 'sub', style: 'margin-top:12px', textContent: 'Connections show for what you select.' });
 function itemForm(k) {                     // one file, folder or dependency
@@ -591,6 +619,19 @@ function tabSection() {                    // in the project panel, for a tab th
 }
 // Inputs change the live object and redraw only the canvas, so typing never loses focus.
 function field(label, id, value, set, o = {}) { const i = el(o.area ? 'textarea' : 'input', { id, value, spellcheck: !o.mono, autocapitalize: o.mono ? 'off' : 'sentences', autocomplete: 'off', class: o.mono ? 'mono' : '', placeholder: o.ph || '' }); if (o.list) i.setAttribute('list', o.list); i.oninput = () => { set(i.value); commit(id + sel); }; return el('label', { class: 'f' }, label, i); }
+const tagsInUse = () => cleanTags([...g.nodes, ...g.types, ...g.boxes].flatMap(i => i.tags || [])).sort((a, b) => a.localeCompare(b));
+function tagField(x, live) {               // live() reads the item again, because undo replaces the objects
+  const f = field('Tags, separated by commas', 'f-tags', (x.tags || []).join(', '), v => setTags(live(), commas(v)), { list: 'taglist', ph: 'io, slow' }), i = f.querySelector('input');
+  const offer = () => { const head = i.value.slice(0, i.value.lastIndexOf(',') + 1); $('taglist').replaceChildren(...tagsInUse().map(t => el('option', { value: head ? head + ' ' + t : t }))); };   // a suggestion adds to the list, not replaces it
+  i.addEventListener('focus', offer); i.addEventListener('input', offer); return f;
+}
+function tagChosen(ids) {                  // one field for the whole selection, and one undo step
+  const i = el('input', { id: 'f-addtag', autocomplete: 'off', autocapitalize: 'off', placeholder: 'io' }); i.setAttribute('list', 'taglist');
+  const add = () => { const [t] = cleanTags([i.value]); if (!t) return i.focus(); for (const id of ids) { const x = CG.byId(g, id); if (x && (x.kind === 'function' || x.kind === 'class' || CG.isType(x))) setTags(x, [...x.tags || [], t]); } commit(); side(); toast(`Tagged ${t}`); };
+  i.onfocus = () => $('taglist').replaceChildren(...tagsInUse().map(t => el('option', { value: t })));
+  i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+  return [el('label', { class: 'f' }, 'Add a tag', i), el('div', { class: 'acts', style: 'margin-top:6px' }, btn('Add tag', add))];
+}
 function choose(label, id, value, opts, set) { const s = el('select', { id }, opts.map(([v, n]) => el('option', { value: v, textContent: n, selected: v === value }))); s.onchange = () => { set(s.value); commit(); side(); }; return el('label', { class: 'f' }, label, s); }
 const btn = (textContent, onclick, cls = '') => el('button', { textContent, onclick, class: cls });
 function rows(title, list, prefix, item, what, vars = () => [], dflt = false) {   // list() is read each time, because undo replaces the objects
@@ -608,7 +649,7 @@ function nodeForm(x) {
     multi && field('What this method does differently', k + 'desc', m0.description, v => m().description = v, { area: 1, ph: 'Leave empty to use the description above' }), rows('Inputs', () => m().inputs, k + 'in', () => CG.newPort('i'), 'input', undefined, true), i === 0 && el('p', { class: 'sub', textContent: 'Start a name with * or ** for variable arguments, or ; for keyword-only.' }), rows('Outputs', () => m().outputs, k + 'out', () => CG.newPort('o'), 'output'),
     field('Type parameters, separated by commas', k + 'par', m0.params.join(', '), v => m().params = commas(v), { mono: 1, ph: 'T<:Real' }), field('Errors it can raise, separated by commas', k + 'err', m0.errors.join(', '), v => m().errors = commas(v), { mono: 1, ph: 'ValueError, NoDipFound' }), field('Acceptance tests, one per line', k + 'tests', m0.tests.join('\n'), v => m().tests = lines(v), { area: 1 }), LANG(l).rules.methods === 'dispatch' && multi && field('File for this method, if different', k + 'file', m0.file, v => m().file = v.trim(), { mono: 1, list: 'filelist', ph: fileOf(g, x) }), choose('Build status', k + 'st', m0.status, Object.entries(ST).map(([v, [t]]) => [v, t]), v => m().status = v),
     el('div', { class: 'acts' }, btn(m0.outline.length ? 'Open outline' : 'Write outline', () => openFn(id, m0.id), i ? '' : 'go'), multi && btn('Delete method', () => { n().methods = n().methods.filter(q => q.id !== m0.id); commit(); side(); }, 'danger'))]; return multi ? el('div', { class: 'meth' }, el('h4', { textContent: `Method ${i + 1}: (${CG.sigText(g, x, m0)})` }), body.flat().filter(Boolean)) : body; };
-  return [el('h2', { textContent: 'Function' }), el('p', { class: 'sub', textContent: where(x) }), LANG(l).nodes.function?.help && el('p', { class: 'sub', textContent: LANG(l).nodes.function.help }), field('Name', 'f-name', x.name, v => n().name = v.trim(), { mono: 1 }), field('What it does', 'f-desc', x.description, v => n().description = v, { area: 1, ph: 'Describe the behaviour the agent should implement' }), sample && el('div', { class: 'acts' }, btn('Describe with Claude', e => askDescribe(id, e.target))),
+  return [el('h2', { textContent: 'Function' }), el('p', { class: 'sub', textContent: where(x) }), LANG(l).nodes.function?.help && el('p', { class: 'sub', textContent: LANG(l).nodes.function.help }), field('Name', 'f-name', x.name, v => n().name = v.trim(), { mono: 1 }), field('What it does', 'f-desc', x.description, v => n().description = v, { area: 1, ph: 'Describe the behaviour the agent should implement' }), tagField(x, n), sample && el('div', { class: 'acts' }, btn('Describe with Claude', e => askDescribe(id, e.target))),
     el('div', { class: 'two' }, c ? el('label', { class: 'f' }, 'Language', el('input', { value: `${label(l)}, from its class`, disabled: true })) : choose('Language', 'f-lang', l, langOptions(), v => { const q = n(); q.lang = v; q.file = swapExt(q.file, v); q.methods.forEach(m => m.file = LANG(v).rules.methods === 'dispatch' ? swapExt(m.file, v) : ''); }), c && LANG(l).rules.classes === 'scope' ? el('label', { class: 'f' }, 'File', el('input', { value: fileOf(g, x), disabled: true, class: 'mono' })) : field('File', 'f-file', x.file, v => n().file = v.trim(), { mono: 1, list: 'filelist', ph: fileOf(g, x) })),
     field(`${LANG(l).words.decorators}, separated by commas`, 'f-dec', x.decorators.join(', '), v => n().decorators = commas(v).map(s => s.replace(/^@/, '')), { mono: 1, ph: LANG(l).words[c ? 'methodDecoratorExample' : 'decoratorExample'] }), x.methods.map(meth), LANG(l).rules.methods !== 'none' && el('div', { class: 'acts' }, btn('Add a method', () => { const q = n(), last = q.methods.at(-1), m = CG.newMethod({ inputs: last.inputs.map(p => ({ ...p, id: '' })), outputs: last.outputs.map(p => ({ ...p, id: '' })) }); const c = scene.cards.find(c => c.id === id && c.geo); if (vname !== 'compare' && c && !c.geo.folded && q.methods.length + 1 >= CG.MANY) keepFold([id], false); q.methods.push(m); commit(); side(); toast(LANG(l).words.methodAdded); })),
     callers.length ? [el('h4', { textContent: 'Called by' }), el('div', { class: 'links' }, callers.slice(0, 30).map(q => btn(methodLabel(g, q, q.methods[0]), () => go(q.id))))] : null, el('div', { class: 'acts' }, multi && vname !== 'compare' && btn(shut ? 'Show methods' : 'Collapse methods', () => setFold([id], !shut, card?.key)), vname !== 'focus' && btn('Focus on this', () => setView('focus')), btn('Duplicate', () => duplicate(id)), btn('Delete', () => remove(id), 'danger'))];
@@ -635,7 +676,7 @@ function boxStyle(x, b, layer = true) {
     layer && btnRow('Layer', [['To front', move('front', 'Already at the front')], ['Forward', move('forward', 'No overlapping box above it')], ['Backward', move('backward', 'No overlapping box below it')], ['To back', move('back', 'Already at the back')]])].filter(Boolean);
 }
 function boxForm(x) {
-  const id = x.id, b = () => CG.byId(g, id), cls = x.kind === 'class'; return [el('h2', { textContent: boxTitle(x) }), el('p', { class: 'sub', textContent: boxHelp(x) }), field('Name', 'f-name', x.name, v => b().name = v.trim(), { mono: x.kind !== 'group' }), field('Description', 'f-desc', x.description, v => b().description = v, { area: 1 }), choose('Kind', 'f-kind', x.kind, [...boxKinds(), 'group'].map(k => [k, nodeLabel(k, k === x.kind ? x.lang : boxLang(k))]), v => { const q = b(); q.kind = v; q.lang = v === 'group' ? '' : boxLang(v); if (v !== 'group') { q.name = q.name.replace(/\W+/g, '_'); delete q.color; delete q.opacity; } }),
+  const id = x.id, b = () => CG.byId(g, id), cls = x.kind === 'class'; return [el('h2', { textContent: boxTitle(x) }), el('p', { class: 'sub', textContent: boxHelp(x) }), field('Name', 'f-name', x.name, v => b().name = v.trim(), { mono: x.kind !== 'group' }), field('Description', 'f-desc', x.description, v => b().description = v, { area: 1 }), cls && tagField(x, b), choose('Kind', 'f-kind', x.kind, [...boxKinds(), 'group'].map(k => [k, nodeLabel(k, k === x.kind ? x.lang : boxLang(k))]), v => { const q = b(); q.kind = v; q.lang = v === 'group' ? '' : boxLang(v); if (v !== 'group') { q.name = q.name.replace(/\W+/g, '_'); delete q.color; delete q.opacity; } }),
     x.kind === 'group' && boxStyle(x, b),
     x.kind === 'group' && btnRow('Set language of everything inside', CG.langIds().map(l => [label(l), () => { inside(b()).forEach(i => { if (i.kind === 'function' && !classOf(g, i)) { i.lang = l; i.file = swapExt(i.file, l); } }); commit(); side(); }])),
     cls && [field('File', 'f-file', x.file, v => b().file = v.trim(), { mono: 1, list: 'filelist', ph: fileOf(g, x) }), (LANG(x.lang).nodes.abstract || x.super) && field('Inherits from', 'f-sup', x.super, v => b().super = v.trim(), { mono: 1 }), field('Type parameters', 'f-par', x.params.join(', '), v => b().params = commas(v), { mono: 1, ph: 'T' }), rows('Fields', () => b().fields, 'fl', () => CG.newField({}), 'field', undefined, true)], el('div', { class: 'acts' }, btn('Delete box, keep contents', () => remove(id), 'danger'))].flat();
@@ -644,7 +685,7 @@ const btnRow = (label, list) => [el('h4', { textContent: label }), el('div', { c
 const recordAs = () => CG.langIds().flatMap(l => LANG(l).nodes.record ? [`${LANG(l).nodes.record.as} in ${label(l)}`] : []).join(', ');
 const TK = { record: `A record with named fields${recordAs() ? ': ' + recordAs() : ''}.`, abstract: 'A supertype with no fields. Ports of this type accept any of its subtypes.', enum: 'One of a fixed set of names.', alias: 'Another name for an existing type.' };
 function typeForm(x) {
-  const id = x.id, t = () => g.types.find(q => q.id === id), subs = g.types.filter(q => CG.tryType(q.super)?.n === x.name), used = g.nodes.filter(n => n.methods.some(m => [...m.inputs, ...m.outputs].some(p => { const q = CG.tryType(p.type); return q && CG.names(q).has(x.name); }))); return [el('h2', { textContent: 'Type' }), el('p', { class: 'sub', textContent: [TK[x.kind], x.lang && LANG(x.lang).nodes[x.kind]?.help].filter(Boolean).join(' ') }), field('Name', 'f-name', x.name, v => t().name = v.trim(), { mono: 1 }), field('Description', 'f-desc', x.description, v => t().description = v), choose('Kind', 'f-kind', x.kind, Object.keys(TK).map(k => [k, cap(k)]), v => t().kind = v),
+  const id = x.id, t = () => g.types.find(q => q.id === id), subs = g.types.filter(q => CG.tryType(q.super)?.n === x.name), used = g.nodes.filter(n => n.methods.some(m => [...m.inputs, ...m.outputs].some(p => { const q = CG.tryType(p.type); return q && CG.names(q).has(x.name); }))); return [el('h2', { textContent: 'Type' }), el('p', { class: 'sub', textContent: [TK[x.kind], x.lang && LANG(x.lang).nodes[x.kind]?.help].filter(Boolean).join(' ') }), field('Name', 'f-name', x.name, v => t().name = v.trim(), { mono: 1 }), field('Description', 'f-desc', x.description, v => t().description = v), tagField(x, t), choose('Kind', 'f-kind', x.kind, Object.keys(TK).map(k => [k, cap(k)]), v => t().kind = v),
     x.kind === 'alias' ? field('Stands for', 'f-tgt', x.target, v => t().target = v.trim(), { mono: 1, list: 'typelist' }) : x.kind === 'enum' ? field('Values, one per line', 'f-vals', x.values.join('\n'), v => t().values = lines(v), { area: 1, mono: 1 }) : [field('Subtype of', 'f-sup', x.super, v => t().super = v.trim(), { mono: 1, list: 'typelist', ph: 'an abstract type' }), field('Type parameters, separated by commas', 'f-par', x.params.join(', '), v => t().params = commas(v), { mono: 1, ph: 'T<:Real' })], x.kind === 'record' && [rows('Fields', () => t().fields, 'fl', () => CG.newField({}), 'field', undefined, true), choose('Can its fields change?', 'f-mut', x.mutable ? '1' : '', [['', 'No, it’s immutable'], ['1', 'Yes, it’s mutable']], v => t().mutable = !!v)],
     el('div', { class: 'two' }, choose('Available in', 'f-lang', x.lang, [['', CG.langIds().length > 2 ? 'All languages' : 'Both languages'], ...CG.langIds().map(l => [l, `${label(l)} only`])], v => t().lang = v), field('File', 'f-file', x.file, v => t().file = v.trim(), { mono: 1, list: 'filelist', ph: 'datatypes' })), subs.length ? [el('h4', { textContent: 'Subtypes' }), el('div', { class: 'links' }, subs.map(q => btn(q.name, () => go(q.id))))] : null, used.length ? [el('h4', { textContent: 'Used by' }), el('div', { class: 'links' }, used.slice(0, 30).map(q => btn(q.name, () => go(q.id))))] : null, el('div', { class: 'acts' }, btn('Delete', () => remove(id), 'danger'))].flat();
 }
@@ -723,7 +764,7 @@ function opValues(o, base) {               // the values an edit would write; fo
   let now = null, h = g, meth = null; if (!adding) { now = target(h) || target(h = base()); if (now && !type) meth = now.methods.find(m => m.id === o.method || o.method && CG.sigText(h, now, m) === o.method) || now.methods[o.method ? o.method - 1 : 0]; }
   const port = q => { const p = CG.newPort('i', q); return `${p.star}${p.name}: ${p.type || 'no type'}${p.default ? ' = ' + p.default : ''}${p.kw ? ' (keyword-only)' : ''}`; }, field = f => `${f.name}: ${f.type || 'no type'}${f.default ? ' = ' + f.default : ''}`;
   const one = v => String(v ?? ''), each = f => v => list(v).map(f).join('\n'), commaed = v => list(v).join(', ');
-  const out = [['kind', 'Kind', one], ['name', 'Name', one], ['class', 'Class', one], ['language', 'Language', one], ['file', 'File', one], ['super', 'Subtype of', one], ['target', 'Stands for', one], ['mutable', 'Mutable', v => v ? 'yes' : 'no'], ['async', 'Async', v => v ? 'yes' : 'no'], ['description', 'Description', one, 1], ['params', 'Type parameters', commaed], ['decorators', 'Decorators', commaed], ['inputs', 'Inputs', each(port), 1], ['outputs', 'Outputs', each(port), 1], ['fields', 'Fields', each(field), 1], ['values', 'Values', commaed], ['errors', 'Errors', commaed], ['tests', 'Tests', each(one), 1]].flatMap(([k, label, text, block]) => {
+  const out = [['kind', 'Kind', one], ['name', 'Name', one], ['class', 'Class', one], ['language', 'Language', one], ['file', 'File', one], ['super', 'Subtype of', one], ['target', 'Stands for', one], ['mutable', 'Mutable', v => v ? 'yes' : 'no'], ['async', 'Async', v => v ? 'yes' : 'no'], ['description', 'Description', one, 1], ['tags', 'Tags', commaed], ['params', 'Type parameters', commaed], ['decorators', 'Decorators', commaed], ['inputs', 'Inputs', each(port), 1], ['outputs', 'Outputs', each(port), 1], ['fields', 'Fields', each(field), 1], ['values', 'Values', commaed], ['errors', 'Errors', commaed], ['tests', 'Tests', each(one), 1]].flatMap(([k, label, text, block]) => {
     if (o[k] === undefined || o[k] === null) return []; const v = text(o[k]); if (adding ? !v : now && v === text(meth && ['inputs', 'outputs', 'errors', 'tests', 'params'].includes(k) ? meth[k] : now[k])) return [];
     return [el('div', { class: 'val' }, el('b', { textContent: label + ': ' }), el(block ? 'div' : 'span', { class: /puts|fields/.test(k) ? 'mono' : '', textContent: v || 'none' }))]; });
   return el('div', { class: 'vals' }, out.length || adding ? out : el('div', { class: 'sub', textContent: 'These values are the same as now.' }));
@@ -746,7 +787,7 @@ $('propBtn').onclick = openProps; $('propAll').onclick = () => { for (const p of
 
 // ---------- find, problems and review ----------
 function openFind() { $('findIn').value = ''; drawFind(); if (!$('find').open) $('find').showModal(); $('findIn').focus(); }
-function drawFind() { const q = $('findIn').value.trim().toLowerCase(), all = [...g.nodes.map(n => ({ id: n.id, t: methodLabel(g, n, n.methods[0]), s: fileOf(g, n) })), ...g.types.map(t => ({ id: t.id, t: t.name, s: t.kind })), ...g.boxes.map(b => ({ id: b.id, t: b.name, s: b.kind }))], hit = all.filter(x => !q || (x.t + ' ' + x.s).toLowerCase().includes(q)).sort((a, b) => (b.t.toLowerCase().startsWith(q) - a.t.toLowerCase().startsWith(q)) || a.t.length - b.t.length); $('findList').replaceChildren(...hit.slice(0, 50).map(x => el('button', { onclick: () => { $('find').close(); go(x.id); } }, x.t + ' ', el('small', { textContent: x.s })))); }
+function drawFind() { const q = $('findIn').value.trim().toLowerCase(), all = [...g.nodes.map(n => ({ id: n.id, t: methodLabel(g, n, n.methods[0]), s: fileOf(g, n) })), ...g.types.map(t => ({ id: t.id, t: t.name, s: t.kind })), ...g.boxes.map(b => ({ id: b.id, t: b.name, s: b.kind }))], hit = all.filter(x => !q || [x.t, x.s, ...(CG.byId(g, x.id)?.tags || [])].join(' ').toLowerCase().includes(q.replace(/^#/, ''))).sort((a, b) => (b.t.toLowerCase().startsWith(q) - a.t.toLowerCase().startsWith(q)) || a.t.length - b.t.length); $('findList').replaceChildren(...hit.slice(0, 50).map(x => el('button', { onclick: () => { $('find').close(); go(x.id); } }, x.t + ' ', el('small', { textContent: x.s })))); }
 $('findBtn').onclick = openFind; $('findIn').oninput = drawFind; $('findIn').onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); $('findList').querySelector('button')?.click(); };
 $('probBtn').onclick = () => {
   checked(); const show = (t, l) => l.length ? [el('h3', { textContent: `${t} (${l.length})` }), el('div', { class: 'list' }, l.slice(0, 100).map(p => el('button', { textContent: p.msg + (p.fix ? `. Tap to define ${p.fix.define}.` : ''), onclick: () => { $('probs').close(); if (p.fix) return addType('record', null, null, p.fix.define); hits = new Set(p.ids || []); if (p.id && callOf(p.id) || g.edges.some(e => e.id === p.id)) { setView('default', true); uncover(p.id); return select(p.id); } if (p.ids && !p.id) return setView('deps'); p.id ? go(p.id) : select(null, 'force'); } })))] : [], E = probs.filter(p => p.level === 'error'), R = CG.review(g); const out = [...show('Problems', E), ...show('Unfinished', probs.filter(p => p.level === 'note')), ...show('Already in the imported code', probs.filter(p => p.level === 'known')), ...[...new Set(R.map(r => r.kind))].flatMap(k => show('Review: ' + k.toLowerCase(), R.filter(r => r.kind === k)))]; $('probList').replaceChildren(...(out.length ? out : [el('p', { textContent: 'Every arrow type-checks and nothing in the structure stands out.' })])); $('probs').showModal();
@@ -1037,6 +1078,7 @@ function planDiscard() {                   // one undo step back to the graph th
   planDisarm();
   const h = CG.normalize(clone(plan.base)), status = new Map(g.nodes.flatMap(n => n.methods.map(m => [n.id + '/' + m.id, m.status])));
   for (const n of h.nodes) for (const m of n.methods) m.status = status.get(n.id + '/' + m.id) ?? m.status;
+  const tags = new Map([...g.nodes, ...g.types, ...g.boxes].map(i => [i.id, i.tags])); for (const i of [...h.nodes, ...h.types, ...h.boxes]) if (tags.has(i.id)) setTags(i, tags.get(i.id));   // tags aren't part of the plan either
   Object.assign(h, { uuid: g.uuid, proposals: g.proposals, baseline: g.baseline }); if (g.views) h.views = g.views; else delete h.views;   // arranging a tab is not part of the plan
   g = h; lastTag = null; only(null); commit(); planEnd(); toast('Changes discarded. Undo brings them back');
 }

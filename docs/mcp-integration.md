@@ -73,7 +73,7 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Cli
 
 | Tool | Description |
 |---|---|
-| `get_overview` | Lists all files, functions with signatures, types, and data-flow wiring. Start here. |
+| `get_overview` | Lists all files, functions with signatures, types, and data-flow wiring, with their tags. Start here. |
 | `get_function` | Full detail for one function: description, all methods, outline, calls, callers, arrows, file. |
 | `get_problems` | Problems in the graph and structural review findings. |
 | `check_code` | Compares code on disk against the graph (same as `codegraph check`). |
@@ -89,6 +89,7 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Cli
 | `add_method` | Add another overload to a function. |
 | `set_description` | Write what a function or type does. |
 | `set_outline` | Lay out a function's internal steps and the functions it calls. Calls are type-checked. |
+| `set_tags` | Replace the tags of a function, type or class. Tags never reach the code. |
 | `add_type` | Add a data type (record, abstract, enum, or alias). |
 | `connect` | Connect an output port to an input port with a data arrow (`"functionA.output"` → `"functionB.input"`). |
 | `disconnect` | Remove the data arrow into an input. |

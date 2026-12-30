@@ -51,6 +51,12 @@ async function exercise({ ok, call }, dir) {
     { op: 'set_description', function: 'scale', description: 'Double it.', type: '', method: null },
     { op: 'update_type', type: 'Sample', description: 'One sample.', name: null },
     { op: 'set_outline', function: 'scale', outline: [{ kind: 'return', text: '2 * sample.value' }] }] });
+  await use('set_tags', { function: 'main', type: '', tags: ['#io', 'IO'] });
+  await use('set_tags', { type: 'Sample', tags: ['data'] });
+  assert.match(await use('get_overview'), /main\(path: str\).*\[tags: io\]/);
+  assert.match(await use('get_overview'), /Sample \(record\).*\[tags: data\]/);
+  assert.deepStrictEqual(JSON.parse(await use('get_function', { function: 'main' })).tags, ['io']);
+  assert.ok(!('tags' in JSON.parse(await use('get_function', { function: 'load' }))));
   assert.match(await use('get_overview'), /main\(path: str\) -> \(result: float\)/);
   const detail = JSON.parse(await use('get_function', { function: 'main' }));
   assert.ok(detail.methods[0].outline.some(l => l.includes('very deep')), 'deep steps are kept');
