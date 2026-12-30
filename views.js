@@ -235,9 +235,32 @@
     return s.wires.filter(w => w.kind === 'tree' || w.ghost || w.mark === 'added' || !!w.id && (picked.has(w.id) || !!hits?.has(w.id) || w.id === busy?.wire) || w.ends.some(i => fns.has(i)) || w.ends.every(i => inside.has(i)));
   }
 
-  // ---------- the menu on a function ----------
+  // ---------- the right-click menu ----------
   const rightPress = (e, mac) => e.button === 2 || mac && e.button === 0 && e.ctrlKey;   // a press that only asks for a menu
-  const menuTarget = (g, id, ghost) => !ghost && id && nodeOf(g, id) ? id : null;        // only a function that is really there has one
+  // The items for what was clicked. t.kind is 'thing', 'item' (a file or folder), 'tabGroup' or 'canvas'; t.ids is a multiple selection.
+  function menuFor(g, { kind, id, ids, ghost, readonly } = {}) {
+    const edit = (...l) => readonly ? [] : l, none = ['add', 'fit'];
+    if (ghost || kind === 'canvas') return none;
+    if (ids?.length > 1) return [...edit('group', ...(ids.some(i => nodeOf(g, i)) ? ['duplicate'] : []), ...(ids.some(i => CG.byId(g, i)) ? ['delete'] : [])), 'add'];
+    if (kind === 'tabGroup') return [...edit('ungroup'), 'add'];
+    if (nodeOf(g, id)) return ['focus', 'outline', ...edit('duplicate', 'delete'), 'add'];
+    const [, from, m, to] = /^call:([^:]+):([^:]+):(.+)$/.exec(id) || [], call = !!from && !!nodeOf(g, to) && !!nodeOf(g, from)?.methods.find(x => x.id === m)?.calls.some(c => c.node === to);
+    if (call || CG.byId(g, id) || g.edges.some(e => e.id === id)) return [...edit('delete'), 'add'];
+    return kind === 'item' ? ['add'] : none;   // not in the graph, e.g. only proposed: as the canvas
+  }
+  // The nearest spot at or right of and below x, y where a w by h card covers no card. It only ever has to try card edges.
+  function freeSpot(scene, x, y, w, h, gap = 20) {
+    const near = scene.cards.filter(c => c.x + c.w + gap > x && c.y + c.h + gap > y), open = [{ x, y, d: 0 }], seen = new Set();
+    const push = (px, py) => { const k = px + ',' + py; if (!seen.has(k)) { seen.add(k); open.push({ x: px, y: py, d: Math.hypot(px - x, py - y) }); } };
+    for (let n = 0; n < 4000 && open.length; n++) {
+      let i = 0; for (let j = 1; j < open.length; j++) if (open[j].d < open[i].d) i = j;
+      const p = open[i]; open[i] = open.at(-1); open.pop();
+      const hit = near.find(c => p.x < c.x + c.w + gap && c.x < p.x + w + gap && p.y < c.y + c.h + gap && c.y < p.y + h + gap);
+      if (!hit) return { x: p.x, y: p.y };
+      push(hit.x + hit.w + gap, p.y); push(p.x, hit.y + hit.h + gap);
+    }
+    return { x, y: Math.max(y, ...near.map(c => c.y + c.h + gap)) };   // too crowded to search: below it all
+  }
   const keepInside = (x, y, w, h, W, H) => ({ x: Math.max(8, Math.min(x, W - w - 8)), y: Math.max(8, Math.min(y, H - h - 8)) });
 
   // ---------- arranging a tab ----------
@@ -371,6 +394,6 @@
     return best;
   }
 
-  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuTarget, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

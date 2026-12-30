@@ -245,8 +245,6 @@ test('what a rectangle catches in a tab, and what asks for the menu', () => {
 
   assert.ok(CG.rightPress({ button: 2 }, false) && CG.rightPress({ button: 0, ctrlKey: true }, true));
   assert.ok(!CG.rightPress({ button: 0, ctrlKey: true }, false) && !CG.rightPress({ button: 0 }, true) && !CG.rightPress({ button: 1 }, true));
-  assert.equal(CG.menuTarget(g, 'main'), 'main');
-  for (const [k, ghost] of [['t_a'], ['b'], ['gone'], [undefined], [ROOT], ['main', true]]) assert.equal(CG.menuTarget(g, k, ghost), null, String(k));
   assert.deepEqual(CG.keepInside(790, 590, 170, 90, 800, 600), { x: 622, y: 502 });
   assert.deepEqual(CG.keepInside(-5, 20, 170, 90, 800, 600), { x: 8, y: 20 });
 });

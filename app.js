@@ -236,7 +236,7 @@ function runChecks() {                     // problems, the badge, red cards and
 function draw() {
   clearTimeout(drawT); drawT = 0; env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); scene = mkScene(); pruneChosen(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
   focusOption(); $('title').textContent = titleText(); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('propBtn').hidden = !g.proposals.length; $('propBtn').textContent = `${g.proposals.length} proposal${g.proposals.length > 1 ? 's' : ''}`;
-  const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
+  const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node, or right-click it and choose Add. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
   chatDraw(); planDrawn();
 }
 function toast(m) { if (m === 'A new proposal arrived' && Date.now() < toast.keep) return; const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3600); }
@@ -395,35 +395,101 @@ function up(e) {
   select(a.edge || a.id || a.card?.id || a.box || null);
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-stage.addEventListener('dblclick', e => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || e.shiftKey && t.closest('.node,.tag') || tool !== 'select' || t.closest('[data-fold]') || performance.now() - foldT < 700) return; const n = t.closest('.node'); if (n?.dataset.id && nodeOf(g, n.dataset.id) && !t.closest('.port')) { if (vname === 'focus' && n.dataset.id !== focusId) { only(n.dataset.id); return setView('focus'); } return openFn(n.dataset.id); } if (scene.edit && !t.closest('.node,.tag,.rs,#tools,#zoom,#key,#chat') && !edgeAt(world(e))) { const p = world(e); addNode(p.x, p.y); } });
+stage.addEventListener('dblclick', e => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || e.shiftKey && t.closest('.node,.tag') || tool !== 'select' || t.closest('[data-fold]') || performance.now() - foldT < 700) return; const n = t.closest('.node'); if (n?.dataset.id && nodeOf(g, n.dataset.id) && !t.closest('.port')) { if (vname === 'focus' && n.dataset.id !== focusId) { only(n.dataset.id); return setView('focus'); } return openFn(n.dataset.id); } });
 let hovered = null;                        // the pointer over a wire shows it can be clicked
 stage.addEventListener('pointermove', e => { if (e.buttons || ptr.size || tool !== 'select') return; const queued = hovered; hovered = e; if (!queued) requestAnimationFrame(() => { const h = hovered; hovered = null; stage.classList.toggle('onwire', !ptr.size && !h.target.closest('.node,#tools,#zoom,#key,#chat') && !!edgeAt(world(h))); }); });
 stage.addEventListener('wheel', e => { if (e.target.closest('#chat') && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (e.target.closest('#chat')) return; const r = stage.getBoundingClientRect(), wheel = Math.abs(e.deltaY) >= 100 && !e.deltaX; if (e.ctrlKey || e.metaKey || (e.deltaMode === 0 && wheel)) zoomAt(view.k * Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 100 ? .0015 : .01)), e.clientX - r.left, e.clientY - r.top); else { view.x -= e.deltaX; view.y -= e.deltaY; drawView(); } }, { passive: false });
 addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if ((k === 'contextmenu' || k === 'f10' && e.shiftKey) && menuKey()) return e.preventDefault(); if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); if (tabGroup(sel)) dropGroup(sel); else if (CG.byId(g, sel) || !isItem(sel)) remove(sel); } else if (k === 'escape') { setTool('select'); select(null, false); } });
 
-// ---------- the menu on a function ----------
+// ---------- the right-click menu ----------
 // Right-click (Ctrl+click on a Mac, a long press where the browser sends one), Shift+F10 or the menu key.
-let menuBack = null;                       // where focus goes back to
-function closeMenu(back = true) { const m = $('menu'); if (m.hidden) return; const inside = m.contains(document.activeElement); m.hidden = true; if (back && inside) (menuBack?.isConnected ? menuBack : stage).focus({ preventScroll: true }); }
-function openMenu(id, x, y) {
-  closeMenu(); const m = $('menu'), item = (textContent, run) => el('button', { role: 'menuitem', tabIndex: -1, textContent, onclick: () => { closeMenu(); if (nodeOf(g, id)) run(); } });
-  m.replaceChildren(item('Focus', () => { only(id); setView('focus'); }), item('Open outline', () => openFn(id))); m.setAttribute('aria-label', nodeOf(g, id).name || 'unnamed');
-  menuBack = document.activeElement; m.hidden = false; const at = CG.keepInside(x, y, m.offsetWidth, m.offsetHeight, innerWidth, innerHeight); m.style.left = at.x + 'px'; m.style.top = at.y + 'px'; m.firstChild.focus({ preventScroll: true });
+let menuBack = null, subT = 0;             // where focus goes back to; the wait before a submenu shuts
+const menuRows = m => [...m.querySelectorAll(':scope > button')];
+function closeMenu(back = true) { const m = $('menu'); clearTimeout(subT); if (m.hidden) return; const inside = m.contains(document.activeElement); m.hidden = true; if (back && inside) (menuBack?.isConnected ? menuBack : stage).focus({ preventScroll: true }); }
+// What the menu is about: the selection key of what was clicked, with the card it is on. No key: the empty canvas.
+function menuThing(key, card) {
+  const x = key && find(key); if (!x || x.ghost) return { kind: 'canvas' };   // removed or only proposed: nothing to act on
+  return { kind: tabGroup(key) ? 'tabGroup' : CG.byId(g, key) || !isItem(key) ? 'thing' : 'item', id: key, card, ids: chosen.size > 1 && chosen.has(key) ? [...chosen] : undefined };
+}
+function menuAt(e) {                       // the same precedence as a press: card, wire, box
+  const n = e.target.closest('#nodes .node'); if (n) return n.classList.contains('ghost') ? menuThing() : menuThing(n.dataset.item || n.dataset.id, n.dataset.key);
+  const wire = e.target.closest('.handle') ? sel : edgeAt(world(e)); if (wire) return menuThing(wire);
+  const b = e.target.closest('#boxes .box'); if (!b || b.classList.contains('ghost')) return menuThing();
+  const r = b.getBoundingClientRect(), edge = Math.min(e.clientX - r.left, r.right - e.clientX, e.clientY - r.top, r.bottom - e.clientY) < 8;
+  return edge || e.target.closest('.tag,.rs') ? menuThing(b.dataset.item || b.dataset.box) : menuThing();   // inside a box is empty canvas, so Add puts things in it
+}
+function clearSpot(w, h) {                 // in Default, for something added from another view: below everything
+  setView('default'); const b = bounds(); return b ? freeSpot(b.x0, b.y1 + 60, w, h) : { x: 100, y: 100 };
+}
+const freeSpot = (x, y, w, h) => CG.freeSpot(scene, x, y, w, h);
+function addFrom(t, kind, p) {             // one choice in the Add menu; p is the clicked point
+  flushDraw(); const here = vname === 'default', keys = t.ids ? [...chosen] : t.id && find(t.id) ? [t.id] : [];
+  if (kind === 'group') {
+    if (scene.tab) { if (keys.some(k => isItem(k) || tabGroup(k))) return groupInTab(keys); setTool('group'); return toast('Drag around what to group'); }
+    if (here && (t.ids ? chosen.size > 1 : nodeOf(g, t.id) || g.types.some(i => i.id === t.id))) { if (!t.ids) { only(null); chosen.add(t.id); } return groupChosen(); }
+    if (here) return addBox(kind, { x: p.x - 20, y: p.y - 20, w: 340, h: 240 });
+  }
+  if (['record', 'enum', 'abstract', 'alias'].includes(kind)) {
+    if (!here) return addType(kind);
+    const c = cards.get(t.card); if (!c) return addType(kind, p.x, p.y);
+    const q = freeSpot(c.x + c.w + 40, c.y, CG.TYPE_W, CG.typeH(CG.newType({ kind }))); return addType(kind, q.x + 100, q.y + 16);
+  }
+  if (kind === 'function') {
+    const h = CG.sizeOf(g, CG.newNode({}, lang)).h, c = here && cards.get(t.card);
+    if (here && !c) return addNode(p.x, p.y);
+    const q = c ? freeSpot(c.x + c.w + 40, c.y, CG.NODE_W, h) : clearSpot(CG.NODE_W, h); addNode(q.x + CG.NODE_W / 2, q.y + 20);
+  } else addBox(kind, { ...clearSpot(340, 240), w: 340, h: 240 });
+  if (!here) center(sel);
+}
+function openSub(into) {
+  const m = $('menu'), s = $('sub'), a = m.querySelector('[aria-haspopup]'); clearTimeout(subT); s.hidden = false; a.setAttribute('aria-expanded', 'true');
+  const r = m.getBoundingClientRect(), y = a.getBoundingClientRect().top - 5, w = s.offsetWidth, right = r.right - 2, at = CG.keepInside(right + w > innerWidth - 8 ? r.left - w + 2 : right, y, w, s.offsetHeight, innerWidth, innerHeight);
+  s.style.left = at.x + 'px'; s.style.top = at.y + 'px'; if (into) menuRows(s)[0].focus({ preventScroll: true });
+}
+function closeSub(to) {                    // `to` takes the focus if it was in the submenu
+  const s = $('sub'), a = $('menu').querySelector('[aria-haspopup]'); clearTimeout(subT); if (!s || s.hidden) return; const had = s.contains(document.activeElement); s.hidden = true; a.setAttribute('aria-expanded', 'false'); if (had) (to || a).focus({ preventScroll: true });
+}
+function openMenu(t, x, y) {
+  closeMenu(); const m = $('menu'), p = world({ clientX: x, clientY: y });
+  const item = (textContent, run, more) => el('button', { role: 'menuitem', tabIndex: -1, textContent, onclick: () => { closeMenu(); run(); }, ...more });
+  const there = run => () => { flushDraw(); if (t.ids ? chosen.size > 1 : find(t.id)) run(); };   // a live update may have replaced g meanwhile
+  const items = {
+    focus: () => item('Focus', there(() => { only(t.id); setView('focus'); })), outline: () => item('Open outline', there(() => openFn(t.id))),
+    duplicate: () => item('Duplicate', there(() => t.ids ? duplicateChosen() : duplicate(t.id))),
+    delete: () => item(!t.ids && !CG.byId(g, t.id) ? 'Delete connection' : 'Delete', there(() => t.ids ? removeChosen() : remove(t.id))),
+    group: () => item('Group them', there(groupChosen)), ungroup: () => item('Delete group, keep contents', there(() => dropGroup(t.id))),
+    fit: () => item('Fit', fit),
+    add: () => el('button', { role: 'menuitem', tabIndex: -1, 'aria-haspopup': 'menu', 'aria-expanded': 'false', onclick: e => openSub(!e.detail), onpointerenter: e => { if (e.pointerType === 'mouse') openSub(); } }, 'Add', el('span', { textContent: '›', 'aria-hidden': 'true' }))
+  };
+  const tools = toolsOf(lang).filter(([k]) => k !== 'select' && k !== 'area');
+  const sub = el('div', { id: 'sub', role: 'menu', 'aria-label': 'Add', hidden: true, onpointerenter: () => clearTimeout(subT) }, tools.map(([k, n]) => [k === 'group' && el('div', { role: 'separator' }), item(n, () => addFrom(t, k, p))]));
+  m.replaceChildren(...CG.menuFor(g, { ...t, readonly: vname === 'compare' }).map(k => items[k]()), sub);
+  for (const b of menuRows(m)) if (!b.hasAttribute('aria-haspopup')) b.onpointerenter = e => { if (e.pointerType !== 'mouse') return; clearTimeout(subT); subT = setTimeout(() => closeSub(b), 250); };   // the wait lets the pointer cross to the submenu
+  m.setAttribute('aria-label', t.ids ? `${t.ids.length} selected` : !t.id ? 'Canvas' : CG.byId(g, t.id)?.name || tabGroup(t.id)?.name || (t.kind === 'item' ? 'Item' : 'Connection'));
+  menuBack = document.activeElement; m.hidden = false; const at = CG.keepInside(x, y, m.offsetWidth, m.offsetHeight, innerWidth, innerHeight); m.style.left = at.x + 'px'; m.style.top = at.y + 'px'; menuRows(m)[0].focus({ preventScroll: true });
 }
 stage.addEventListener('contextmenu', e => {
-  const n = e.target.closest('#nodes .node'), id = CG.menuTarget(g, n?.dataset.id, n?.classList.contains('ghost')); if (!id) return;   // anywhere else the browser's own menu shows
-  e.preventDefault(); if (act?.moved) return; act = null; ptr.clear(); openMenu(id, e.clientX, e.clientY);   // a long press had started as a drag
+  if (e.target.closest('#tools,#zoom,#key,#chat,input,textarea,select')) return;   // there the browser's own menu shows
+  e.preventDefault(); if (act?.moved) return; act = null; ptr.clear(); $('ghost').hidden = true;   // a long press had started as a drag
+  flushDraw(); const t = menuAt(e);        // before selecting, which can redraw and replace the target
+  if (t.id && !t.ids) select(t.id, !$('side').classList.contains('shut'));
+  openMenu(t, e.clientX, e.clientY);
 });
 $('menu').addEventListener('contextmenu', e => e.preventDefault());
 $('menu').addEventListener('keydown', e => {
-  e.stopPropagation(); const l = [...$('menu').children], i = l.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1 }[e.key];
-  if (to !== undefined) { e.preventDefault(); l[(to + l.length) % l.length].focus(); } else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(); }
+  e.stopPropagation(); const s = $('sub'), inSub = s.contains(document.activeElement), l = menuRows(inSub ? s : $('menu')), i = l.indexOf(document.activeElement), to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1 }[e.key];
+  if (to !== undefined) { e.preventDefault(); if (!inSub) closeSub(); l[(to + l.length) % l.length].focus(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); if (document.activeElement.hasAttribute('aria-haspopup')) openSub(true); }
+  else if (e.key === 'ArrowLeft' || e.key === 'Escape' && !s.hidden) { e.preventDefault(); closeSub(); }
+  else if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); closeMenu(); }
 });
 document.addEventListener('pointerdown', e => { if (!$('menu').contains(e.target)) closeMenu(false); }, true);
 stage.addEventListener('wheel', () => closeMenu(), { passive: true }); addEventListener('resize', () => closeMenu()); addEventListener('blur', () => closeMenu());
-function menuKey() {                       // the keyboard's way in, for the selected function
-  const id = CG.menuTarget(g, sel); if (!id) return false;
-  const d = [...$('nodes').children].find(d => d.dataset.id === id), r = (d || stage).getBoundingClientRect(); openMenu(id, d ? r.left + 20 : r.left + r.width / 2, d ? r.top + 20 : r.top + r.height / 2); return true;
+function menuKey() {                       // the keyboard's way in: for the selection, or the canvas
+  flushDraw(); const key = chosen.size ? [...chosen][0] : sel && find(sel) ? sel : null;
+  const d = key && mounted().find(d => (d.dataset.item || d.dataset.id || d.dataset.box) === key), w = key && scene.wires.find(w => w.id === key), s = stage.getBoundingClientRect(), r = d?.getBoundingClientRect();
+  const x = r ? r.left + 20 : w ? s.left + view.x + (w.a.x + w.b.x) / 2 * view.k : s.left + s.width / 2, y = r ? r.top + 20 : w ? s.top + view.y + (w.a.y + w.b.y) / 2 * view.k : s.top + s.height / 2;
+  openMenu(menuThing(key, d?.classList.contains('node') ? d.dataset.key : undefined), x, y); return true;
 }
 
 // ---------- inspector ----------

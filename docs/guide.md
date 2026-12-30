@@ -56,7 +56,8 @@ The graph holds only the code in `src`, and is saved as `codegraph_src.json` bes
 | Find a function, type or file | **Find**, or Ctrl/Cmd+K |
 | Undo and redo | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z |
 | Select several things | Shift+drag from an empty spot or inside a box, or use **Select area** and drag. Shift+click a card or a box title adds or removes it |
-| Focus on one function | Right-click its card (Ctrl+click on a Mac, or press and hold where the browser allows) and choose **Focus**. With a function selected, Shift+F10 or the menu key opens the same menu. The panel also has **Focus on this** |
+| Open the menu | Right-click (Ctrl+click on a Mac, or press and hold where the browser allows). Shift+F10 or the menu key opens it for the selection, or for the canvas when nothing is selected |
+| Focus on one function | Right-click its card and choose **Focus**. The panel also has **Focus on this** |
 | Duplicate or delete the selection | Ctrl/Cmd+D, or Delete |
 
 With several things selected in the Default view, drag any one of them to move them all, or use **Group them** or **Delete** in the panel on the right (on a narrow screen, press the **selected** button in the toolbar to open it). Deleting functions asks you first.
@@ -83,12 +84,16 @@ The editor opens on **Default**. The **View** menu redraws the same graph in dif
 
 **Colour by** tints the cards by language, file, build status or review findings.
 
+### The right-click menu
+
+The menu suits what you clicked: a function, a type or box, a connection, a group, several selected things or the empty canvas. The inside of a box counts as empty canvas; use its title or edge for the box itself. Every menu has **Add**, for a new function, type, box or group. In Compare the menu can't delete, duplicate or group.
+
 ### Arrange a view
 
 Files, Calls, Types, Dependencies and Data flow can each be arranged. What you do in one changes only that one. Default, your files and your code stay as they are. In Files, once there are more than 60 connections, they show only for what you select, so the tree stays clear.
 
 - Drag a card, a folder or a file’s title. In Files, a folder takes everything in it along.
-- To group things, select them and press **Group them**, or use **Group** and draw around them. The group exists only in that view. Select it to name and colour it.
+- To group things, select them and press **Group them**, or use **Group** and draw around them. Right-click > **Add** > **Group** does the same. The group exists only in that view. Select it to name and colour it.
 - Drag a group by its title. Drag a card into a group to add it, or outside it to take it out. A group fits itself around its members.
 - **Delete group, keep contents** removes only the group.
 - **Reset this tab**, in the project panel, goes back to the automatic layout. Undo brings yours back.
@@ -99,7 +104,7 @@ Files, Calls, Types, Dependencies and Data flow can each be arranged. What you d
 
 ### Add a function
 
-Press **Function** in the toolbar and click the canvas, or double-click an empty spot. The form on the right opens with the name ready to type. Describe what the function does, then add its inputs and outputs with their types.
+Press **Function** in the toolbar and click the canvas, or right-click an empty spot and choose **Add**. Added from another view, it opens in **Default**. Clicking with **Select** never creates anything. The form on the right opens with the name ready to type. Describe what the function does, then add its inputs and outputs with their types.
 
 ![The form for a function, with its name, description, file, inputs and outputs](/inspector.png)
 
