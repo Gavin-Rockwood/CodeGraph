@@ -54,6 +54,7 @@ The graph holds only the code in `src`, and is saved as `codegraph_src.json` bes
 | See or edit something | Click it. Its form opens on the right |
 | Open a function's outline | Double-click its card, or click **Outline** or **Open** on it |
 | Find a function, type or file | **Find**, or Ctrl/Cmd+K |
+| Show only some files | In the Default view, press **Filter** and tick the files and folders to keep, or press **Only** beside one. **Show all** brings everything back |
 | Undo and redo | Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z |
 | Select several things | Shift+drag from an empty spot or inside a box, or use **Select area** and drag. Shift+click a card or a box title adds or removes it |
 | Open the menu | Right-click (Ctrl+click on a Mac, or press and hold where the browser allows). Shift+F10 or the menu key opens it for the selection, or for the canvas when nothing is selected |
@@ -79,6 +80,8 @@ The editor opens on **Default**. The **View** menu redraws the same graph in dif
 | Dependencies | Which files depend on which |
 | Compare | What proposals, or your edits since a saved baseline, would change |
 | Data flow | Only the data arrows, in order |
+
+**Filter** hides files and folders in Default, and only there. A function written to several files shows while any of them does, and a box shows while something in it does. Going to something hidden, with **Find** for example, brings its file back. The choice is remembered in this browser; it doesn’t change `graph.json` or the generated code.
 
 **Focus** shows one function and what surrounds it. It isn’t in the menu: right-click a function card to open it. **Back to …** in the toolbar returns to the view you came from, where you left it.
 

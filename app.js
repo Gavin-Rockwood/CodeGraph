@@ -16,6 +16,7 @@ let sel = null, chosen = new Set(), tool = 'select', view = { x: 30, y: 90, k: .
 let vname = 'default', overlay = store.get('codegraph:overlay') || 'language', lang = CG.langIds()[0], focusId = null, toggled = new Set(), cmpWith = 'proposals', cmp = null, hits = new Set();
 let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g), focusFrom = null;   // focusFrom: the view Focus was opened from, and its pan and zoom
 let foldKey = null, foldMap = new Map(), foldT = -1e9;   // which cards are folded: view state, kept per project in this browser
+let filterKey = null, filterSet = new Set();             // the files Default hides, kept the same way
 const narrow = () => innerWidth <= 860;
 
 // ---------- history ----------
@@ -66,6 +67,77 @@ function setFold(ids, value, key) {        // redraws without commit: no undo en
   if (was && now) { view.x += (was.x - now.x) * view.k; view.y += (was.y - now.y) * view.k; } drawHalo(); drawItems(); drawWires(); drawView(); if (sel && ids.includes(sel)) side();
 }
 function toggleFold(id, key) { const c = cards.get(key); foldT = performance.now(); if (c?.geo) setFold([id], !c.geo.folded, key); }
+
+// ---------- the file filter ----------
+// Default can leave files out. It is view state: nothing in the graph changes, and there is nothing to undo.
+const filterOpen = new Map(); let filterSig = '';   // folders opened or closed by hand in the panel
+function filterOf() {                      // the hidden keys; read again when another project is open
+  const k = 'codegraph:filter:' + (g.uuid || pid); if (k !== filterKey) { filterKey = k; let a = []; try { a = JSON.parse(store.get(k)); } catch { /* unreadable: show all */ } filterSet = new Set(Array.isArray(a) ? a.filter(v => typeof v === 'string') : []); } return filterSet;
+}
+function keepFilter(next) { filterOf(); filterSet = next; store.set(filterKey, JSON.stringify([...next])); }
+const wholeG = () => plan?.ch ? CG.withGhosts(g, plan.ch) : g;   // what Default draws: what a rebuild removed is filtered too
+const endsOf = id => { const e = g.edges.find(x => x.id === id), m = /^call:([^:]+):[^:]+:(.+)$/.exec(id); return e ? [e.from.node, e.to.node] : m ? [m[1], m[2]] : scene?.allWires?.find(w => w.id === id)?.ends || [id]; };   // a wire is seen when both its ends are
+function reveal(id, said = []) {           // shows the files of a hidden thing; true if the filter changed
+  const now = filterOf(); if (!now.size) return false;
+  const h = wholeG(), keys = CG.toReveal(h, now)(id); if (!keys.length) return false;
+  const tree = CG.filterTree(h); keepFilter(keys.reduce((set, k) => CG.setShown(tree, set, k, true), now)); said.push(...keys.map(k => k.slice(k.indexOf(':') + 1))); return true;
+}
+function uncover(id) {                     // for something the person is being taken to: show it, and say what else came back
+  const said = []; endsOf(id).forEach(i => reveal(i, said)); if (!said.length) return false;
+  draw(); toast(`Also showing ${andList(said.length > 3 ? [...said.slice(0, 3), `${said.length - 3} more`] : said)}, which ${said.length > 1 ? 'were' : 'was'} hidden`); return true;
+}
+function revealSelected() {                // a selected card must not vanish, say while its file field is being typed in
+  if (!filterOf().size) return; const ids = chosen.size ? [...chosen] : sel ? [sel] : []; if (!ids.length) return;
+  const need = CG.toReveal(wholeG(), filterOf()); ids.flatMap(endsOf).filter(i => need(i).length).forEach(i => reveal(i));
+}
+function dropHidden() {                    // lets go of what the filter hides; true if something was let go
+  if (!filterOf().size) return false; const need = CG.toReveal(wholeG(), filterOf()), gone = id => endsOf(id).some(i => need(i).length); let lost = false;
+  for (const id of [...chosen]) if (gone(id)) { chosen.delete(id); lost = true; }
+  if (sel && gone(sel)) { sel = null; lost = true; }
+  pruneChosen(); return lost;
+}
+function setFilter(next) {                 // the person's own choice: the selection gives way to it, not the other way round
+  keepFilter(next); const lost = dropHidden(); draw(); side(lost && narrow() ? false : undefined);
+}
+const leaves = n => n.kids.length ? n.kids.flatMap(leaves) : [n.key];
+function filterBar() {                     // the toolbar buttons and the panel, on every draw
+  const b = $('filterBtn'); if (!b) return;
+  const tree = CG.filterTree(g), hidden = filterOf(), all = tree.flatMap(leaves), seen = all.filter(k => !CG.isHidden(hidden, k)).length, on = seen < all.length, open = !$('filter').hidden;
+  b.textContent = on ? `Filter: ${seen} of ${all.length} files` : 'Filter'; b.classList.toggle('on', on); b.hidden = all.length < 2 && !on && !open; b.setAttribute('aria-expanded', String(open)); $('filterAllBtn').hidden = !on;
+  if (open) { placeFilter(); filterRows(tree, hidden, all.length, on); }
+}
+function placeFilter() { const top = $('tools').offsetTop + $('tools').offsetHeight + 6, p = $('filter').style; p.top = top + 'px'; p.maxHeight = `calc(100% - ${top + 10}px)`; }   // under the toolbar, however it wraps
+new ResizeObserver(placeFilter).observe($('tools'));
+function filterRows(tree, hidden, total, on) {   // rebuilt only when something in it changed, keeping focus and scroll
+  const q = $('filterIn').value.trim().toLowerCase(), sig = JSON.stringify([tree, [...hidden], q, [...filterOpen]]);
+  $('filterAll').disabled = !on; if (sig === filterSig) return; filterSig = sig;
+  const box = $('filterRows'), top = box.scrollTop, at = box.contains(document.activeElement) && { k: document.activeElement.dataset.k, c: document.activeElement.className }, rows = [];
+  const found = n => !q || n.key.slice(n.key.indexOf(':') + 1).toLowerCase().includes(q) || n.kids.some(found);
+  const row = (n, depth) => {
+    if (!found(n)) return;
+    const path = n.key.slice(n.key.indexOf(':') + 1) || n.name, dir = n.kids.length > 0, files = leaves(n), seen = files.filter(k => !CG.isHidden(hidden, k)).length;
+    const open = dir && (!!q || (filterOpen.get(n.key) ?? (total <= 40 || n.key.split('/').length <= 2)));   // many files: only the top folders are open
+    const check = el('input', { type: 'checkbox', class: 'ck', 'data-k': n.key, checked: seen === files.length, indeterminate: seen > 0 && seen < files.length, onchange: e => setFilter(CG.setShown(CG.filterTree(g), filterOf(), n.key, e.target.checked)) });
+    rows.push(el('div', { class: 'fr', style: `padding-left:${depth * 16}px` },
+      dir ? el('button', { class: 'tw', 'data-k': n.key, textContent: open ? '▾' : '▸', disabled: !!q, 'aria-expanded': String(open), 'aria-label': `${open ? 'Collapse' : 'Expand'} ${path}`, onclick: () => { filterOpen.set(n.key, !open); filterBar(); } }) : el('span', { class: 'tw' }),
+      el('label', { title: path }, check, el('span', { textContent: n.name })), dir && el('span', { class: 'n', textContent: `${n.files} file${n.files === 1 ? '' : 's'}` }),
+      el('button', { class: 'only', 'data-k': n.key, textContent: 'Only', 'aria-label': `Show only ${path}`, onclick: () => showOnly(n.key) })));
+    if (open) n.kids.forEach(k => row(k, depth + 1));
+  };
+  (tree.length === 1 ? tree[0].kids : tree).forEach(n => row(n, 0));
+  box.replaceChildren(...(rows.length ? rows : [el('p', { class: 'sub', textContent: q ? 'No file or folder matches.' : 'No files yet.' })])); box.scrollTop = top;
+  if (at) box.querySelector(`.${at.c.split(' ')[0]}[data-k="${CSS.escape(at.k)}"]`)?.focus({ preventScroll: true });
+}
+function showOnly(key) {
+  setFilter(CG.onlyShown(CG.filterTree(g), key)); home();
+  const b = bounds(), edge = $('filter').offsetLeft + $('filter').offsetWidth + 16; if (b && SW - edge > 320 && b.x0 * view.k + view.x < edge) { view.x = edge - b.x0 * view.k; drawView(); }   // out from under the panel, where there is room
+}
+const fineFocus = () => $(matchMedia('(pointer:fine)').matches ? 'filterIn' : 'filterClose').focus({ preventScroll: true });   // no keyboard popping up on a phone
+function openFilter() { $('filter').hidden = false; filterSig = ''; filterBar(); fineFocus(); }
+function shutFilter(back) { if ($('filter').hidden) return; $('filter').hidden = true; filterBar(); if (back) $('filterBtn')?.focus({ preventScroll: true }); }
+function showAll(from) { setFilter(new Set()); from(); }   // the button pressed is gone or disabled now, so focus moves on
+$('filterIn').oninput = filterBar; $('filterClose').onclick = () => shutFilter(true); $('filterAll').onclick = () => showAll(fineFocus);
+$('filter').addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shutFilter(true); } });
 
 // ---------- drawing ----------
 const NS = 'http://www.w3.org/2000/svg', S = (t, a, st) => { const p = document.createElementNS(NS, t); for (const k in a) p.setAttribute(k, a[k]); if (st) Object.assign(p.style, st); return p; };
@@ -234,16 +306,16 @@ function runChecks() {                     // problems, the badge, red cards and
   $('typelist').replaceChildren(...[...g.types.map(t => t.name), ...g.boxes.filter(b => b.kind === 'class').map(b => b.name), 'float', 'int', 'index', 'str', 'bool', 'complex', 'Any', 'None', 'list[float]', 'dict[str, float]', 'array[float, 1]', 'array[complex, 2]', 'tuple[float, float]'].map(v => el('option', { value: v }))); $('filelist').replaceChildren(...[...new Set([...CG.units(g).map(u => fileOf(g, u.n, u.m)), ...g.types.map(t => t.file).filter(Boolean)])].sort().map(v => el('option', { value: v })));
 }
 function draw() {
-  clearTimeout(drawT); drawT = 0; env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); scene = mkScene(); pruneChosen(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
+  clearTimeout(drawT); drawT = 0; env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); if (vname === 'default') revealSelected(); scene = mkScene(); pruneChosen(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
   focusOption(); $('title').textContent = titleText(); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('propBtn').hidden = !g.proposals.length; $('propBtn').textContent = `${g.proposals.length} proposal${g.proposals.length > 1 ? 's' : ''}`;
-  const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node, or right-click it and choose Add. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
-  chatDraw(); planDrawn();
+  const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : scene.all && (scene.all.length || g.boxes.length) ? 'The filter hides everything. Choose Show all to bring it back.' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node, or right-click it and choose Add. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
+  chatDraw(); planDrawn(); filterBar();
 }
 function toast(m) { if (m === 'A new proposal arrived' && Date.now() < toast.keep) return; const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3600); }
 function bounds() { flushDraw(); const all = [...scene.boxes, ...scene.cards]; return all.length ? { x0: Math.min(...all.map(i => i.x)), y0: Math.min(...all.map(i => i.y)), x1: Math.max(...all.map(i => i.x + i.w)), y1: Math.max(...all.map(i => i.y + i.h)) } : null; }
 function fit() { const b = bounds(), r = $('stage').getBoundingClientRect(); if (!b) { view = { x: 40, y: 80, k: 1 }; return drawView(); } const top = $('tools').offsetHeight + 24, k = Math.max(.06, Math.min(1.1, (r.width - 40) / (b.x1 - b.x0), (r.height - top - 74) / (b.y1 - b.y0))); view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: top + Math.max(0, (r.height - top - 70 - (b.y1 - b.y0) * k) / 2) - b.y0 * k }; drawView(); }
 function home() { fit(); const b = bounds(); if (view.k >= .5 || !b) return; view.k = vname === 'default' && g.nodes.length < 40 ? .72 : Math.max(view.k, .5); view.x = 26 - b.x0 * view.k; view.y = $('tools').offsetHeight + 34 - b.y0 * view.k; drawView(); }
-function center(id) { flushDraw(); const w = scene.wires.find(w => w.id === id), c = scene.cards.find(c => c.id === id) || scene.boxes.find(b => b.id === id) || w && { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2, w: 0, h: 0 }; if (!c) return false; const r = $('stage').getBoundingClientRect(); view.k = Math.max(view.k, .7); view.x = r.width / 2 - (c.x + c.w / 2) * view.k; view.y = narrow() ? $('tools').offsetHeight + 50 - c.y * view.k : r.height / 2 - (c.y + Math.min(c.h, 200) / 2) * view.k; drawView(); return true; }
+function center(id) { flushDraw(); const spot = () => { const w = scene.wires.find(w => w.id === id); return scene.cards.find(c => c.id === id) || scene.boxes.find(b => b.id === id) || w && { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2, w: 0, h: 0 }; }; let c = spot(); if (!c && vname === 'default' && uncover(id)) c = spot(); if (!c) return false; const r = $('stage').getBoundingClientRect(); view.k = Math.max(view.k, .7); view.x = r.width / 2 - (c.x + c.w / 2) * view.k; view.y = narrow() ? $('tools').offsetHeight + 50 - c.y * view.k : r.height / 2 - (c.y + Math.min(c.h, 200) / 2) * view.k; drawView(); return true; }
 function zoomAt(k, cx, cy) { k = Math.max(.05, Math.min(2.5, k)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawView(); }
 
 // ---------- views ----------
@@ -254,13 +326,14 @@ function focusOption() {                   // Focus is in the View list only whi
   if (!o) $('view').append(o = el('option', { value: 'focus' })); o.textContent = `Focus: ${cut(nodeOf(shown, scene.center)?.name || 'unnamed', 24)}`; $('view').value = 'focus';
 }
 function backFromFocus() { const f = focusFrom; setView(f?.v || 'default', !!f); if (f) { view = { ...f.view }; drawView(); } $('stage').focus({ preventScroll: true }); }
-function setView(v, keep) { closeMenu(); if (v === 'focus' && vname !== 'focus') focusFrom = { v: vname, view: { ...view } }; chosen.clear(); if (sel && (tabGroup(sel) || isItem(sel) && !CG.byId(g, sel))) sel = null; if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; vname = v; $('view').value = v; if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); drawTools(); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
+// Arriving in Default with something hidden selected drops the selection and leaves the filter alone.
+function setView(v, keep) { closeMenu(); if (v === 'focus' && vname !== 'focus') focusFrom = { v: vname, view: { ...view } }; chosen.clear(); if (sel && (tabGroup(sel) || isItem(sel) && !CG.byId(g, sel))) sel = null; if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; const was = vname; vname = v; $('view').value = v; if (v !== 'default') shutFilter(); else if (was !== v) dropHidden(); if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); drawTools(); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
 $('view').onchange = e => setView(e.target.value); $('overlay').value = overlay; $('overlay').onchange = e => { overlay = e.target.value; store.set('codegraph:overlay', overlay); draw(); };
 function compareTo() { const own = cmpWith === 'plan' && plan?.base, saved = cmpWith === 'baseline' && g.baseline, base = own ? plan.base : saved ? g.baseline.graph : g, to = own || saved ? g : CG.withProposals(g); return { ...CG.diff(base, to), base, to }; }
 
 // ---------- tools ----------
 const toolsOf = l => [['select', 'Select'], ['area', 'Select area'], ...Object.entries(LANG(l).nodes).filter(([, n]) => n.tool).map(([k, n]) => [k, n.label]), ['group', 'Group']];
-function drawTools() { const s = el('select', { id: 'langSel', 'aria-label': 'Language for new nodes', title: 'Language for new nodes' }, CG.langIds().map(l => el('option', { value: l, textContent: label(l), selected: l === lang }))); s.onchange = () => { lang = s.value; if (!g.nodes.length && !g.boxes.length) { g.language = lang; commit(); side(); } setTool('select', true); }; $('tools').replaceChildren(...[vname === 'focus' && el('button', { id: 'backBtn', textContent: `← Back to ${VIEWS.find(v => v[0] === (focusFrom?.v || 'default'))[1]}`, onclick: backFromFocus }), s].filter(Boolean), ...toolsOf(lang).map(([t, n]) => el('button', { textContent: n, onclick: () => setTool(t), 'data-t': t, 'aria-pressed': t === tool })), el('button', { id: 'manyBtn', onclick: () => side('force') })); manyBar(); }
+function drawTools() { const s = el('select', { id: 'langSel', 'aria-label': 'Language for new nodes', title: 'Language for new nodes' }, CG.langIds().map(l => el('option', { value: l, textContent: label(l), selected: l === lang }))); s.onchange = () => { lang = s.value; if (!g.nodes.length && !g.boxes.length) { g.language = lang; commit(); side(); } setTool('select', true); }; $('tools').replaceChildren(...[vname === 'focus' && el('button', { id: 'backBtn', textContent: `← Back to ${VIEWS.find(v => v[0] === (focusFrom?.v || 'default'))[1]}`, onclick: backFromFocus }), s].filter(Boolean), ...toolsOf(lang).map(([t, n]) => el('button', { textContent: n, onclick: () => setTool(t), 'data-t': t, 'aria-pressed': t === tool })), ...(vname === 'default' ? [el('button', { id: 'filterBtn', textContent: 'Filter', 'aria-controls': 'filter', onclick: () => $('filter').hidden ? openFilter() : shutFilter(true) }), el('button', { id: 'filterAllBtn', textContent: 'Show all', hidden: true, onclick: () => showAll(() => $('filterBtn')?.focus()) })] : []), el('button', { id: 'manyBtn', onclick: () => side('force') })); manyBar(); filterBar(); }
 // A narrow screen doesn't open the panel over the canvas by itself, so this opens it for several things.
 function manyBar() { const b = $('manyBtn'); if (b) { b.hidden = chosen.size < 2 || !narrow(); b.textContent = `${chosen.size} selected`; } }
 function setTool(t, quiet) { if (!quiet) flushDraw(); if (t !== 'select' && vname !== 'default' && !(scene?.tab && (t === 'area' || t === 'group'))) { setView('default'); } tool = t; wire = null; $('stage').classList.toggle('draw', t !== 'select'); drawTools(); if (!quiet) { markPorts(); drawWires(); } }
@@ -270,17 +343,17 @@ const current = () => chosen.size ? [...chosen] : sel && picks(sel) ? [sel] : []
 const toggle = id => { const s = new Set(current()); s.delete(id) || s.add(id); selectMany(s); };
 const fresh = (base, used) => { let n = base, k = 2; while (used.includes(n)) n = base + '_' + k++; return n; };
 function addNode(x, y) { const n = CG.newNode({ name: fresh('new_function', g.nodes.map(n => n.name)), lang, x: Math.round(x - CG.NODE_W / 2), y: Math.round(y - 20) }, lang); const near = g.boxes.filter(b => b.kind !== 'group' && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]; const mate = near && g.nodes.find(q => q.parent === near.id && q.file); if (mate && langOf(g, mate) === lang) n.file = mate.file; g.nodes.push(n); added(n.id); }
-function addType(kind, x, y, name) { const names = [...g.types, ...g.boxes].map(t => t.name), t = CG.newType({ kind, name: name || fresh({ record: 'NewType', enum: 'NewEnum', abstract: 'AbstractThing', alias: 'NewAlias' }[kind], names), x: x == null ? null : Math.round(x - 100), y: y == null ? null : Math.round(y - 16) }); g.types.push(t); CG.placeTypes(g); only(t.id); setTool('select', true); commit(); if (vname !== 'default') setView('default'); side('force'); if (x == null) center(t.id); if (!name) focusName(); }
+function addType(kind, x, y, name) { const names = [...g.types, ...g.boxes].map(t => t.name), t = CG.newType({ kind, name: name || fresh({ record: 'NewType', enum: 'NewEnum', abstract: 'AbstractThing', alias: 'NewAlias' }[kind], names), x: x == null ? null : Math.round(x - 100), y: y == null ? null : Math.round(y - 16) }); g.types.push(t); CG.placeTypes(g); CG.reparent(g); reveal(t.id); only(t.id); setTool('select', true); commit(); if (vname !== 'default') setView('default'); side('force'); if (x == null) center(t.id); if (!name) focusName(); }
 function addBox(kind, r) { const names = [...g.boxes, ...g.types].map(b => b.name), b = CG.newBox({ kind, name: kind === 'class' ? fresh('NewClass', names) : kind === 'module' ? fresh('NewModule', names) : fresh('New group', names), lang, ...r }, lang); g.boxes.push(b); added(b.id); }
-function added(id) { only(id); setTool('select', true); commit(); side(true); focusName(); }   // commit draws it selected
+function added(id) { CG.reparent(g); reveal(id); only(id); setTool('select', true); commit(); side(true); focusName(); }   // commit draws it selected
 function focusName() { const i = $('f-name'); if (i && matchMedia('(pointer:fine)').matches) { i.focus(); i.select(); } }
 let doomed = null;                         // ids waiting for the popup's Delete; looked up again then, as g may have been replaced
 function remove(id) { if (!find(id)?.ghost) askDelete([id]); }
 function askDelete(ids) { const r = CG.removal(g, ids); if (!r) return destroy(ids); doomed = ids; const n = r.names.length; $('delH').textContent = r.title; $('delText').textContent = [r.note, 'You can undo this.'].filter(Boolean).join(' '); $('delList').replaceChildren(...r.names.slice(0, 8).map(t => el('li', { textContent: t || 'Unnamed function' })), ...(n > 8 ? [el('li', { textContent: `and ${n - 8} more` })] : [])); $('delList').hidden = !n; $('del').showModal(); }
 function destroy(ids) { const c = ids.length === 1 && callOf(ids[0]); if (c) CG.OPS.remove_call(g, { function: c.n.id, method: c.m.id, call: c.t.id }); else { const s = new Set(ids); for (const k of ['nodes', 'boxes', 'types', 'edges']) g[k] = g[k].filter(i => !s.has(i.id)); CG.prune(g); } only(null); commit(); side(false); }
 function copyOf(n) { const c = clone(n); c.id = CG.uid('n_'); c.name = fresh(n.name, g.nodes.map(x => x.name)); c.x += 30; c.y += 30; c.methods.forEach(m => m.status = ''); g.nodes.push(c); return c.id; }
-function duplicate(id) { const n = nodeOf(g, id); if (!n) return; only(copyOf(n)); commit(); side(true); }
-function duplicateChosen() { const list = g.nodes.filter(n => chosen.has(n.id)); if (!list.length) return; const ids = list.map(copyOf); commit(); selectMany(ids); }
+function duplicate(id) { const n = nodeOf(g, id); if (!n) return; const c = copyOf(n); CG.reparent(g); reveal(c); only(c); commit(); side(true); }
+function duplicateChosen() { const list = g.nodes.filter(n => chosen.has(n.id)); if (!list.length) return; const ids = list.map(copyOf); CG.reparent(g); ids.forEach(id => reveal(id)); commit(); selectMany(ids); }
 function removeChosen() { const ids = [...chosen].filter(i => CG.byId(g, i)); if (ids.length) askDelete(ids); }
 function groupChosen() { flushDraw(); if (scene.tab) return groupInTab(current()); addBox('group', CG.groupRect(g, scene, chosen)); }
 function groupInTab(keys) {                // a group that exists only in this tab
@@ -303,7 +376,7 @@ const inside = b => { const kids = [...g.boxes, ...g.nodes].filter(i => i.parent
 const portXY = el => { const r = el.querySelector('i').getBoundingClientRect(), s = stage.getBoundingClientRect(); return { x: (r.left + r.width / 2 - s.left - view.x) / view.k, y: (r.top + r.height / 2 - s.top - view.y) / view.k }; };
 document.addEventListener('pointerdown', () => { if (!act) flushDraw(); }, true);   // costs nothing when nothing is pending
 stage.addEventListener('pointerdown', e => {
-  if (CG.rightPress(e, mac) || e.target.closest('#tools,#zoom,#key,#chat')) return; if (document.activeElement && document.activeElement !== stage) document.activeElement.blur(); stage.focus({ preventScroll: true }); stage.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
+  if (CG.rightPress(e, mac) || e.target.closest('#tools,#zoom,#key,#chat,#filter')) return; if (document.activeElement && document.activeElement !== stage) document.activeElement.blur(); stage.focus({ preventScroll: true }); stage.setPointerCapture(e.pointerId); ptr.set(e.pointerId, e);
   if (ptr.size === 2) { if (act?.items) act.items.forEach(s => { s.i.x = s.x; s.i.y = s.y; }); if (act?.kind === 'size') { act.b.w = act.w; act.b.h = act.h; } const moved = act?.moved && act.kind !== 'pan' && act.kind !== 'marquee'; wire = null; $('ghost').hidden = true; act = pinch(); if (moved) { g = JSON.parse(lastJson); draw(); } else markPorts(); return; }
   if (ptr.size > 2) return; const p = world(e), t = e.target.isConnected ? e.target : document.elementFromPoint(e.clientX, e.clientY) || stage;   /* the flush above may have replaced the target */ act = { sx: e.clientX, sy: e.clientY, p, moved: false }; stage.classList.remove('onwire'); const port = t.closest('.port'), node = t.closest('.node'), edge = !node && edgeAt(p), rs = edge ? null : t.closest('.rs'), tag = edge ? null : t.closest('.tag'), ed = scene.edit;   // a wire lies over boxes, under nodes
   const band = tool === 'area' || tool === 'select' && e.shiftKey && (ed || scene.tab) && !t.closest('.node,.port,.tag,.rs,.handle');
@@ -395,11 +468,11 @@ function up(e) {
   select(a.edge || a.id || a.card?.id || a.box || null);
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-stage.addEventListener('dblclick', e => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || e.shiftKey && t.closest('.node,.tag') || tool !== 'select' || t.closest('[data-fold]') || performance.now() - foldT < 700) return; const n = t.closest('.node'); if (n?.dataset.id && nodeOf(g, n.dataset.id) && !t.closest('.port')) { if (vname === 'focus' && n.dataset.id !== focusId) { only(n.dataset.id); return setView('focus'); } return openFn(n.dataset.id); } });
+stage.addEventListener('dblclick', e => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || t.closest('#filter') || e.shiftKey && t.closest('.node,.tag') || tool !== 'select' || t.closest('[data-fold]') || performance.now() - foldT < 700) return; const n = t.closest('.node'); if (n?.dataset.id && nodeOf(g, n.dataset.id) && !t.closest('.port')) { if (vname === 'focus' && n.dataset.id !== focusId) { only(n.dataset.id); return setView('focus'); } return openFn(n.dataset.id); } });
 let hovered = null;                        // the pointer over a wire shows it can be clicked
-stage.addEventListener('pointermove', e => { if (e.buttons || ptr.size || tool !== 'select') return; const queued = hovered; hovered = e; if (!queued) requestAnimationFrame(() => { const h = hovered; hovered = null; stage.classList.toggle('onwire', !ptr.size && !h.target.closest('.node,#tools,#zoom,#key,#chat') && !!edgeAt(world(h))); }); });
-stage.addEventListener('wheel', e => { if (e.target.closest('#chat') && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (e.target.closest('#chat')) return; const r = stage.getBoundingClientRect(), wheel = Math.abs(e.deltaY) >= 100 && !e.deltaX; if (e.ctrlKey || e.metaKey || (e.deltaMode === 0 && wheel)) zoomAt(view.k * Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 100 ? .0015 : .01)), e.clientX - r.left, e.clientY - r.top); else { view.x -= e.deltaX; view.y -= e.deltaY; drawView(); } }, { passive: false });
-addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if ((k === 'contextmenu' || k === 'f10' && e.shiftKey) && menuKey()) return e.preventDefault(); if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); if (tabGroup(sel)) dropGroup(sel); else if (CG.byId(g, sel) || !isItem(sel)) remove(sel); } else if (k === 'escape') { setTool('select'); select(null, false); } });
+stage.addEventListener('pointermove', e => { if (e.buttons || ptr.size || tool !== 'select') return; const queued = hovered; hovered = e; if (!queued) requestAnimationFrame(() => { const h = hovered; hovered = null; stage.classList.toggle('onwire', !ptr.size && !h.target.closest('.node,#tools,#zoom,#key,#chat,#filter') && !!edgeAt(world(h))); }); });
+stage.addEventListener('wheel', e => { if (e.target.closest('#chat,#filter') && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (e.target.closest('#chat,#filter')) return; const r = stage.getBoundingClientRect(), wheel = Math.abs(e.deltaY) >= 100 && !e.deltaX; if (e.ctrlKey || e.metaKey || (e.deltaMode === 0 && wheel)) zoomAt(view.k * Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 100 ? .0015 : .01)), e.clientX - r.left, e.clientY - r.top); else { view.x -= e.deltaX; view.y -= e.deltaY; drawView(); } }, { passive: false });
+addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat,#filter')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if (k === 'escape' && !$('filter').hidden) return shutFilter(true); if ((k === 'contextmenu' || k === 'f10' && e.shiftKey) && menuKey()) return e.preventDefault(); if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); if (tabGroup(sel)) dropGroup(sel); else if (CG.byId(g, sel) || !isItem(sel)) remove(sel); } else if (k === 'escape') { setTool('select'); select(null, false); } });
 
 // ---------- the right-click menu ----------
 // Right-click (Ctrl+click on a Mac, a long press where the browser sends one), Shift+F10 or the menu key.
@@ -419,9 +492,10 @@ function menuAt(e) {                       // the same precedence as a press: ca
   return edge || e.target.closest('.tag,.rs') ? menuThing(b.dataset.item || b.dataset.box) : menuThing();   // inside a box is empty canvas, so Add puts things in it
 }
 function clearSpot(w, h) {                 // in Default, for something added from another view: below everything
-  setView('default'); const b = bounds(); return b ? freeSpot(b.x0, b.y1 + 60, w, h) : { x: 100, y: 100 };
+  setView('default'); flushDraw(); const l = [...scene.boxes, ...g.boxes, ...(scene.all || scene.cards)];   // hidden ones count too
+  return l.length ? freeSpot(Math.min(...l.map(i => i.x)), Math.max(...l.map(i => i.y + i.h)) + 60, w, h) : { x: 100, y: 100 };
 }
-const freeSpot = (x, y, w, h) => CG.freeSpot(scene, x, y, w, h);
+const freeSpot = (x, y, w, h) => CG.freeSpot({ cards: scene.all || scene.cards }, x, y, w, h);   // never on a card the filter hides
 function addFrom(t, kind, p) {             // one choice in the Add menu; p is the clicked point
   flushDraw(); const here = vname === 'default', keys = t.ids ? [...chosen] : t.id && find(t.id) ? [t.id] : [];
   if (kind === 'group') {
@@ -469,7 +543,7 @@ function openMenu(t, x, y) {
   menuBack = document.activeElement; m.hidden = false; const at = CG.keepInside(x, y, m.offsetWidth, m.offsetHeight, innerWidth, innerHeight); m.style.left = at.x + 'px'; m.style.top = at.y + 'px'; menuRows(m)[0].focus({ preventScroll: true });
 }
 stage.addEventListener('contextmenu', e => {
-  if (e.target.closest('#tools,#zoom,#key,#chat,input,textarea,select')) return;   // there the browser's own menu shows
+  if (e.target.closest('#tools,#zoom,#key,#chat,#filter,input,textarea,select')) return;   // there the browser's own menu shows
   e.preventDefault(); if (act?.moved) return; act = null; ptr.clear(); $('ghost').hidden = true;   // a long press had started as a drag
   flushDraw(); const t = menuAt(e);        // before selecting, which can redraw and replace the target
   if (t.id && !t.ids) select(t.id, !$('side').classList.contains('shut'));
@@ -539,7 +613,7 @@ function nodeForm(x) {
     field(`${LANG(l).words.decorators}, separated by commas`, 'f-dec', x.decorators.join(', '), v => n().decorators = commas(v).map(s => s.replace(/^@/, '')), { mono: 1, ph: LANG(l).words[c ? 'methodDecoratorExample' : 'decoratorExample'] }), x.methods.map(meth), LANG(l).rules.methods !== 'none' && el('div', { class: 'acts' }, btn('Add a method', () => { const q = n(), last = q.methods.at(-1), m = CG.newMethod({ inputs: last.inputs.map(p => ({ ...p, id: '' })), outputs: last.outputs.map(p => ({ ...p, id: '' })) }); const c = scene.cards.find(c => c.id === id && c.geo); if (vname !== 'compare' && c && !c.geo.folded && q.methods.length + 1 >= CG.MANY) keepFold([id], false); q.methods.push(m); commit(); side(); toast(LANG(l).words.methodAdded); })),
     callers.length ? [el('h4', { textContent: 'Called by' }), el('div', { class: 'links' }, callers.slice(0, 30).map(q => btn(methodLabel(g, q, q.methods[0]), () => go(q.id))))] : null, el('div', { class: 'acts' }, multi && vname !== 'compare' && btn(shut ? 'Show methods' : 'Collapse methods', () => setFold([id], !shut, card?.key)), vname !== 'focus' && btn('Focus on this', () => setView('focus')), btn('Duplicate', () => duplicate(id)), btn('Delete', () => remove(id), 'danger'))];
 }
-function go(id) { only(id); if (vname === 'focus') return setView('focus'); if (!center(id)) { setView('default', true); center(id); } select(id); }
+function go(id) { flushDraw(); only(id); if (vname === 'focus') return setView('focus'); if (!center(id)) { setView('default', true); center(id); } select(id); }
 const GROUP_HELP = 'Organises nodes by idea. It doesn’t change which file they live in.';
 // Class and module boxes are offered only where some language has them.
 const boxKinds = () => ['class', 'module'].filter(k => CG.langIds().some(l => LANG(l).nodes[k]));
@@ -675,7 +749,7 @@ function openFind() { $('findIn').value = ''; drawFind(); if (!$('find').open) $
 function drawFind() { const q = $('findIn').value.trim().toLowerCase(), all = [...g.nodes.map(n => ({ id: n.id, t: methodLabel(g, n, n.methods[0]), s: fileOf(g, n) })), ...g.types.map(t => ({ id: t.id, t: t.name, s: t.kind })), ...g.boxes.map(b => ({ id: b.id, t: b.name, s: b.kind }))], hit = all.filter(x => !q || (x.t + ' ' + x.s).toLowerCase().includes(q)).sort((a, b) => (b.t.toLowerCase().startsWith(q) - a.t.toLowerCase().startsWith(q)) || a.t.length - b.t.length); $('findList').replaceChildren(...hit.slice(0, 50).map(x => el('button', { onclick: () => { $('find').close(); go(x.id); } }, x.t + ' ', el('small', { textContent: x.s })))); }
 $('findBtn').onclick = openFind; $('findIn').oninput = drawFind; $('findIn').onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); $('findList').querySelector('button')?.click(); };
 $('probBtn').onclick = () => {
-  checked(); const show = (t, l) => l.length ? [el('h3', { textContent: `${t} (${l.length})` }), el('div', { class: 'list' }, l.slice(0, 100).map(p => el('button', { textContent: p.msg + (p.fix ? `. Tap to define ${p.fix.define}.` : ''), onclick: () => { $('probs').close(); if (p.fix) return addType('record', null, null, p.fix.define); hits = new Set(p.ids || []); if (p.id && callOf(p.id) || g.edges.some(e => e.id === p.id)) { setView('default', true); return select(p.id); } if (p.ids && !p.id) return setView('deps'); p.id ? go(p.id) : select(null, 'force'); } })))] : [], E = probs.filter(p => p.level === 'error'), R = CG.review(g); const out = [...show('Problems', E), ...show('Unfinished', probs.filter(p => p.level === 'note')), ...show('Already in the imported code', probs.filter(p => p.level === 'known')), ...[...new Set(R.map(r => r.kind))].flatMap(k => show('Review: ' + k.toLowerCase(), R.filter(r => r.kind === k)))]; $('probList').replaceChildren(...(out.length ? out : [el('p', { textContent: 'Every arrow type-checks and nothing in the structure stands out.' })])); $('probs').showModal();
+  checked(); const show = (t, l) => l.length ? [el('h3', { textContent: `${t} (${l.length})` }), el('div', { class: 'list' }, l.slice(0, 100).map(p => el('button', { textContent: p.msg + (p.fix ? `. Tap to define ${p.fix.define}.` : ''), onclick: () => { $('probs').close(); if (p.fix) return addType('record', null, null, p.fix.define); hits = new Set(p.ids || []); if (p.id && callOf(p.id) || g.edges.some(e => e.id === p.id)) { setView('default', true); uncover(p.id); return select(p.id); } if (p.ids && !p.id) return setView('deps'); p.id ? go(p.id) : select(null, 'force'); } })))] : [], E = probs.filter(p => p.level === 'error'), R = CG.review(g); const out = [...show('Problems', E), ...show('Unfinished', probs.filter(p => p.level === 'note')), ...show('Already in the imported code', probs.filter(p => p.level === 'known')), ...[...new Set(R.map(r => r.kind))].flatMap(k => show('Review: ' + k.toLowerCase(), R.filter(r => r.kind === k)))]; $('probList').replaceChildren(...(out.length ? out : [el('p', { textContent: 'Every arrow type-checks and nothing in the structure stands out.' })])); $('probs').showModal();
 };
 
 // ---------- code dialog ----------
@@ -711,7 +785,7 @@ async function flush() {
 }
 function take(n, msg) { const j = JSON.stringify(n); if (j === lastJson) return; undo.push(lastJson); redo = []; g = n; lastJson = j; lastTag = null; if (sel && !find(sel)) sel = null; draw(); if (!$('side').contains(document.activeElement)) side(); if ($('fn').open && !$('fn').contains(document.activeElement)) fnNode() ? drawFn() : $('fn').close(); if ($('props').open) openProps(); toast(msg); }
 function adoptDisk(b, clash) { const old = JSON.parse(lastJson), n = CG.normalize(b.graph); rev = b.rev; if (clash) { const bare = x => JSON.stringify({ ...CG.pack(x), proposals: 0 }); if (bare(n) === bare(JSON.parse(undo[0] || lastJson)) || n.proposals.length > old.proposals.length && !n.proposals.every(p => old.proposals.some(q => q.id === p.id))) { const seen = new Set(old.proposals.map(p => p.id)); n.proposals.forEach(p => { if (!seen.has(p.id)) g.proposals.push(p); }); lastJson = JSON.stringify(g); dirty = true; draw(); return toast('A new proposal arrived'); } } take(n, clash ? `${graphName()} changed on disk, so that version was loaded. Undo brings yours back` : n.proposals.length > old.proposals.length ? 'A new proposal arrived' : `Updated from ${graphName()}`); }
-function open(id, graph) { pid = id; g = graph; planLoad(true); lang = g.language; lastJson = JSON.stringify(g); undo = []; redo = []; only(null); lastTag = null; wire = null; hits = new Set(); toggled = new Set(); focusId = null; if (id) store.set(LK + ':last', id); setTool('select', true); setView('default'); runChecks(); side(!narrow()); watch(); }
+function open(id, graph) { pid = id; g = graph; planLoad(true); lang = g.language; lastJson = JSON.stringify(g); undo = []; redo = []; only(null); lastTag = null; wire = null; hits = new Set(); toggled = new Set(); focusId = null; shutFilter(); filterOpen.clear(); $('filterIn').value = ''; if (id) store.set(LK + ':last', id); setTool('select', true); setView('default'); runChecks(); side(!narrow()); watch(); }
 function watch() {                         // pick up edits made on another device or by Claude
   stopWatch?.(); stopWatch = null; if (mode !== 'db' || !pid) return; const id = pid; try { stopWatch = db.doc('projects/' + id).onSnapshot(async s => { if (!s.exists || s.metadata?.hasPendingWrites || s.metadata?.fromCache || id !== pid || dirty || busy || act) return; const d = s.data(); if (d.updated <= (projects[id]?.updated || 0)) return; try { const n = CG.normalize(await readDoc(id, d)); if (id !== pid || dirty || busy) return; projects[id] = { ...clone(d) }; take(n, 'Updated from another device'); } catch { /* the next snapshot has it whole */ } }, () => {}); } catch { /* live updates are optional */ }
 }
@@ -871,12 +945,13 @@ function mkScene(loose) {                  // the one place that adds what was r
   if ((vname === 'flow' || vname === 'focus') && ch?.ghosts.arrows.length) h = { ...h, edges: [...g.edges, ...ch.ghosts.arrows.map(a => ({ ...a.e, id: a.id }))] };
   const near = vname === 'focus' ? ch?.ghosts.calls.map(c => [c.to, c.from]) : undefined;   // old calls: their ends need cards
   const s = CG.scene(h, vname, { loose, near, focus: focusId, toggled, folds: vname === 'compare' ? null : folds(), union: cmp?.union, marks: cmp?.marks });
-  if (!ch) return s;
+  const filtered = () => vname === 'default' ? CG.filterScene(h, s, filterOf()) : s;   // last, so what a rebuild added is filtered too
+  if (!ch) return filtered();
   // A removed function still lists its calls, and those arrows were added: only the faded wires below are wanted.
   const gone = new Set(ch.ghosts.nodes.map(n => n.id));
   s.wires = s.wires.filter(w => !String(w.id).startsWith('old:') && !(w.kind === 'call' && gone.has(w.arrow ? w.ends[0] : w.ends[1])));
   CG.markScene(s, ch); s.wires.unshift(...CG.ghostWires(s, vname, ch, plan.base));
-  return s;
+  return filtered();
 }
 function planDrawn() {                     // after draw(): the button, the panel and a selection that may be gone
   planBar();
@@ -1103,7 +1178,7 @@ function rewireStop() { wire = null; markPorts(); document.querySelectorAll('.no
 function rewireDrop(a, e) {
   const w = a.wire, at = document.elementFromPoint(e.clientX, e.clientY);
   rewireStop();
-  if (!w || !at || !stage.contains(at) || at.closest('#tools,#zoom,#key,#chat,#toast')) return;   // let go off the canvas: nothing changes
+  if (!w || !at || !stage.contains(at) || at.closest('#tools,#zoom,#key,#chat,#filter,#toast')) return;   // let go off the canvas: nothing changes
   const card = at.closest('#nodes .node'), port = at.closest('.port');
   if (card?.classList.contains('ghost')) return toast('That was removed. Put it back first');
   if (a.id.startsWith('call:')) return card ? rewireCall(a, card, e) : unwire(a.id);

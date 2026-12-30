@@ -381,6 +381,69 @@
   }
   function resetTab(g, tab) { if (g.views) delete g.views[tab]; tidy(g); }
 
+  // ---------- filtering by file ----------
+  // Default can hide files. A key is 'lang:path' for a file, 'lang:dir/' for a folder and 'lang:' for a language, and what is
+  // hidden is a Set of them. Folders are kept as such, so a new file in a hidden one stays hidden.
+  const pathTo = key => { const out = []; for (let i = key.indexOf(':'); i >= 0; i = key.indexOf('/', i + 1)) out.push(key.slice(0, i + 1)); if (out.at(-1) !== key) out.push(key); return out; };
+  const isFolder = key => key.endsWith('/') || key.endsWith(':');
+  const isHidden = (hidden, key) => hidden.size > 0 && pathTo(key).some(k => hidden.has(k));
+  function filterFiles(g) {                // item id -> the keys of the files it is written to
+    const out = new Map(), add = (id, l, f) => (out.get(id) || out.set(id, new Set()).get(id)).add(l + ':' + f);
+    for (const n of g.nodes) { const l = langOf(g, n); for (const m of n.methods) add(n.id, l, fileOf(g, n, m)); }
+    for (const t of g.types) for (const l of CG.typeLangs(g, t)) add(t.id, l, typeFile(g, t, l));
+    for (const b of g.boxes) if (b.kind === 'class') add(b.id, b.lang, fileOf(g, b));
+    return out;
+  }
+  function filterTree(g) {                 // a root for each language, its folders and files; in a folder the files come first
+    const paths = new Map(); for (const keys of filterFiles(g).values()) for (const k of keys) { const i = k.indexOf(':'), l = k.slice(0, i); (paths.get(l) || paths.set(l, new Set()).get(l)).add(k.slice(i + 1)); }
+    const folder = (key, name, list) => {
+      const here = [], subs = new Map(); for (const p of list) { const i = p.indexOf('/'), d = p.slice(0, i + 1); if (i < 0) here.push(p); else (subs.get(d) || subs.set(d, []).get(d)).push(p.slice(i + 1)); }
+      return { key, name, files: list.length, kids: [...here.sort().map(f => ({ key: key + f, name: f, kids: [], files: 1 })), ...[...subs.keys()].sort().map(d => folder(key + d, d, subs.get(d)))] };
+    };
+    return CG.langIds().filter(l => paths.has(l)).map(l => folder(l + ':', CG.lang(l).title(g), [...paths.get(l)]));
+  }
+  const byKey = tree => { const m = new Map(), walk = n => { m.set(n.key, n); n.kids.forEach(walk); }; tree.forEach(walk); return m; };
+  function setShown(tree, hidden, key, on) {   // a new Set, with `key` shown or hidden and nothing else changed
+    const path = pathTo(key);
+    if (!on && path.slice(0, -1).some(k => hidden.has(k))) return new Set(hidden);
+    const next = new Set([...hidden].filter(h => h !== key && !(isFolder(key) && h.startsWith(key))));
+    if (!on) return next.add(key);
+    const at = byKey(tree); let split = false;   // a hidden folder above gives way to everything beside the path
+    for (let i = 0; i < path.length - 1; i++) { if (next.delete(path[i])) split = true; if (split) for (const k of at.get(path[i])?.kids || []) if (k.key !== path[i + 1]) next.add(k.key); }
+    return next;
+  }
+  function onlyShown(tree, key) {          // hides what is beside the path to `key`, at every level
+    const path = pathTo(key), at = byKey(tree), out = new Set(tree.filter(r => r.key !== path[0]).map(r => r.key));
+    for (let i = 0; i < path.length - 1; i++) for (const k of at.get(path[i])?.kids || []) if (k.key !== path[i + 1]) out.add(k.key);
+    return out;
+  }
+  const centre = (g, t) => { const s = CG.anchorOf(g, t); return { x: t.x + s.w / 2, y: t.y + s.h / 2, w: 0, h: 0 }; };
+  function sift(g, hidden) {               // which cards show, and which boxes; one pass, as this runs on every frame of a drag
+    const files = filterFiles(g), shows = id => { const f = files.get(id); if (!f) return true; for (const k of f) if (!isHidden(hidden, k)) return true; return false; };
+    const by = new Map(g.boxes.map(b => [b.id, b])), full = new Set(), live = new Set(), up = (id, set) => { while (by.has(id) && !set.has(id)) { set.add(id); id = by.get(id).parent; } };
+    for (const n of g.nodes) { up(n.parent, full); if (shows(n.id)) up(n.parent, live); }
+    for (const b of g.boxes) up(b.parent, full);
+    for (const t of g.types) { const p = centre(g, t), on = shows(t.id); for (const b of g.boxes) if (holds(b, p)) { full.add(b.id); if (on) up(b.id, live); } }   // types have no parent
+    for (const b of g.boxes) if (b.kind === 'class' ? shows(b.id) : !full.has(b.id)) up(b.id, live);   // a class has a file; an empty box has nothing to hide
+    return { files, shows, live };
+  }
+  function filterScene(g, s, hidden) {     // `g` is what the scene was made from; `all` and `allWires` are what it had before
+    if (!hidden.size) return s;
+    const { shows, live } = sift(g, hidden), cards = s.cards.filter(c => shows(c.id)), boxes = s.boxes.filter(b => live.has(b.id)), kept = new Set([...cards, ...boxes].map(i => i.id));
+    return { ...s, cards, boxes, wires: s.wires.filter(w => w.ends.every(i => kept.has(i))), all: s.cards, allWires: s.wires };
+  }
+  // A function of an id: the file keys to show so that it is seen, none when it already is.
+  function toReveal(g, hidden) {
+    const { files, shows, live } = sift(g, hidden);
+    return id => {
+      const box = g.boxes.find(b => b.id === id);
+      if (box ? live.has(id) : shows(id)) return [];
+      if (!box || box.kind === 'class') return [...files.get(id) || []];
+      const inner = moveSet(g, [id]), boxes = inner.filter(i => g.boxes.includes(i)), types = g.types.filter(t => { const p = centre(g, t); return boxes.some(b => holds(b, p)); });
+      return [...new Set([...inner, ...types].flatMap(i => [...files.get(i.id) || []]))];
+    };
+  }
+
   // ---------- wire geometry ----------
   const curvePts = (a, b) => { const d = Math.max(50, Math.abs(b.x - a.x) / 2); return [a, { x: a.x + d, y: a.y }, { x: b.x - d, y: b.y }, b]; };
   const curveBox = pts => ({ x0: Math.min(...pts.map(p => p.x)), y0: Math.min(...pts.map(p => p.y)), x1: Math.max(...pts.map(p => p.x)), y1: Math.max(...pts.map(p => p.y)) });
@@ -394,6 +457,6 @@
     return best;
   }
 
-  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, filterFiles, filterTree, isHidden, setShown, onlyShown, filterScene, toReveal, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');
