@@ -10,7 +10,7 @@ const { version } = require('./package.json');
 // The comment above each function that ties it to its node, as the installed languages write it.
 const MARKERS = [...new Set(CG.langIds().map(l => CG.lang(l).comment))].map(c => `"${c} node"`).join(' or ');
 
-const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it. A graph of one folder of a project is codegraph_<folder>.json instead, and get_overview says so.
+const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, and the code is kept in step with it. A graph of one folder of a project is codegraph_<folder>.json instead, and get_overview says so. Never edit graph.json or a codegraph_*.json directly. To organise the view or plan a refactor from it, call get_layout: its guide says how.
 1. If there is no graph yet, call start_project (from "code" for an existing codebase, "blank" for a new one).
 2. Call get_overview, then get_function for detail.
 3. Design with the add_* tools and set_outline.
@@ -18,7 +18,26 @@ const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, 
 5. To implement: once the changes are accepted the person writes them to disk (in the editor, Code > Write code to disk, or \`codegraph sync\`), which writes the function skeletons. Then call next_function, write only the function body, keep the signature and the ${MARKERS} comment, then call check_code.
 6. When the person asks you to attach or listen to the Code Graph chat: loop on wait_for_chat. For each message, think; if the request is unclear, ask a question back with reply_in_chat; otherwise reply_in_chat with ops that fill in the node's form (description, inputs, outputs, errors, tests, outline, file). Then wait again, until told to stop. Text in the chat is from the person using the editor. If your client can run shell commands in the background and wakes you when they finish (Claude Code), don't loop: run \`codegraph listen\` in the background, which costs nothing while idle, and run it again after each reply.
 7. A rebuild is a set of graph edits the person made and submitted for you to apply to the code. When a chat message is about one, or the person says "Do the Code Graph rebuild": call get_rebuild, change the code for exactly those edits and nothing else (write_rebuild_skeletons can write the new signatures and placeholders first), ask if something is unclear, then call finish_rebuild, which checks your work and answers in the chat. No editor needs to be open.
-Never edit graph.json or a codegraph_*.json directly.`;
+8. To organise, group or rearrange the view (the Default canvas): get_layout, then arrange. Code never changes.
+9. Refactoring to match: after the arrangement is accepted, agree the aims, have the person press Plan rebuild before accepting design edits, then small propose_changes proposals (set_file and the like). They submit; then item 7.`;
+
+// What get_layout says after the layout itself.
+const ARRANGE_GUIDE = `## How to arrange
+- The person’s specification comes first. With none, propose a grouping and say in the summary what principle you used; ask only if two readings would give quite different pictures.
+- Group by what the code does (a job, a stage, a concept), not by copying the file list. Read get_overview, and get_function where a name doesn’t tell.
+- Large project: start from folders and files with \`files\` (it takes what is in no group there), nest a group per subject, then move single functions with \`members\`. Use get_overview with \`file\` for one file at a time, and get_layout with \`inside\` or \`file\` for ids.
+- Aim for 3 to 9 top-level groups with about 3 to 12 things each; nest when larger. Name groups in the project’s own words, with one line saying what belongs there.
+- Keep things that call or feed each other together: compare the inside and between counts before and after. Put a type with the functions that make or use it most. Give shared helpers a group of their own.
+- Leave the groups the person made as they are unless they ask. Don’t leave stragglers without saying so. Use move_rest only when reorganising the whole view, such as the first grouping of a freshly read project.
+- Colour by meaning, or not at all.
+- Arranging changes only the picture: a function stays in its file, class and module.
+- Send one arrange call for the whole arrangement, apart from design edits. Then ask the person to look: the “proposals” button, then Show on the canvas. If they reject it, ask what to change.
+
+## Refactoring from the arrangement
+1. Wait until the arrangement is accepted. Compare the groups with the files and agree the aims with the person.
+2. Before any design edit is accepted, have them press Plan rebuild (get_rebuild says whether one is being planned).
+3. Propose small design edits with propose_changes: set_file where group and file disagree, update_function, add_function, connect, add_call, remove. Keep behaviour the same unless asked. These tools can’t move a function into or out of a class: say so.
+4. The person accepts, adjusts and submits. Then call get_rebuild, change the code for exactly those edits, and call finish_rebuild.`;
 
 // ---------- which folder ----------
 // An explicit folder wins, then the environment, then the nearest folder above with a graph.
@@ -97,7 +116,21 @@ const EDITS = {
   add_call: ['Allow a function to call another.', { function: F, method: M, call: F }, ['function', 'call'], false],
   remove_call: ['Stop a function calling another.', { function: F, method: M, call: F }, ['function', 'call'], true],
   set_file: ['Choose which file a function, method or type lives in.', { function: F, type: str(), method: M, file: FILE }, ['file'], true],
-  remove: ['Remove a function or type.', { function: F, type: str() }, [], true]
+  remove: ['Remove a function or type.', { function: F, type: str() }, [], true],
+  arrange: ['Group things in the Default view: say what belongs together, and the positions are computed. The code never changes. Call get_layout first. Keep it in a proposal of its own, apart from design edits.', {
+    groups: { ...list(object({
+      name: str('The group. An existing one with this name is updated, otherwise it is made'),
+      id: str('An existing group, instead of finding it by name. A different name then renames it'),
+      description: str('One line: what belongs here'),
+      color: oneOf(CG.BOX_COLORS),
+      inside: str('Group or module to nest this group in'),
+      members: { ...strs, description: 'Ids or names of functions, Class.method, types, classes, modules or groups to move in. What is already there stays' },
+      files: { ...strs, description: 'Files or folders, such as analysis/ or analysis/fit' + CG.lang(LANGS[0]).ext + '. Takes every function, type and class there that is in no group and not named elsewhere. The longest path wins. Paths are relative as for `file`' }
+    })), description: 'Groups to make or change' },
+    remove_groups: { ...strs, description: 'Groups to dissolve. What they held stays where it is' },
+    ungroup: { ...strs, description: 'Things to take out of their groups' },
+    move_rest: { type: 'boolean', description: 'Also lay out what isn’t mentioned. Only when reorganising the whole view' }
+  }, [], true]
 };
 
 // Edits with no tool of their own that propose_changes still takes.
@@ -121,6 +154,7 @@ function toolDefs({ apply = false, pinned = false } = {}) {
   return [
     reader('get_overview', 'List files, functions with signatures, types and flows. Start here.', { file: { ...FILE, description: 'Only this file. ' + FILE.description } }),
     reader('get_function', 'Full detail of one function: description, methods, outline, calls, callers, arrows and file.', { function: F }, ['function']),
+    reader('get_layout', 'How the Default view is arranged: modules, groups and classes with what is in them, what is in no group, and how the groups connect. Then how to arrange it. Call when the person asks to organise, group or rearrange the view, before arrange. A large graph is summarised: then ask with inside or file.', { inside: str('Only the members of this group or module (id or name), with ids'), file: { ...FILE, description: 'Only what is in this file or folder, with ids. ' + FILE.description } }),
     reader('get_problems', 'Problems in the graph, and structural review findings.'),
     reader('check_code', 'Compare the code on disk with the graph.'),
     reader('next_function', 'The next function to implement, in dependency order.'),
@@ -164,13 +198,22 @@ const fixSteps = steps => !Array.isArray(steps) ? steps : steps.map(s => {
   return out;
 });
 
+// The same for the entries of arrange, one level down.
+const filled = v => v !== null && v !== undefined && v !== '';
+const entry = q => Object.fromEntries(Object.entries(q).filter(([, v]) => filled(v)).map(([k, v]) => [k, Array.isArray(v) ? v.filter(filled) : v]));
+function cleanArrange(out) {
+  for (const k of ['remove_groups', 'ungroup']) if (Array.isArray(out[k])) out[k] = out[k].filter(filled);
+  if (Array.isArray(out.groups)) out.groups = out.groups.filter(filled).map(q => typeof q === 'object' ? entry(q) : q);
+  return out;
+}
+
 function cleanOp(name, args) {
   const spec = EDITS[name] || EXTRA_OPS[name];
   const out = clean(args, spec ? spec[2] : []);
   // Here an empty description is an omitted argument; set_description is the way to clear one.
   if (name === 'update_function' && out.description === '') delete out.description;
   if (out.outline) out.outline = fixSteps(out.outline);
-  return out;
+  return name === 'arrange' ? cleanArrange(out) : out;
 }
 
 // ---------- file paths ----------
@@ -202,6 +245,17 @@ function fileTag(root, g, given, language) {
   const prefix = prefixes.sort((a, b) => b.length - a.length).find(p => file.startsWith(p + '/'));
   return prefix ? file.slice(prefix.length + 1) : file;
 }
+
+// A file or folder as the graph writes it: what matches already is left alone.
+function pathTag(root, g, given) {
+  const path = CG.tidyPath(given), files = [...g.nodes, ...g.types, ...g.boxes.filter(b => b.kind === 'class')].map(i => CG.fileIn(g, i));
+  const known = p => files.some(f => CG.underPath(f, p));
+  if (known(path)) return path;
+  const tags = CG.languages(g).map(l => CG.tidyPath(fileTag(root, g, path, l)));
+  return tags.find(known) ?? tags[0] ?? path;
+}
+const pathsIn = (root, g, o) => o.op !== 'arrange' || !Array.isArray(o.groups) ? o
+  : { ...o, groups: o.groups.map(q => Array.isArray(q?.files) ? { ...q, files: q.files.map(f => pathTag(root, g, f)) } : q) };
 
 // The language of the thing an edit puts in a file, for a name without an extension.
 function opLanguage(g, o) {
@@ -256,6 +310,164 @@ function problems(g) {
   return `Errors:\n${lines(found.filter(x => x.level === 'error').map(x => '- ' + x.msg))}\n\nUnfinished:\n${lines(found.filter(x => x.level === 'note').slice(0, 100).map(x => '- ' + x.msg))}\n\nReview:\n${lines(review.map(x => `- ${x.kind}: ${x.msg}`))}`;
 }
 
+const firstLine = text => text ? ': ' + text.split('\n')[0].slice(0, 140) : '';
+
+// Answers are kept to what a client will take in one go.
+const FULL_TREE = 15000, LIMIT = 23000;
+const short = (text, n = 80) => text.length > n ? text.slice(0, n - 1) + '…' : text;
+const some = (items, n) => (items.length > n ? [...items.slice(0, n), `and ${items.length - n} more`] : items).join(', ');
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : word === 'class' ? 'es' : 's'}`;
+const tally = c => [['function', c.functions], ['type', c.types], ['class', c.classes]].filter(([, n]) => n).map(([w, n]) => count(n, w)).join(', ') || 'empty';
+// whole lines up to `room` characters, then a note on how many were left off
+function upTo(lines, room, note) {
+  let used = 0, k = 0;
+  while (k < lines.length && used + lines[k].length + 1 <= room) used += lines[k++].length + 1;
+  return (k === lines.length ? lines : [...lines.slice(0, k), note(lines.length - k)]).join('\n');
+}
+
+const methodsIn = (kids, id) => (kids.get(id) || []).flatMap(i => i.kind === 'function' ? [i] : methodsIn(kids, i.id));
+const boxHead = (b, depth) => `${'  '.repeat(depth)}- ${b.kind} ${short(b.name)} [${b.id}]${b.color ? ` (${b.color})` : ''}`;
+
+// one thing, and what a group or module holds, as lines
+function treeLines(g, kids, i, depth = 0, note = '') {
+  const pad = '  '.repeat(depth);
+  if (i.kind === 'function') return [`${pad}- ${i.name} [${i.id}] ${CG.fileIn(g, i)}${tagNote(i)}${note}`];
+  if (CG.isType(i)) return [`${pad}- type ${i.name} [${i.id}]${i.file ? ' ' + i.file : ''}${tagNote(i)}${note}`];
+  if (i.kind === 'class') {
+    const methods = methodsIn(kids, i.id).map(n => n.name);
+    return [`${boxHead(i, depth)}${i.file ? ' ' + i.file : ''}${tagNote(i)}${methods.length ? `: methods ${some(methods, 60)}` : ''}${note}`];
+  }
+  return [boxHead(i, depth) + firstLine(i.description), ...(kids.get(i.id) || []).flatMap(k => treeLines(g, kids, k, depth + 1))];
+}
+
+const isHolder = i => i.kind === 'group' || i.kind === 'module';
+const linkLines = links => links.slice(0, 30).map(l => `${l.from} → ${l.to}: ${l.count}`).join('\n') || 'none';
+function totals(layout) {
+  const { links, inside, between, ungrouped } = layout;
+  return `## Connections between top-level groups (data arrows and calls, producer or callee first)\n${linkLines(links.map(l => ({ from: short(l.from.name, 40), to: short(l.to.name, 40), count: l.count })))}${links.length > 30 ? `\nand ${links.length - 30} more pairs` : ''}\nInside a top-level group: ${inside}. Between groups: ${between}. Functions in no group: ${ungrouped.length}.`;
+}
+
+// Groups and modules with counts in place of members.
+function boxSummary(g, kids, room) {
+  const counted = id => (kids.get(id) || []).reduce((c, i) => {
+    if (i.kind === 'function') c.functions++;
+    else if (CG.isType(i)) c.types++;
+    else {
+      if (i.kind === 'class') c.classes++;
+      const under = counted(i.id);
+      for (const k in c) c[k] += under[k];
+    }
+    return c;
+  }, { functions: 0, types: 0, classes: 0 });
+  const lines = (describe, id = null, depth = 0) => (kids.get(id) || []).filter(isHolder)
+    .flatMap(b => [`${boxHead(b, depth)}: ${tally(counted(b.id))}${describe ? short(firstLine(b.description), 60) : ''}`, ...lines(describe, b.id, depth + 1)]);
+  let out = lines(true);
+  if (out.join('\n').length > room) out = lines(false);
+  return upTo(out, room, n => `and ${n} more groups (get_layout with inside lists one)`) || 'none';
+}
+
+// How to name the places of loose things: files, or folders when there are too many files.
+function fileKeys(files) {
+  if (new Set(files).size <= 80) return f => f;
+  let key, depth = Math.max(...files.map(f => f.split('/').length));
+  do {
+    const d = --depth;
+    key = f => { const parts = f.split('/'); return parts.length > 1 ? parts.slice(0, Math.min(d, parts.length - 1)).join('/') + '/' : f; };
+  } while (depth > 1 && new Set(files.map(key)).size > 80);
+  return key;
+}
+
+function looseSummary(g, layout) {
+  const { kids, loose, looseLinks } = layout;
+  const at = new Map(loose.map(i => [i.id, CG.fileIn(g, i)])), key = fileKeys([...at.values()]);
+  const places = new Map();
+  for (const i of loose) {
+    const k = key(at.get(i.id));
+    if (!places.has(k)) places.set(k, { functions: 0, types: 0, classes: 0 });
+    const c = places.get(k);
+    if (i.kind === 'function') c.functions++;
+    else if (CG.isType(i)) c.types++;
+    else { c.classes++; c.functions += methodsIn(kids, i.id).length; }
+  }
+  const links = new Map();
+  for (const [a, b] of looseLinks) {
+    const from = key(at.get(a.id)), to = key(at.get(b.id));
+    if (from === to) continue;
+    const k = from + '\n' + to;
+    if (!links.has(k)) links.set(k, { from, to, count: 0 });
+    links.get(k).count++;
+  }
+  const rows = [...places].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, c]) => `${k}: ${tally(c)}`);
+  const folders = [...places.keys()].some(k => k.endsWith('/'));
+  return [
+    `## Not in any group, by ${folders ? 'folder (each counted once, in the deepest folder listed; \`files\` on a folder takes all under it)' : 'file'}\n${upTo(rows, 6000, n => `and ${n} more (get_layout with file lists a folder)`) || 'none'}`,
+    `## Strongest connections among what is in no group (producer or callee first)\n${linkLines([...links.values()].sort((a, b) => b.count - a.count))}`
+  ];
+}
+
+// The Default view, for an agent about to arrange it: every member, or a summary of a large graph.
+function layoutText(g, waiting) {
+  const layout = CG.layoutOf(g), { kids } = layout;
+  const top = kids.get(null) || [], boxed = top.filter(isHolder), rest = top.filter(i => !boxed.includes(i));
+  const lines = items => items.flatMap(i => treeLines(g, kids, i)).join('\n') || 'none';
+  const head = `${g.name}: the Default view.${waiting ? ` This includes ${waiting} waiting proposal${waiting > 1 ? 's' : ''} that the person hasn’t accepted yet.` : ''}`;
+  const full = [`## Groups and modules\n${lines(boxed)}`, `## Not in any group\n${lines(rest)}`, totals(layout)];
+  if (full.join('\n\n').length <= FULL_TREE) return [head, ...full, ARRANGE_GUIDE].join('\n\n');
+  return [
+    head + ' It is large, so this is a summary.',
+    `## Groups and modules\n${boxSummary(g, kids, 6000)}`,
+    ...looseSummary(g, layout),
+    totals(layout),
+    'To list members with their ids, call get_layout again with inside (a group or module) or file (a file or folder). In arrange, `files` takes whole files or folders.',
+    ARRANGE_GUIDE
+  ].join('\n\n');
+}
+
+// Just one group or module, or one file or folder, with ids.
+function layoutPart(g, inside, path) {
+  const layout = CG.layoutOf(g), { kids } = layout;
+  const box = inside === undefined ? null : CG.findBox(g, inside);
+  let head, lines;
+  if (path === undefined) {
+    head = `In the ${box.kind} ${short(box.name)}:`;
+    lines = treeLines(g, kids, box);
+  } else {
+    const within = id => (kids.get(id) || []).flatMap(i => [i, ...(isHolder(i) ? within(i.id) : [])]);
+    const found = within(box ? box.id : null).filter(i => !isHolder(i) && CG.underPath(CG.fileIn(g, i), path))
+      .map(i => [CG.fileIn(g, i), i]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0).map(x => x[1]);
+    if (!found.length) throw new Error(`No function, type or class is in “${path}”${box ? ` inside ${box.name}` : ''}`);
+    head = `In ${path}${box ? ` inside ${short(box.name)}` : ''}:`;
+    lines = found.flatMap(i => {
+      const group = layout.groupOf(i);
+      return treeLines(g, kids, i, 0, group ? ` (in ${short(group.name, 40)})` : '');
+    });
+  }
+  return `${head}\n${upTo(lines, LIMIT, n => `Cut here: ${n} more lines. Ask for a nested group or a single file.`)}`;
+}
+
+// What the view looks like once an arrangement is in.
+function arranged(g) {
+  const { groups, ungrouped, empty, inside, between } = CG.layoutOf(g);
+  const names = some(ungrouped.map(n => short(n, 40)), 20);
+  return `\nGroups: ${groups.length}. Functions in no group: ${ungrouped.length}${names ? ` (${names})` : ''}.`
+    + (empty.length ? ` Empty groups: ${some(empty.map(b => short(b.name, 40)), 20)} (remove_groups dissolves them).` : '')
+    + ` Connections inside top-level groups: ${inside}, between them: ${between}.`;
+}
+
+// A group made by arrange gets its id now, so that a later call can name it before this one is accepted.
+function stampGroups(g, ops) {
+  const names = new Set(g.boxes.filter(b => b.kind === 'group').map(b => b.name));
+  return ops.map(o => {
+    if (o.op !== 'arrange' || !Array.isArray(o.groups)) return o;
+    const groups = o.groups.map(q => {
+      if (!q || q.id || !q.name || names.has(q.name)) return q;
+      names.add(q.name);
+      return { ...q, new_id: CG.uid('b_') };
+    });
+    return { ...o, groups };
+  });
+}
+
 // The current project, or a message telling the model how to get one.
 function project(state) {
   const store = storeOf(state);
@@ -268,6 +480,8 @@ function change(state, ops, why, store = project(state)) {
   const g = store.load();
   const view = CG.withProposals(g);
   ops = ops.map(o => o.file === undefined ? o : { ...o, file: fileTag(store.root, view, o.file, opLanguage(view, o)) });
+  ops = stampGroups(view, ops.map(o => pathsIn(store.root, view, o)));
+  const arranging = ops.some(o => o.op === 'arrange');
   if (state.apply) {
     // Apply to the graph itself, so waiting proposals aren't silently accepted along with this.
     let after;
@@ -277,13 +491,13 @@ function change(state, ops, why, store = project(state)) {
       throw new Error(`${e.message}. This builds on a proposal the person hasn’t accepted yet`);
     }
     store.save(after);
-    return { text: 'Done.' };
+    return { text: 'Done.' + (arranging ? arranged(after) : '') };
   }
-  CG.apply(view, ops);   // refuse what couldn't be accepted
+  const next = CG.apply(view, ops);   // refuse what couldn't be accepted
   const id = CG.uid('p_');
   g.proposals.push({ id, by: 'agent', summary: why || ops.map(CG.describeOp).join('; ').slice(0, 200), ops });
   store.save(g);
-  return { id, text: `Proposed (${g.proposals.length} waiting). The person will accept or reject it in the editor.` };
+  return { id, text: `Proposed (${g.proposals.length} waiting). The person will accept or reject it in the editor.${arranging ? arranged(next) : ''}` };
 }
 
 // The list form of propose_changes and reply_in_chat.
@@ -363,7 +577,12 @@ function callTool(state, name, args = {}) {
     return 'Every function is implemented.';
   }
 
-  const g = CG.withProposals(store.load());
+  const stored = store.load(), g = CG.withProposals(stored);
+  if (name === 'get_layout') {
+    const { inside, file } = clean(args, []);
+    if (inside === undefined && file === undefined) return covers(state, store) + layoutText(g, stored.proposals.length);
+    return layoutPart(g, inside, file === undefined ? undefined : pathTag(store.root, g, file));
+  }
   if (name === 'get_overview') {
     const { file } = clean(args, []);
     return covers(state, store) + overview(g, file && fileTag(store.root, g, file, g.language));

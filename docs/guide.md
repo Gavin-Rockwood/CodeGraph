@@ -144,6 +144,10 @@ The screenshot is from the demo, which offers a zip instead of writing to disk.
 
 ![The Code window, listing the generated files beside the contents of one](/code.png)
 
+## Let an agent organize the view
+
+An agent can group a project for you: tell it how you want it grouped, and accept the proposal. From there you can plan a refactor with it. See [Organize the view, then refactor](./mcp-integration#organize-the-view-then-refactor).
+
 ## Plan a rebuild
 
 Use a rebuild to reshape a project that already has code. You edit the graph, and an agent changes the code for those edits only. Here a connection means a data arrow or a call.

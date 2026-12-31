@@ -493,6 +493,6 @@
     return best;
   }
 
-  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, filterFiles, filterTree, isHidden, setShown, onlyShown, onlyValue, statusOf, filterSections, filterCount, showKeys, filterScene, toReveal, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, closeGaps });
+  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, filterFiles, filterTree, isHidden, setShown, onlyShown, onlyValue, statusOf, filterSections, filterCount, showKeys, filterScene, toReveal, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, packRows: pack, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

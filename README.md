@@ -163,6 +163,8 @@ When the agent says it is done, the tool checks the code: planned functions must
 
 See [planning a rebuild](docs/guide.md#plan-a-rebuild).
 
+A connected agent can also arrange the Default view for you: say how to group a project, accept the proposal, then plan a refactor from it. See [organize the view, then refactor](docs/mcp-integration.md#organize-the-view-then-refactor). Restart running editors and agent sessions after updating.
+
 ## Which folder the model works on
 
 The first of these that applies:

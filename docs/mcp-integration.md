@@ -75,6 +75,7 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Cli
 |---|---|
 | `get_overview` | Lists all files, functions with signatures, types, and data-flow wiring, with their tags. Start here. |
 | `get_function` | Full detail for one function: description, all methods, outline, calls, callers, arrows, file. |
+| `get_layout` | How the Default view is arranged: modules, groups and classes with their contents, what is in no group, how the groups connect, and a guide to arranging it. A large graph is summarised; `inside` (a group or module) or `file` (a file or folder) lists members with ids. |
 | `get_problems` | Problems in the graph and structural review findings. |
 | `check_code` | Compares code on disk against the graph (same as `codegraph check`). |
 | `next_function` | The next function to implement, in topological dependency order. |
@@ -97,8 +98,51 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Cli
 | `remove_call` | Remove a call relationship. |
 | `set_file` | Assign a function, method, or type to a file. |
 | `remove` | Remove a function or type. |
+| `arrange` | Group things in the Default view. The agent says what belongs together, by name or by whole files and folders (`files`), and CodeGraph computes the positions. Code never changes. |
 | `propose_changes` | Several changes as one atomic proposal (all accepted or all rejected together). It can also change a type (`update_type`). |
 | `open_project` | Switch to a different project folder. |
+
+---
+
+## Organize the view, then refactor
+
+Open a project you already have, have an agent group it the way you think about it, and plan a refactor from that picture.
+
+After updating CodeGraph, restart running editors (`codegraph`) and agent sessions, so both have the new tools.
+
+1. In the project folder, run `codegraph`. If there is no graph yet, ask the agent to create one from the code.
+2. Say how you want it grouped:
+
+   > Arrange the Code Graph view: one group for loading data, one for fitting, one for plotting. Put shared helpers in their own group.
+
+   > Group this project by stage of the pipeline. Tell me what principle you used.
+
+3. The agent reads `get_layout` and sends one `arrange` proposal. In the editor, press **proposals**, then **Show on the canvas** to look at it. **Accept** it, or reject it and say what to change. Further requests, such as "move the parsers into Loading", work the same way.
+4. When the picture is right, talk about the refactor:
+
+   > Compare the groups with the files. Where do they disagree? I want each group to live in its own file.
+
+5. Press **Plan rebuild** before accepting any design edit, so that the edits are counted as part of the rebuild.
+6. Ask for the plan:
+
+   > Propose the design edits for this refactor, in small proposals. Keep behaviour the same.
+
+7. Accept and adjust the proposals, then press **Submit to agent**. See [Rebuilds](#rebuilds).
+
+### Large projects
+
+With hundreds or thousands of functions, `get_layout` answers with a summary: the groups with counts, what is in no group by file or folder, and the strongest connections. Grouping then starts from files and folders:
+
+> Group this project by folder first, with a group per subject inside each. Then move the helpers that are used everywhere into a group of their own.
+
+A `files` entry takes every function, type and class in those files or folders that is in no group and isn't named elsewhere in the same request. The longest path wins, and a method goes with its class. To regroup something that is already in a group, name it in `members` or dissolve the group with `remove_groups`. Module rules still apply.
+
+### What arranging can and can't do
+
+- It changes only the Default view: positions, group boxes and their names, descriptions and colours. A function stays in its file, class and module, so nothing can be moved into or out of a class or module box. A class is moved as a whole.
+- Groups you made stay as they are unless you ask. Things that aren't mentioned keep their place, unless the agent is told to lay out the whole view.
+- Arranging is not a rebuild change. Existing functions aren't rewritten. Group names do appear in `AGENTS.md` and as section comments in files generated afresh, and positions can change the order of independent calls in generated wiring.
+- The planning tools can't move a function into or out of a class. Make that change in the editor.
 
 ---
 

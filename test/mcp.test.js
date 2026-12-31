@@ -58,6 +58,14 @@ async function exercise({ ok, call }, dir) {
   assert.deepStrictEqual(JSON.parse(await use('get_function', { function: 'main' })).tags, ['io']);
   assert.ok(!('tags' in JSON.parse(await use('get_function', { function: 'load' }))));
   assert.match(await use('get_overview'), /main\(path: str\) -> \(result: float\)/);
+  const made = await use('arrange', { summary: 'by job', groups: [{ name: 'Loading', description: 'Reading.', color: 'blue', id: '', inside: null, members: ['load', 'Sample', ''] }, { name: 'Running', members: ['main', 'scale'] }], remove_groups: null, ungroup: [], move_rest: false });
+  assert.match(made, /Groups: 2\. Functions in no group: 0\..*inside top-level groups: \d+, between them: \d+/);
+  const layout = await use('get_layout');
+  assert.match(layout, /- group Loading \[b_\w+\] \(blue\): Reading\.\n  - load \[n_\w+\] /);
+  assert.match(layout, /  - type Sample \[t_/);
+  assert.match(layout, /## Not in any group\nnone/);
+  assert.match(layout, /Loading → Running: \d+/);
+  assert.match(layout, /## How to arrange/);
   const detail = JSON.parse(await use('get_function', { function: 'main' }));
   assert.ok(detail.methods[0].outline.some(l => l.includes('very deep')), 'deep steps are kept');
   assert.ok(detail.methods[0].outline.some(l => l.includes('load')));
@@ -76,7 +84,7 @@ for (const era of Object.keys(ERAS)) {
   test(`stdio, ${era} client: every tool, starting with no graph`, async t => {
     const dir = tempDir(t), s = await stdio(t, ['--apply'], { cwd: dir, era });
     assert.strictEqual(s.client.getProtocolEra(), era);
-    assert.match(s.client.getInstructions(), /start_project[\s\S]*Never edit graph\.json/);
+    assert.match(s.client.getInstructions(), /Never edit graph\.json[\s\S]*start_project/);
     const listed = (await s.client.listTools()).tools.map(x => x.name);
 
     const none = await s.call('get_overview');
@@ -114,6 +122,75 @@ test('changes are proposals unless --apply', async t => {
   assert.strictEqual(graph(dir).proposals.length, 1);
   const onProposed = await a.call('set_description', { function: 'f', description: 'x' });
   assert.ok(onProposed.error && /hasn’t accepted/.test(onProposed.text));
+});
+
+test('an arrangement waiting as a proposal can be built on, and both are accepted', async t => {
+  const dir = tempDir(t);
+  run(['init'], { cwd: dir });
+  const s = await stdio(t, [], { cwd: dir });
+  for (const name of ['a', 'b', 'c']) await s.ok('add_function', { name, description: name });
+  assert.match(await s.ok('arrange', { groups: [{ name: 'First', members: ['a'] }] }), /^Proposed \(4 waiting\).*\nGroups: 1\. Functions in no group: 2 \(b, c\)\./s);
+  const layout = await s.ok('get_layout');
+  assert.match(layout, /includes 4 waiting proposals/);
+  const id = /group First \[(b_\w+)\]/.exec(layout)[1];
+  await s.ok('propose_changes', { summary: 'more', ops: [{ op: 'arrange', groups: [{ id, members: ['b'], name: null }] }] });
+  await s.ok('arrange', { groups: [{ name: 'First', members: ['c'] }] });
+  require('../languages/index.js');
+  const CG = require('../arrange.js'), g = CG.normalize(graph(dir));
+  assert.strictEqual(g.proposals[4].ops[0].groups[0].new_id, undefined, 'only what makes a group is given an id');
+  const done = g.proposals.reduce((h, p) => CG.apply(h, p.ops), g);
+  assert.deepStrictEqual(done.boxes.map(b => [b.id, b.name]), [[id, 'First']]);
+  assert.deepStrictEqual(done.nodes.map(n => n.parent), [id, id, id]);
+  const a = await stdio(t, ['--apply'], { cwd: dir });
+  const onProposed = await a.call('arrange', { groups: [{ name: 'x', members: ['a'] }] });
+  assert.ok(onProposed.error && /hasn’t accepted/.test(onProposed.text));
+});
+
+test('a large graph is summarised, listed in parts, and arranged by file', async t => {
+  const dir = tempDir(t);
+  run(['init'], { cwd: dir });
+  require('../languages/index.js');
+  const CG = require('../arrange.js'), g = CG.normalize(graph(dir));
+  const nodes = Array.from({ length: 2000 }, (_, i) => ({ id: 'n_' + i, name: 'quite_a_long_function_name_' + i, file: `package/part_${i % 120}/module_${i % 3}.py`, x: (i % 40) * 320, y: Math.floor(i / 40) * 200 }));
+  for (let i = 1; i < 2000; i += 2) nodes[i].methods = [{ calls: [{ node: 'n_' + ((i * 7) % 2000) }] }];
+  const boxes = Array.from({ length: 200 }, (_, i) => ({ id: 'b_' + i, kind: 'group', name: 'Old group with a long name ' + i, description: 'Words about it. '.repeat(20), x: -9000, y: i * 400, w: 300, h: 300 }));
+  write(dir, 'graph.json', JSON.stringify(CG.pack(CG.normalize({ ...g, nodes, boxes }))));
+  const s = await stdio(t, [], { cwd: dir });
+  const sized = async (args, room = 25000) => { const text = await s.ok('get_layout', args); assert.ok(text.length < room, `${JSON.stringify(args)}: ${text.length}`); return text; };
+
+  const all = await sized({});
+  assert.match(all, /so this is a summary/);
+  assert.match(all, /and \d+ more groups/);
+  assert.match(all, /## Not in any group, by folder.*\npackage\/: 2000 functions/s);
+  assert.match(all, /call get_layout again with inside/);
+  assert.match(all, /## Refactoring from the arrangement[\s\S]*Plan rebuild[\s\S]*finish_rebuild/);
+  assert.doesNotMatch(all, /n_1234/);
+
+  const folder = await sized({ file: 'package/' });
+  assert.match(folder, /Cut here: \d+ more lines/);
+  assert.doesNotMatch(folder, /## How to arrange/);
+  assert.match(await sized({ file: 'package/part_7' }), /- quite_a_long_function_name_7 \[n_7\] package\/part_7\/module_1\.py/);
+  assert.ok((await s.call('get_layout', { file: 'nowhere' })).error);
+  assert.ok((await s.call('get_layout', { inside: 'nowhere' })).error);
+
+  // a project path is read as `file` is
+  const made = await s.ok('arrange', { groups: [{ name: 'Seven', files: [path.join(dir, 'package/part_7') + '/', ''] }] });
+  assert.ok(made.length < 3000, String(made.length));
+  assert.match(made, /Empty groups: .*and 180 more/);
+  assert.deepStrictEqual(graph(dir).proposals[0].ops[0].groups[0].files, ['package/part_7']);
+  const part = await sized({ inside: 'Seven' });
+  assert.match(part, /In the group Seven:[\s\S]*n_7\]/);
+  assert.match(await sized({ inside: 'Seven', file: 'package/part_7/module_1.py' }), /\(in Seven\)/);
+});
+
+test('arrange applies at once with --apply', async t => {
+  const dir = tempDir(t);
+  run(['init'], { cwd: dir });
+  const s = await stdio(t, ['--apply'], { cwd: dir });
+  await s.ok('add_function', { name: 'a', description: 'a' });
+  assert.match(await s.ok('arrange', { groups: [{ name: 'G', members: ['a'] }, { name: 'Spare' }] }), /^Done\.\nGroups: 2\..*Empty groups: Spare/s);
+  assert.deepStrictEqual(graph(dir).boxes.map(b => b.name), ['G', 'Spare']);
+  assert.ok((await s.call('arrange', {})).error);
 });
 
 test('the project is the explicit folder, then the environment, then the folder above', t => {
@@ -191,7 +268,7 @@ function lint(schema, at, top) {
 }
 
 test('every schema on the wire is portable, and readers are marked read-only', async t => {
-  const dir = tempDir(t), readers = ['get_overview', 'get_function', 'get_problems', 'check_code', 'next_function', 'wait_for_chat', 'get_rebuild'];
+  const dir = tempDir(t), readers = ['get_overview', 'get_layout', 'get_function', 'get_problems', 'check_code', 'next_function', 'wait_for_chat', 'get_rebuild'];
   for (const args of [[], [dir], ['--apply']]) {
     const s = await stdio(t, args, { cwd: dir });
     const { tools } = await s.client.listTools();

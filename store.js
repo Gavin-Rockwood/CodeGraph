@@ -2,6 +2,7 @@
 // project is graph.json; the graph of one folder of it is codegraph_<folder>.json, beside it.
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const { CG, importProject, check, sync, locate } = require('./project.js');
+require('./arrange.js');   // its edit command, for every proposal applied here
 
 const realPath = p => { try { return fs.realpathSync.native(p); } catch { return path.resolve(p); } };
 

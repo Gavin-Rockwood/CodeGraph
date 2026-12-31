@@ -3,14 +3,14 @@
 const fs = require('fs'), path = require('path');
 
 const root = path.join(__dirname, '..'), out = path.resolve(process.argv[2] || path.join(__dirname, 'public', 'demo'));
-const EDITOR = ['core.js', 'gen.js', 'views.js', 'changes.js', 'app.js'];
+const EDITOR = ['core.js', 'gen.js', 'views.js', 'changes.js', 'arrange.js', 'app.js'];
 const fail = why => { console.error('Demo build failed: ' + why); process.exit(1); };
 const read = (...p) => fs.readFileSync(path.join(root, ...p), 'utf8');
 
 const tag = f => `<script src="${f}"></script>`;
 let page = read('index.html');
 const found = [...page.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
-// Besides the editor's own five, only the language scripts, which sit between gen.js and views.js.
+// Besides the editor's own six, only the language scripts, which sit between gen.js and views.js.
 const isLanguage = f => /^languages(\/[\w-]+)+\.js$/.test(f), own = found.filter(f => !isLanguage(f));
 const placed = found.every((f, i) => !isLanguage(f) || (i > found.indexOf('gen.js') && i < found.indexOf('views.js')));
 if (own.join() !== EDITOR.join() || !placed || !found.every(f => page.includes(tag(f)))) fail(`index.html should load these scripts, in this order: ${EDITOR.map(tag).join(' ')}, with any languages/ scripts between gen.js and views.js. It loads: ${found.join(', ') || 'none'}. Update docs/build-demo.js to match.`);

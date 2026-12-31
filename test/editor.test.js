@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(r
 const scripts = [...read('index.html').matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
 
 test('the editor scripts name no language', () => {
-  for (const f of ['app.js', 'views.js', 'changes.js']) assert.deepStrictEqual(read(f).match(/['"`](python|julia)['"`]|\b(python|julia)\s*:|['"`]\.(py|jl)\b/gi) || [], [], f);
+  for (const f of ['app.js', 'views.js', 'changes.js', 'arrange.js']) assert.deepStrictEqual(read(f).match(/['"`](python|julia)['"`]|\b(python|julia)\s*:|['"`]\.(py|jl)\b/gi) || [], [], f);
 });
 
 test('every script in index.html ships in the package', () => {

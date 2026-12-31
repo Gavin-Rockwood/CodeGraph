@@ -29,7 +29,7 @@ test('the demo proposals apply in either order', () => {
 test('the demo build loads the sample and the shim before the editor', t => {
   const dir = path.join(tempDir(t), 'demo');
   for (let i = 0; i < 2; i++) { const r = build(dir); assert.strictEqual(r.status, 0, r.stderr); }   // the second run clears the first
-  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['app.js', 'changes.js', 'core.js', 'demo.js', 'gen.js', 'index.html', 'languages', 'sample.js', 'views.js']);
+  assert.deepStrictEqual(fs.readdirSync(dir).sort(), ['app.js', 'arrange.js', 'changes.js', 'core.js', 'demo.js', 'gen.js', 'index.html', 'languages', 'sample.js', 'views.js']);
   const page = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
   const scripts = html => [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(m => m[1]), loaded = scripts(page);
   // the editor's own list, with the sample and the shim put in just before the editor

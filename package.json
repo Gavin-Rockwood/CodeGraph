@@ -30,6 +30,7 @@
     "languages/",
     "views.js",
     "changes.js",
+    "arrange.js",
     "rebuild.js",
     "verify.js",
     "app.js",
