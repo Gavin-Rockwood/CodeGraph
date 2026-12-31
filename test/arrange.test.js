@@ -443,3 +443,34 @@ test('random requests either keep every rule or are refused with a reason', () =
   assert.ok(done > 300, `only ${done} applied, ${refused} refused`);
   assert.ok(tookFiles > 50, `files took only ${tookFiles}`);
 });
+
+// ---------- the draft of a reorganization ----------
+test('the draft is the waiting arrangements in order, without design edits', () => {
+  const round = (id, ops) => ({ id, by: 'agent', summary: id, ops });
+  const g = make({ nodes: ['a', 'b', 'c'].map((id, i) => fn(id, i * 400, 0)) });
+  g.proposals = [
+    round('p1', [{ op: 'arrange', groups: [{ name: 'One', new_id: 'b_one', members: ['a'] }] }]),
+    round('p2', [{ op: 'set_description', function: 'c', description: 'Changed.' }]),
+    round('p3', [{ op: 'arrange', groups: [{ name: 'One', members: ['b'] }] }]),
+    round('p4', [{ op: 'arrange', ungroup: ['nothing'] }]),
+    round('p5', [{ op: 'arrange', groups: [{ name: 'Two', members: ['c'] }] }, { op: 'remove', function: 'c' }])
+  ];
+  const before = JSON.stringify(g), draft = CG.arrangeDraft(g);
+  assert.deepEqual(draft.proposals.map(p => p.id), ['p1', 'p3']);
+  assert.deepEqual(draft.errors.map(e => e.id), ['p4']);
+  assert.deepEqual(['a', 'b', 'c'].map(id => CG.byId(draft.graph, id).parent || null), ['b_one', 'b_one', null]);
+  assert.equal(CG.byId(draft.graph, 'c').description || '', '', 'design edits are not in it');
+  assert.equal(JSON.stringify(g), before);
+  assert.equal(CG.draftSummary(g, draft), '1 group, 2 functions change place');
+
+  const { graph, ids } = CG.acceptDraft(g);
+  assert.deepEqual(ids, ['p1', 'p3']);
+  assert.deepEqual(graph.proposals.map(p => p.id), ['p2', 'p4', 'p5']);
+  assert.equal(CG.byId(graph, 'a').parent, 'b_one');
+
+  assert.match(CG.roundLines(g, 'p3').join('\n'), /One: b/);
+  assert.doesNotMatch(CG.roundLines(g, 'p3').join('\n'), /new/, 'the group is there from the round before');
+  assert.equal(CG.aboutLine([draft.graph, g], ['b_one', 'a', 'gone']), 'About: group “One” (id b_one); function “a” (id a)');
+  const messages = [{ id: 'm1', node: ':arrange', from: 'person' }, { id: 'm2', node: ':arrange', from: 'agent', proposal: 'p1' }, { id: 'm3', node: ':arrange', from: 'agent' }, { id: 'm4', node: ':arrange', from: 'agent', proposal: 'p3' }];
+  assert.equal(CG.roundOf(messages, messages[3]), 2);
+});

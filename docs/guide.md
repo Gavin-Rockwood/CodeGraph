@@ -148,6 +148,18 @@ The screenshot is from the demo, which offers a zip instead of writing to disk.
 
 An agent can group a project for you: tell it how you want it grouped, and accept the proposal. From there you can plan a refactor with it. See [Organize the view, then refactor](./mcp-integration#organize-the-view-then-refactor).
 
+### Agent Reorganization
+
+In the editor that `codegraph` serves on your computer, **Agent Reorganization** (beside **Filter** in the Default view) lets you do this by chat, round by round. Attach an agent as for [Agent Chat](#work-with-an-ai-agent), then say how you want the view organized.
+
+- The canvas shows a preview of the whole layout, with new groups marked. You can pan and zoom; nothing can be edited there, and nothing is saved to the view yet.
+- Each answer is one more round on top of the last. **Before** and **Draft** switch between the view as saved and the preview.
+- Click a group or card (Shift+click for several) to say what the next message is about, as in “split this one”.
+- **Accept layout** takes every round as one step, so one **Undo** takes it back. **Undo last round** rejects the newest and **Discard draft** all of them.
+- Closing the chat or choosing another view returns to Default. The draft keeps waiting, and the button shows how many rounds there are.
+
+Proposals that only arrange the view are part of the draft wherever they came from. Design edits that are waiting are left out of it.
+
 ## Plan a rebuild
 
 Use a rebuild to reshape a project that already has code. You edit the graph, and an agent changes the code for those edits only. Here a connection means a data arrow or a call.

@@ -119,8 +119,13 @@ main{flex:1;display:flex;min-height:0;position:relative}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #chatForm{display:flex;align-items:flex-end;gap:6px;padding:8px;border-top:1px solid var(--line);flex:none}#chat textarea{flex:1;min-height:58px;max-height:120px;resize:none;margin:0}
 #stage.chatting #key{right:384px}
+#reorg{flex:none;padding:0 12px 8px;border-bottom:1px solid var(--line)}#reorg p{margin:0 0 6px;font-size:13.5px}#reorg .acts{margin:0;gap:4px}#reorg button{min-height:34px;padding:0 10px;font-size:13.5px}#reorg button:disabled{opacity:.45}
+#reorg .flip{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}#reorg .flip button{border:0;border-radius:0}#reorg .flip button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#reorgAbout{display:flex;align-items:center;gap:4px;flex:none;margin:6px 8px 0;padding:0 2px 0 10px;border:1px solid var(--hot);border-radius:16px;align-self:flex-start;max-width:calc(100% - 16px);font-size:13px}#reorgAbout[hidden],#reorg[hidden]{display:none}#reorgAbout span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#reorgAbout button{min-height:30px;padding:0 8px;color:var(--mute)}
+#stage.reorg~#side{display:none}#stage.reorg #chat{top:12px;height:auto}#stage.reorg #key{display:none}.msg .round details{font-size:13px}.msg .round summary{cursor:pointer}.msg .round ul{margin:4px 0;padding-left:18px}
+#tools .count{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--hot);color:#160700;font-size:12px;line-height:18px;text-align:center}
 @media(max-width:1200px){#stage.chatting #key{display:none}}
-@media(max-width:860px){#tools button{padding:0 9px}#key{max-width:46vw}#chat{left:0;right:0;bottom:0;width:auto;height:68%;border-width:1px 0 0;border-radius:14px 14px 0 0}#stage.chatting #toast{bottom:auto;top:110px}}
+@media(max-width:860px){#tools button{padding:0 9px}#key{max-width:46vw}#chat{left:0;right:0;bottom:0;width:auto;height:68%;border-width:1px 0 0;border-radius:14px 14px 0 0}#stage.chatting #toast{bottom:auto;top:110px}#stage.reorg #chat{top:auto;height:60%}}
 </style>
 <main>
   <div id="stage" tabindex="0" aria-label="Graph canvas">
@@ -138,8 +143,10 @@ main{flex:1;display:flex;min-height:0;position:relative}
       <div class="head"><h2 id="chatH">Agent Chat</h2><span id="chatName"></span><button id="chatClear" aria-label="Clear this node’s chat">Clear</button><button id="chatClose" aria-label="Close Agent Chat">×</button></div>
       <p id="chatStatus" role="status"></p>
       <details id="chatHow" hidden><summary>How to attach</summary><p>Say this to an agent session you have open in this project:</p><div class="say"><q id="chatSay">Attach to the Code Graph chat and answer until I say stop</q><button id="chatCopy">Copy</button></div><p>It needs the Code Graph tools, set up once with <code>codegraph connect claude</code> (or codex, gemini, opencode, cursor…). Messages you send now are delivered once an agent attaches.</p></details>
+      <div id="reorg" hidden><p id="reorgSum" role="status"></p><div class="acts"><div class="flip" role="group" aria-label="What the canvas shows"><button id="reorgBeforeBtn">Before</button><button id="reorgDraftBtn">Draft</button></div><button id="reorgAccept" class="go">Accept layout</button><button id="reorgUndo">Undo last round</button><button id="reorgDiscard">Discard draft</button></div></div>
       <p id="chatNote" class="sub" hidden></p>
       <div id="chatMsgs" aria-live="polite" aria-label="Messages" tabindex="0"></div>
+      <div id="reorgAbout" hidden><span></span><button type="button" aria-label="Don’t send what this is about">×</button></div>
       <form id="chatForm"><textarea id="chatIn" rows="2" maxlength="20000" aria-label="Message to the agent" placeholder="Describe what you want"></textarea><button id="chatSend" class="go">Send</button></form>
     </div>
     <div id="toast" role="status" hidden></div>

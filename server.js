@@ -48,6 +48,7 @@ function createEditor(store) {
   // The name of a function, type or class box, counting proposed ones.
   const nodeName = id => {
     if (id === ':rebuild') return 'Rebuild';
+    if (id === CG.ARRANGE_CHAT) return 'Default view';
     const g = CG.withProposals(store.load());
     return (g.nodes.find(n => n.id === id) || g.types.find(t => t.id === id) || g.boxes.find(b => b.kind === 'class' && b.id === id))?.name ?? null;
   };

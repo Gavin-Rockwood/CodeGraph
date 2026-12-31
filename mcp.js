@@ -22,6 +22,7 @@ const INSTRUCTIONS = `Code Graph: graph.json holds the design of this codebase, 
 9. Refactoring to match: after the arrangement is accepted, agree the aims, have the person press Plan rebuild before accepting design edits, then small propose_changes proposals (set_file and the like). They submit; then item 7.`;
 
 // What get_layout says after the layout itself.
+const SEND_BULLET = '- Send one arrange call for the whole arrangement, apart from design edits. Then ask the person to look: the “proposals” button, then Show on the canvas, or the Agent Reorganization button to refine it by chat. If they reject it, ask what to change.';
 const ARRANGE_GUIDE = `## How to arrange
 - The person’s specification comes first. With none, propose a grouping and say in the summary what principle you used; ask only if two readings would give quite different pictures.
 - Group by what the code does (a job, a stage, a concept), not by copying the file list. Read get_overview, and get_function where a name doesn’t tell.
@@ -32,7 +33,7 @@ const ARRANGE_GUIDE = `## How to arrange
 - Leave the groups the person made as they are unless they ask. Don’t leave stragglers without saying so. Use move_rest only when reorganising the whole view, such as the first grouping of a freshly read project.
 - Colour by meaning, or not at all.
 - Arranging changes only the picture: a function stays in its file, class and module.
-- Send one arrange call for the whole arrangement, apart from design edits. Then ask the person to look: the “proposals” button, then Show on the canvas. If they reject it, ask what to change.
+${SEND_BULLET}
 
 ## Refactoring from the arrangement
 1. Wait until the arrangement is accepted. Compare the groups with the files and agree the aims with the person.
@@ -468,20 +469,20 @@ function looseSummary(g, layout) {
 }
 
 // The Default view, for an agent about to arrange it: every member, or a summary of a large graph.
-function layoutText(g, waiting) {
+function layoutText(g, waiting, guide = ARRANGE_GUIDE) {
   const layout = CG.layoutOf(g), { kids } = layout;
   const top = kids.get(null) || [], boxed = top.filter(isHolder), rest = top.filter(i => !boxed.includes(i));
   const lines = items => items.flatMap(i => treeLines(g, kids, i)).join('\n') || 'none';
   const head = `${g.name}: the Default view.${waiting ? ` This includes ${waiting} waiting proposal${waiting > 1 ? 's' : ''} that the person hasn’t accepted yet.` : ''}`;
   const full = [`## Groups and modules\n${lines(boxed)}`, `## Not in any group\n${lines(rest)}`, totals(layout)];
-  if (full.join('\n\n').length <= FULL_TREE) return [head, ...full, ARRANGE_GUIDE].join('\n\n');
+  if (full.join('\n\n').length <= FULL_TREE) return [head, ...full, ...(guide ? [guide] : [])].join('\n\n');
   return [
     head + ' It is large, so this is a summary.',
     `## Groups and modules\n${boxSummary(g, kids, 6000)}`,
     ...looseSummary(g, layout),
     totals(layout),
     'To list members with their ids, call get_layout again with inside (a group or module) or file (a file or folder). In arrange, `files` takes whole files or folders.',
-    ARRANGE_GUIDE
+    ...(guide ? [guide] : [])
   ].join('\n\n');
 }
 
@@ -538,13 +539,14 @@ function project(state) {
 }
 
 // Load, change and save with nothing in between, because other processes share the file.
-function change(state, ops, why, store = project(state)) {
+// `draft`: a reply in the reorganization window, which builds on the draft shown there and is only ever proposed.
+function change(state, ops, why, store = project(state), draft = false) {
   const g = store.load();
-  const view = CG.withProposals(g);
+  const view = draft ? CG.arrangeDraft(g).graph : CG.withProposals(g);
   ops = ops.map(o => o.file === undefined ? o : { ...o, file: fileTag(store.root, view, o.file, opLanguage(view, o)) });
   ops = stampGroups(view, ops.map(o => pathsIn(store.root, view, o)));
   const arranging = ops.some(o => o.op === 'arrange');
-  if (state.apply) {
+  if (state.apply && !draft) {
     // Apply to the graph itself, so waiting proposals aren't silently accepted along with this.
     let after;
     try { after = CG.apply(g, ops); }
@@ -742,7 +744,8 @@ function nodeDetail(g, id) {
 
 // The text for delivered messages, shared by wait_for_chat and `codegraph listen`.
 function chatText(root, { messages, history }, source = '') {
-  const g = CG.withProposals(openStore(root, source).load());
+  const stored = openStore(root, source).load(), g = CG.withProposals(stored);
+  const lastArrange = messages.findLast(m => m.node === CG.ARRANGE_CHAT);
   const quote = text => text.split('\n').map(l => '> ' + l).join('\n');
   const delivered = new Set(messages.map(m => m.id));
   const rebuild = messages.some(m => m.node === ':rebuild') ? openRebuild(root, source).read() : null;
@@ -750,6 +753,7 @@ function chatText(root, { messages, history }, source = '') {
     const kind = g.nodes.some(n => n.id === m.node) ? 'function' : g.types.find(t => t.id === m.node)?.kind || g.boxes.find(b => b.id === m.node)?.kind || 'removed node';
     const earlier = (history[m.node] || []).filter(x => !delivered.has(x.id)).map(x => `${x.from}: ${x.text.replace(/\n/g, '\n  ')}`);
     if (m.node === ':rebuild') return rebuildMessage(rebuild, m, quote(m.text), earlier);
+    if (m.node === CG.ARRANGE_CHAT) return arrangeMessage(stored, m, quote(m.text), earlier, m === lastArrange);
     return [
       `Message ${m.id} about the ${kind} ${m.name} [${m.node}]. The person wrote:`,
       quote(m.text),
@@ -758,6 +762,36 @@ function chatText(root, { messages, history }, source = '') {
       '', `Answer with reply_in_chat (message_id "${m.id}", text, and ops to change the node), then wait for the next message.`
     ].join('\n');
   }).join('\n\n---\n\n');
+}
+
+// About the most one message about the view takes, the person's own words aside.
+const ARRANGE_ROOM = 24000;
+
+// A message from the reorganization window, with the draft it is about. Several at once share the last one's.
+function arrangeMessage(stored, m, quoted, earlier, latest) {
+  const head = [`Message ${m.id} about the Default view (how it is arranged). The person wrote:`, quoted,
+    ...(earlier.length ? ['', 'Earlier in this chat:', ...earlier.map(line => short(line, 600))] : [])];
+  if (!latest) return [...head, '', `The view and how to answer are with the next message about the Default view. Answer this one too (message_id "${m.id}").`].join('\n');
+
+  const draft = CG.arrangeDraft(stored), rounds = draft.proposals.length;
+  const design = stored.proposals.filter(p => !CG.isArrangement(p)).length;
+  const state = [
+    rounds ? `The view below is the draft the person is looking at: ${count(rounds, 'round')} not accepted yet, on top of the saved view.` : 'There is no draft yet: the view below is as saved.',
+    ...(draft.errors.length ? [`${count(draft.errors.length, 'waiting round')} ${draft.errors.length === 1 ? 'no longer applies and is' : 'no longer apply and are'} left out: ${short(draft.errors[0].message, 200)}`] : []),
+    ...(design ? [`${count(design, 'waiting design proposal')} ${design === 1 ? 'is' : 'are'} not part of the draft. get_layout does count ${design === 1 ? 'it' : 'them'}.`] : [])
+  ].join(' ');
+  const how = [
+    `Answer with reply_in_chat (message_id "${m.id}", text, ops: [{"op": "arrange", "groups": [...]}]). The person’s preview redraws with your reply, and nothing is applied until they accept.`,
+    '- Each round builds on the draft: send only what changes. Don’t call arrange or propose_changes.',
+    '- For a wholly different grouping, send one op with remove_groups (the draft’s groups) and the new groups, under new names.',
+    '- Groups already placed stay put when listed again. Add move_rest to lay the view out afresh, for example to change their order.',
+    '- If the request is unclear, ask with reply_in_chat and no ops.',
+    '- text: a couple of sentences saying what changed. Then wait for the next message.'
+  ].join('\n');
+  const guide = earlier.length ? '' : ARRANGE_GUIDE.split('\n\n## Refactoring')[0].replace('\n' + SEND_BULLET, '');
+  const room = ARRANGE_ROOM - [...head, state, guide, how].join('\n\n').length;
+  const view = upTo(layoutText(draft.graph, 0, '').split('\n'), Math.max(3000, room), n => `Cut here: ${n} more lines. Call get_layout with inside or file.`);
+  return [head.join('\n'), state, view, ...(guide ? [guide] : []), how].join('\n\n');
 }
 
 // A submitted rebuild arrives whole. Anything else said about it is an ordinary message.
@@ -794,9 +828,12 @@ async function replyInChat(state, args, { agent }) {
   // Find the editor and the message first, so nothing is proposed for a reply that can't be posted.
   // a reply goes where its message came from, even if another graph has been opened since
   const store = state.heard.get(a.message_id) || project(state), chat = state.chat || await findChat(store.root, store.source);
-  if (!(await chat.snapshot()).messages.some(m => m.id === a.message_id && m.from === 'person')) throw new Error(noMessage(a.message_id));
-  const done = ops.length ? change(state, ops, a.summary, store) : null;
-  const message = { reply_to: a.message_id, text: a.text, agent, outcome: done && state.apply ? 'applied' : '', ...(done?.id ? { proposal: done.id } : {}) };
+  const to = (await chat.snapshot()).messages.find(m => m.id === a.message_id && m.from === 'person');
+  if (!to) throw new Error(noMessage(a.message_id));
+  const preview = to.node === CG.ARRANGE_CHAT, other = preview ? [...new Set(ops.filter(o => o.op !== 'arrange').map(o => o.op))] : [];
+  if (other.length) throw new Error(`A reply about the Default view takes only arrange ops, not ${other.join(', ')}. Send design edits with propose_changes`);
+  const done = ops.length ? change(state, ops, a.summary, store, preview) : null;
+  const message = { reply_to: a.message_id, text: a.text, agent, outcome: done && !done.id ? 'applied' : '', ...(done?.id ? { proposal: done.id } : {}) };
   try { await chat.reply(message); }
   catch (e) {
     if (!done) throw e;

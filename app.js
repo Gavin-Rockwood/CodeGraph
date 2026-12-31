@@ -14,6 +14,8 @@ const andList = (l, and = ' and ') => l.length > 1 ? l.slice(0, -1).join(', ') +
 let g = CG.example(), pid = null;          // pid null: the example, not stored until it is edited
 let sel = null, chosen = new Set(), tool = 'select', view = { x: 30, y: 90, k: .8 }, wire = null, probs = [], scene = null, cards = new Map();
 let vname = 'default', overlay = store.get('codegraph:overlay') || 'language', lang = CG.langIds()[0], focusId = null, toggled = new Set(), cmpWith = 'proposals', cmp = null, hits = new Set();
+// Agent Reorganization is the Compare drawing of the draft arrangement, with the chat open beside it.
+let reorg = false, reorgBefore = false, draft = null, rounds = 0, about = new Set();
 let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g), focusFrom = null;   // focusFrom: the view Focus was opened from, and its pan and zoom
 let foldKey = null, foldMap = new Map(), foldT = -1e9;   // which cards are folded: view state, kept per project in this browser
 let filterKey = null, filterSet = new Set();             // what Default hides, kept the same way
@@ -35,7 +37,7 @@ const find = id => CG.byId(g, id) || g.edges.find(e => e.id === id) || callOf(id
 
 // ---------- selection ----------
 // Two or more selected things are held in `chosen`, and then sel is null. One is an ordinary sel.
-const isSel = id => !!id && (sel === id || chosen.has(id));
+const isSel = id => !!id && (sel === id || chosen.has(id) || reorg && about.has(id));
 function only(id) { sel = id; chosen.clear(); }
 function pruneChosen() {                   // after g changed under the selection
   if (!chosen.size) return; const have = new Set([...g.nodes, ...g.types, ...g.boxes].map(i => i.id)); for (const id of chosen) if (!have.has(id) && !tabGroup(id) && !isItem(id)) chosen.delete(id);
@@ -336,11 +338,15 @@ function draw() {
   clearTimeout(drawT); drawT = 0; env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); if (vname === 'default') revealSelected(); scene = mkScene(); pruneChosen(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
   focusOption(); $('title').textContent = titleText(); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('propBtn').hidden = !g.proposals.length; $('propBtn').textContent = `${g.proposals.length} proposal${g.proposals.length > 1 ? 's' : ''}`;
   const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : scene.all && (scene.all.length || g.boxes.length) ? 'The filter hides everything. Choose Show all to bring it back.' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node, or right-click it and choose Add. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
-  chatDraw(); planDrawn(); filterBar();
+  chatDraw(); planDrawn(); filterBar(); reorgBar();
 }
 function toast(m) { if (m === 'A new proposal arrived' && Date.now() < toast.keep) return; const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3600); }
 function bounds() { flushDraw(); const all = [...scene.boxes, ...scene.cards]; return all.length ? { x0: Math.min(...all.map(i => i.x)), y0: Math.min(...all.map(i => i.y)), x1: Math.max(...all.map(i => i.x + i.w)), y1: Math.max(...all.map(i => i.y + i.h)) } : null; }
-function fit() { const b = bounds(), r = $('stage').getBoundingClientRect(); if (!b) { view = { x: 40, y: 80, k: 1 }; return drawView(); } const top = $('tools').offsetHeight + 24, k = Math.max(.06, Math.min(1.1, (r.width - 40) / (b.x1 - b.x0), (r.height - top - 74) / (b.y1 - b.y0))); view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: top + Math.max(0, (r.height - top - 70 - (b.y1 - b.y0) * k) / 2) - b.y0 * k }; drawView(); }
+function fit() { const b = bounds(), r = clearArea(); if (!b) { view = { x: 40, y: 80, k: 1 }; return drawView(); } const top = $('tools').offsetHeight + 24, k = Math.max(reorg ? .02 : .06, Math.min(1.1, (r.width - 40) / (b.x1 - b.x0), (r.height - top - 74) / (b.y1 - b.y0))); view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: top + Math.max(0, (r.height - top - 70 - (b.y1 - b.y0) * k) / 2) - b.y0 * k }; drawView(); }
+function clearArea() {                     // the stage, less what the reorganization chat covers
+  const r = $('stage').getBoundingClientRect(); if (!reorg || !chatOpen) return r; const c = $('chat').getBoundingClientRect();
+  return narrow() ? { width: r.width, height: c.top - r.top } : { width: c.left - r.left, height: r.height };
+}
 function home() { fit(); const b = bounds(); if (view.k >= .5 || !b) return; view.k = vname === 'default' && g.nodes.length < 40 ? .72 : Math.max(view.k, .5); view.x = 26 - b.x0 * view.k; view.y = $('tools').offsetHeight + 34 - b.y0 * view.k; drawView(); }
 function center(id) { flushDraw(); const spot = () => { const w = scene.wires.find(w => w.id === id); return scene.cards.find(c => c.id === id) || scene.boxes.find(b => b.id === id) || w && { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2, w: 0, h: 0 }; }; let c = spot(); if (!c && vname === 'default' && uncover(id)) c = spot(); if (!c) return false; const r = $('stage').getBoundingClientRect(); view.k = Math.max(view.k, .7); view.x = r.width / 2 - (c.x + c.w / 2) * view.k; view.y = narrow() ? $('tools').offsetHeight + 50 - c.y * view.k : r.height / 2 - (c.y + Math.min(c.h, 200) / 2) * view.k; drawView(); return true; }
 function zoomAt(k, cx, cy) { k = Math.max(.05, Math.min(2.5, k)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawView(); }
@@ -349,18 +355,24 @@ function zoomAt(k, cx, cy) { k = Math.max(.05, Math.min(2.5, k)); view.x = cx - 
 const VIEWS = [['default', 'Default'], ['file', 'Files'], ['focus', 'Focus'], ['call', 'Calls'], ['type', 'Types'], ['deps', 'Dependencies'], ['compare', 'Compare'], ['flow', 'Data flow']], OVER = [['none', 'Nothing'], ['language', 'Language'], ['file', 'File'], ['status', 'Build status'], ['review', 'Review']];
 $('view').replaceChildren(...VIEWS.filter(([v]) => v !== 'focus').map(([v, n]) => el('option', { value: v, textContent: n }))); $('overlay').replaceChildren(...OVER.map(([v, n]) => el('option', { value: v, textContent: n })));
 function focusOption() {                   // Focus is in the View list only while it is showing, so the list always says where you are
+  $('view').querySelector('[value=reorg]')?.remove(); if (reorg) { $('view').append(el('option', { value: 'reorg', textContent: 'Reorganization' })); $('view').value = 'reorg'; }
   let o = $('view').querySelector('[value=focus]'); if (vname !== 'focus') return o?.remove();
   if (!o) $('view').append(o = el('option', { value: 'focus' })); o.textContent = `Focus: ${cut(nodeOf(shown, scene.center)?.name || 'unnamed', 24)}`; $('view').value = 'focus';
 }
 function backFromFocus() { const f = focusFrom; setView(f?.v || 'default', !!f); if (f) { view = { ...f.view }; drawView(); } $('stage').focus({ preventScroll: true }); }
 // Arriving in Default with something hidden selected drops the selection and leaves the filter alone.
-function setView(v, keep) { closeMenu(); if (v === 'focus' && vname !== 'focus') focusFrom = { v: vname, view: { ...view } }; chosen.clear(); if (sel && (tabGroup(sel) || isItem(sel) && !CG.byId(g, sel))) sel = null; if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; const was = vname; vname = v; $('view').value = v; if (v !== 'default') shutFilter(); else if (was !== v) dropHidden(); if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); drawTools(); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); }
+function setView(v, keep, enter) { const left = reorg && !enter; reorg = !!enter; reorgBefore = false; about.clear(); closeMenu(); if (v === 'focus' && vname !== 'focus') focusFrom = { v: vname, view: { ...view } }; chosen.clear(); if (sel && (tabGroup(sel) || isItem(sel) && !CG.byId(g, sel))) sel = null; if (v !== 'compare' && cmpWith === 'plan') cmpWith = 'proposals'; const was = vname; vname = v; $('view').value = v; if (v !== 'default') shutFilter(); else if (was !== v) dropHidden(); if (v === 'focus') { focusId = nodeOf(g, sel) ? sel : nodeOf(g, focusId) ? focusId : g.nodes[0]?.id; } hits = new Set(); if (v !== 'default') setTool('select', true); drawTools(); draw(); if (!keep) home(); if (v === 'compare') { only(null); drawWires(); if (cmpWith !== 'plan') planOpen = false; side(narrow() ? 'force' : true); } else side(narrow() ? undefined : true); if (v === 'focus' && focusId) center(focusId); if (left && chatNode === CG.ARRANGE_CHAT) chatHide(); }
 $('view').onchange = e => setView(e.target.value); $('overlay').value = overlay; $('overlay').onchange = e => { overlay = e.target.value; store.set('codegraph:overlay', overlay); draw(); };
-function compareTo() { const own = cmpWith === 'plan' && plan?.base, saved = cmpWith === 'baseline' && g.baseline, base = own ? plan.base : saved ? g.baseline.graph : g, to = own || saved ? g : CG.withProposals(g); return { ...CG.diff(base, to), base, to }; }
+function compareTo() { if (reorg) return compareDraft(); const own = cmpWith === 'plan' && plan?.base, saved = cmpWith === 'baseline' && g.baseline, base = own ? plan.base : saved ? g.baseline.graph : g, to = own || saved ? g : CG.withProposals(g); return { ...CG.diff(base, to), base, to }; }
+
+function compareDraft() {
+  draft = CG.arrangeDraft(g); if (draft.proposals.length > rounds) reorgBefore = false; rounds = draft.proposals.length;   // a new round is shown at once
+  const to = reorgBefore ? g : draft.graph; return { ...CG.diff(g, to), base: g, to };
+}
 
 // ---------- tools ----------
 const toolsOf = l => [['select', 'Select'], ['area', 'Select area'], ...Object.entries(LANG(l).nodes).filter(([, n]) => n.tool).map(([k, n]) => [k, n.label]), ['group', 'Group']];
-function drawTools() { const s = el('select', { id: 'langSel', 'aria-label': 'Language for new nodes', title: 'Language for new nodes' }, CG.langIds().map(l => el('option', { value: l, textContent: label(l), selected: l === lang }))); s.onchange = () => { lang = s.value; if (!g.nodes.length && !g.boxes.length) { g.language = lang; commit(); side(); } setTool('select', true); }; $('tools').replaceChildren(...[vname === 'focus' && el('button', { id: 'backBtn', textContent: `← Back to ${VIEWS.find(v => v[0] === (focusFrom?.v || 'default'))[1]}`, onclick: backFromFocus }), s].filter(Boolean), ...toolsOf(lang).map(([t, n]) => el('button', { textContent: n, onclick: () => setTool(t), 'data-t': t, 'aria-pressed': t === tool })), ...(vname === 'default' ? [el('button', { id: 'filterBtn', textContent: 'Filter', 'aria-controls': 'filter', onclick: () => $('filter').hidden ? openFilter() : shutFilter(true) }), el('button', { id: 'filterAllBtn', textContent: 'Show all', hidden: true, onclick: () => showAll(() => $('filterBtn')?.focus()) })] : []), el('button', { id: 'manyBtn', onclick: () => side('force') })); manyBar(); filterBar(); }
+function drawTools() { const again = chat && el('button', { id: 'reorgBtn', onclick: () => reorg ? setView('default') : reorgStart() }); if (reorg) { $('tools').replaceChildren(again); return reorgBar(); } const s = el('select', { id: 'langSel', 'aria-label': 'Language for new nodes', title: 'Language for new nodes' }, CG.langIds().map(l => el('option', { value: l, textContent: label(l), selected: l === lang }))); s.onchange = () => { lang = s.value; if (!g.nodes.length && !g.boxes.length) { g.language = lang; commit(); side(); } setTool('select', true); }; $('tools').replaceChildren(...[vname === 'focus' && el('button', { id: 'backBtn', textContent: `← Back to ${VIEWS.find(v => v[0] === (focusFrom?.v || 'default'))[1]}`, onclick: backFromFocus }), s].filter(Boolean), ...toolsOf(lang).map(([t, n]) => el('button', { textContent: n, onclick: () => setTool(t), 'data-t': t, 'aria-pressed': t === tool })), ...(vname === 'default' ? [el('button', { id: 'filterBtn', textContent: 'Filter', 'aria-controls': 'filter', onclick: () => $('filter').hidden ? openFilter() : shutFilter(true) }), el('button', { id: 'filterAllBtn', textContent: 'Show all', hidden: true, onclick: () => showAll(() => $('filterBtn')?.focus()) }), ...(again ? [again] : [])] : []), el('button', { id: 'manyBtn', onclick: () => side('force') })); manyBar(); filterBar(); reorgBar(); }
 // A narrow screen doesn't open the panel over the canvas by itself, so this opens it for several things.
 function manyBar() { const b = $('manyBtn'); if (b) { b.hidden = chosen.size < 2 || !narrow(); b.textContent = `${chosen.size} selected`; } }
 function setTool(t, quiet) { if (!quiet) flushDraw(); if (t !== 'select' && vname !== 'default' && !(scene?.tab && (t === 'area' || t === 'group'))) { setView('default'); } tool = t; wire = null; $('stage').classList.toggle('draw', t !== 'select'); drawTools(); if (!quiet) { markPorts(); drawWires(); } }
@@ -486,6 +498,7 @@ function up(e) {
   }
   if (a.kind === 'rewire') return a.moved ? rewireDrop(a, e) : undefined;
   if (wire) { const shut = !a.moved && a.kind !== 'fold' && shutAt(e); if (shut && shut.id !== wire.ref.node) shutHint(shut); wire = null; markPorts(); drawWires(); }
+  if (reorg) { if (!a.moved) reorgPick(a.id || a.card?.id || a.box || null, e.shiftKey); return; }
   if (a.kind === 'arrange') return a.moved ? arrangeDrop(a) : arrangeTap(a);
   if (a.kind === 'fold' && !a.moved) return toggleFold(a.id, a.key);
   if (a.kind === 'open' && !a.moved) { if (chosen.size) select(a.id, false); only(a.id); drawWires(); if (vname === 'compare') return select(a.id); return openFn(a.id, a.m); }
@@ -495,11 +508,11 @@ function up(e) {
   select(a.edge || a.id || a.card?.id || a.box || null);
 }
 stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
-stage.addEventListener('dblclick', e => { const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || t.closest('#filter') || e.shiftKey && t.closest('.node,.tag') || tool !== 'select' || t.closest('[data-fold]') || performance.now() - foldT < 700) return; const n = t.closest('.node'); if (n?.dataset.id && nodeOf(g, n.dataset.id) && !t.closest('.port')) { if (vname === 'focus' && n.dataset.id !== focusId) { only(n.dataset.id); return setView('focus'); } return openFn(n.dataset.id); } });
+stage.addEventListener('dblclick', e => { if (reorg) return; const t = document.elementFromPoint(e.clientX, e.clientY); if (!t || t.closest('#filter') || e.shiftKey && t.closest('.node,.tag') || tool !== 'select' || t.closest('[data-fold]') || performance.now() - foldT < 700) return; const n = t.closest('.node'); if (n?.dataset.id && nodeOf(g, n.dataset.id) && !t.closest('.port')) { if (vname === 'focus' && n.dataset.id !== focusId) { only(n.dataset.id); return setView('focus'); } return openFn(n.dataset.id); } });
 let hovered = null;                        // the pointer over a wire shows it can be clicked
 stage.addEventListener('pointermove', e => { if (e.buttons || ptr.size || tool !== 'select') return; const queued = hovered; hovered = e; if (!queued) requestAnimationFrame(() => { const h = hovered; hovered = null; stage.classList.toggle('onwire', !ptr.size && !h.target.closest('.node,#tools,#zoom,#key,#chat,#filter') && !!edgeAt(world(h))); }); });
 stage.addEventListener('wheel', e => { if (e.target.closest('#chat,#filter') && !e.ctrlKey && !e.metaKey) return; e.preventDefault(); if (e.target.closest('#chat,#filter')) return; const r = stage.getBoundingClientRect(), wheel = Math.abs(e.deltaY) >= 100 && !e.deltaX; if (e.ctrlKey || e.metaKey || (e.deltaMode === 0 && wheel)) zoomAt(view.k * Math.exp(-e.deltaY * (Math.abs(e.deltaY) >= 100 ? .0015 : .01)), e.clientX - r.left, e.clientY - r.top); else { view.x -= e.deltaX; view.y -= e.deltaY; drawView(); } }, { passive: false });
-addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat,#filter')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if (k === 'escape' && !$('filter').hidden) return shutFilter(true); if ((k === 'contextmenu' || k === 'f10' && e.shiftKey) && menuKey()) return e.preventDefault(); if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); if (tabGroup(sel)) dropGroup(sel); else if (CG.byId(g, sel) || !isItem(sel)) remove(sel); } else if (k === 'escape') { setTool('select'); select(null, false); } });
+addEventListener('keydown', e => { const m = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); if (m && k === 'k') { e.preventDefault(); return openFind(); } if (k === 'escape' && act?.kind === 'rewire') { act = null; return rewireStop(); } if (k === 'escape' && act?.kind === 'marquee') { act = null; $('ghost').hidden = true; return setTool('select'); } if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && !(m && /^(range|color)$/.test(document.activeElement.type)) || document.activeElement?.closest('#chat,#filter')) return; flushDraw(); if (m && k === 'z') { e.preventDefault(); return e.shiftKey ? step(redo, undo) : step(undo, redo); } if (m && k === 'y') { e.preventDefault(); return step(redo, undo); } if (document.querySelector('dialog[open]')) return; if (k === 'escape' && !$('filter').hidden) return shutFilter(true); if ((k === 'contextmenu' || k === 'f10' && e.shiftKey) && menuKey()) return e.preventDefault(); if (m && k === 'd' && (sel || chosen.size)) { e.preventDefault(); chosen.size ? duplicateChosen() : duplicate(sel); } else if (m) return; else if ((k === 'delete' || k === 'backspace') && chosen.size && vname !== 'compare') { e.preventDefault(); removeChosen(); } else if ((k === 'delete' || k === 'backspace') && sel && find(sel) && vname !== 'compare') { e.preventDefault(); if (tabGroup(sel)) dropGroup(sel); else if (CG.byId(g, sel) || !isItem(sel)) remove(sel); } else if (k === 'escape') { if (reorg) return reorgPick(null); setTool('select'); select(null, false); } });
 
 // ---------- the right-click menu ----------
 // Right-click (Ctrl+click on a Mac, a long press where the browser sends one), Shift+F10 or the menu key.
@@ -551,7 +564,7 @@ function closeSub(to) {                    // `to` takes the focus if it was in 
   const s = $('sub'), a = $('menu').querySelector('[aria-haspopup]'); clearTimeout(subT); if (!s || s.hidden) return; const had = s.contains(document.activeElement); s.hidden = true; a.setAttribute('aria-expanded', 'false'); if (had) (to || a).focus({ preventScroll: true });
 }
 function openMenu(t, x, y) {
-  closeMenu(); const m = $('menu'), p = world({ clientX: x, clientY: y });
+  if (reorg) return; closeMenu(); const m = $('menu'), p = world({ clientX: x, clientY: y });
   const item = (textContent, run, more) => el('button', { role: 'menuitem', tabIndex: -1, textContent, onclick: () => { closeMenu(); run(); }, ...more });
   const there = run => () => { flushDraw(); if (t.ids ? chosen.size > 1 : find(t.id)) run(); };   // a live update may have replaced g meanwhile
   const items = {
@@ -571,7 +584,7 @@ function openMenu(t, x, y) {
 }
 stage.addEventListener('contextmenu', e => {
   if (e.target.closest('#tools,#zoom,#key,#chat,#filter,input,textarea,select')) return;   // there the browser's own menu shows
-  e.preventDefault(); if (act?.moved) return; act = null; ptr.clear(); $('ghost').hidden = true;   // a long press had started as a drag
+  e.preventDefault(); if (act?.moved || reorg) return; act = null; ptr.clear(); $('ghost').hidden = true;   // a long press had started as a drag
   flushDraw(); const t = menuAt(e);        // before selecting, which can redraw and replace the target
   if (t.id && !t.ids) select(t.id, !$('side').classList.contains('shut'));
   openMenu(t, e.clientX, e.clientY);
@@ -595,6 +608,7 @@ function menuKey() {                       // the keyboard's way in: for the sel
 
 // ---------- inspector ----------
 function side(open) {                      // open: true, false, 'force' (also on a phone with nothing selected), or an array of panel content
+  if (reorg) { $('side').classList.add('shut'); return; }
   const s = $('side'), top = s.dataset.for === String(sel) ? s.scrollTop : 0, x = sel && find(sel); s.dataset.for = sel; if (open === false && sel === null && planOpen && plan && !narrow()) open = true; if (open !== undefined) s.classList.toggle('shut', !open || (sel === null && narrow() && open !== 'force' && !Array.isArray(open)));
   if (!Array.isArray(open) && planShowing(x) && s.contains(planBox)) return planRender(); const body = Array.isArray(open) ? open : chosen.size ? manyForm([...chosen]) : x?.tabGroup ? tabGroupForm(x.tabGroup) : x?.item ? itemForm(x.item) : x?.ghost ? ghostForm(x) : planShowing(x) ? [planBox] : vname === 'compare' && !x ? comparePanel() : !x ? projectForm() : x.t && x.m ? callForm(x) : x.kind === 'function' ? nodeForm(x) : CG.isType(x) ? typeForm(x) : x.kind ? boxForm(x) : edgeForm(x); s.replaceChildren(el('button', { id: 'closeSide', textContent: 'Done', onclick: () => s.classList.add('shut') }), ...body.flat(9).filter(Boolean)); planRender(); chatSide(); manyBar(); s.scrollTop = top;
 }
@@ -861,7 +875,7 @@ async function boot() {
 // ---------- agent chat ----------
 // The editor process owns the chat (chat.js). The page shows one node's messages and only exists with that server.
 let chat = null, chatOpen = false, chatNode = null, chatSel = null, chatReads = {}, chatKnown = null, chatEvents = 0, chatTimer = 0, chatSending = false; const drafts = new Map(), chatIn = $('chatIn'), chatList = $('chatMsgs');
-const chatItem = id => { if (id === ':rebuild') return plan || chat?.messages.some(m => m.node === id) ? { id, name: 'Rebuild' } : null; const x = id && CG.byId(g, id); return x && (x.kind === 'function' || x.kind === 'class' || CG.isType(x)) ? x : null; };
+const chatItem = id => { if (id === CG.ARRANGE_CHAT) return chat ? { id, name: 'Default view' } : null; if (id === ':rebuild') return plan || chat?.messages.some(m => m.node === id) ? { id, name: 'Rebuild' } : null; const x = id && CG.byId(g, id); return x && (x.kind === 'function' || x.kind === 'class' || CG.isType(x)) ? x : null; };
 const chatKey = () => 'codegraph:chatread:' + (g.uuid || g.name), isUnread = m => m.from === 'agent' && m.at > (chatReads[m.node] || 0);
 const unread = () => chat ? chat.messages.filter(m => isUnread(m) && chatItem(m.node)) : [];
 const chatSeeing = id => chatOpen && chatNode === id && !document.hidden && !document.querySelector('dialog[open]');
@@ -870,12 +884,12 @@ function chatListen(es) { es.addEventListener('chat', e => { chatEvents++; chatT
 async function chatFetch() {               // on start and after a reconnect: the event stream sends nothing until something changes
   const seen = chatEvents; try { const r = await fetch('/chat'); if (r.status === 404) return chatOff(); if (!r.ok) return; const c = await r.json(); if (seen === chatEvents) chatTake(c); } catch { /* the next reconnect asks again */ }
 }
-function chatOff() { chat = null; chatClose(); $('chatBtn').hidden = true; chatSide(); }
+function chatOff() { chat = null; chatClose(); $('chatBtn').hidden = true; drawTools(); chatSide(); }
 function chatTake(c) {
   const first = !chat; if (first) { try { chatReads = JSON.parse(store.get(chatKey())) || {}; } catch { chatReads = {}; } }
   const news = chatKnown ? c.messages.filter(m => m.from === 'agent' && !chatKnown.has(m.id)) : []; chat = c; chatKnown = new Set(c.messages.map(m => m.id)); chatRender(); planRender();
   const m = news.findLast(m => !(chatOpen && chatNode === m.node)); if (m) { toast(`${m.agent || 'The agent'} answered about ${chatItem(m.node)?.name || m.name}`); toast.keep = Date.now() + 3600; }
-  if (first) { chatSel = sel; chatSide(); }
+  if (first) { chatSel = sel; drawTools(); chatSide(); }
 }
 function chatBar() {                       // the top-bar button: attached or not, and how many answers are unread
   $('chatBtn').hidden = !chat; if (!chat) return; const n = unread().length, t = `Agent Chat. ${agentLine(chat.agent)}${n ? `. ${n} unread` : ''}`;
@@ -885,8 +899,9 @@ function chatMessage(m) {
   if (m.from === 'person') return el('div', { class: 'msg me', 'data-id': m.id }, el('span', { class: 'sr', textContent: 'You: ' }), el('div', { class: 'text', textContent: m.text }), m.state !== 'answered' && el('small', { textContent: m.state === 'waiting' ? 'Waiting' : 'Delivered' }));
   // Buttons whenever the proposal is waiting, also after an undo brought it back.
   const i = m.proposal ? g.proposals.findIndex(p => p.id === m.proposal) : -1; let prop = null;
-  if (i >= 0) { const { err, kids } = propView(g.proposals[i], () => g.proposals.slice(0, i).reduce((h, p) => { try { return CG.apply(h, p.ops); } catch { return h; } }, g)); prop = el('div', { class: 'prop' }, kids, propActs(m.proposal, err)); }
+  if (i >= 0 && m.node !== CG.ARRANGE_CHAT) { const { err, kids } = propView(g.proposals[i], () => g.proposals.slice(0, i).reduce((h, p) => { try { return CG.apply(h, p.ops); } catch { return h; } }, g)); prop = el('div', { class: 'prop' }, kids, propActs(m.proposal, err)); }
   else if (m.proposal || m.outcome) prop = el('small', { class: 'outcome ' + m.outcome, textContent: { accepted: 'Accepted', rejected: 'Rejected', applied: 'Applied' }[m.outcome] || 'No longer waiting' });
+  if (m.node === CG.ARRANGE_CHAT && m.proposal) prop = roundNote(m);
   return el('div', { class: 'msg them', 'data-id': m.id }, el('small', { textContent: m.agent || 'Agent' }), el('div', { class: 'text', textContent: m.text }), prop);
 }
 function chatRender(toEnd) {
@@ -895,11 +910,11 @@ function chatRender(toEnd) {
   $('chatName').textContent = x ? x.name || 'unnamed' : mine.at(-1)?.name || ''; $('chatName').title = $('chatName').textContent;
   $('chatStatus').textContent = agentLine(a); $('chatStatus').dataset.state = a.state; $('chatHow').hidden = a.state !== 'none';
   const how = `${chatNode} ${!mine.length}`; if ($('chatHow').dataset.for !== how) { $('chatHow').dataset.for = how; $('chatHow').open = !mine.length; }   // folded away once there is a conversation
-  const note = !chatNode ? 'Select a function, type or class box to chat about it.' : !x ? 'This node is no longer in the graph.' : !mine.length ? 'Say what you want for this node.' : '';
-  $('chatNote').hidden = !note; $('chatNote').textContent = note; $('chatForm').hidden = !x; $('chatClear').hidden = !mine.length;
+  const note = !chatNode ? 'Select a function, type or class box to chat about it.' : !x ? 'This node is no longer in the graph.' : !mine.length ? chatNode === CG.ARRANGE_CHAT ? 'Say how you want the view organized, for example: “Group by what the code does, in the order it runs.”' : 'Say what you want for this node.' : '';
+  $('chatNote').hidden = !note; $('chatNote').textContent = note; $('chatForm').hidden = !x; $('chatClear').hidden = !mine.length; chatIn.placeholder = chatNode === CG.ARRANGE_CHAT ? 'Say how you want it organized' : 'Describe what you want'; reorgBar();
   // Only what differs is replaced, so focus stays and a screen reader hears just what is new.
   const had = new Map([...chatList.children].map(d => [d.dataset.id, d])); let at = chatList.firstChild;
-  for (const m of mine) { let d = chatMessage(m); const old = had.get(m.id); had.delete(m.id); if (old && old.outerHTML === d.outerHTML) d = old; else if (old) { if (old === at) at = d; old.replaceWith(d); } if (d === at) at = at.nextSibling; else chatList.insertBefore(d, at); }
+  for (const m of mine) { let d = chatMessage(m); const old = had.get(m.id); had.delete(m.id); if (old?.querySelector('details')?.open) d.querySelector('details')?.setAttribute('open', ''); if (old && old.outerHTML === d.outerHTML) d = old; else if (old) { if (old === at) at = d; old.replaceWith(d); } if (d === at) at = at.nextSibling; else chatList.insertBefore(d, at); }
   had.forEach(d => d.remove()); if (atEnd) chatList.scrollTop = chatList.scrollHeight;
   if (chatSeeing(chatNode)) { const t = Math.max(0, ...mine.filter(m => m.from === 'agent').map(m => m.at)); if (t > (chatReads[chatNode] || 0)) { chatReads[chatNode] = t; store.set(chatKey(), JSON.stringify(chatReads)); } }
   chatBar();
@@ -910,21 +925,26 @@ function chatShow(id) {                    // switch the panel to a node; each k
   chatRender(true);
 }
 function chatStart(id, type = true) {
-  if (!chat) return; chatOpen = true; $('chat').hidden = false; stage.classList.add('chatting'); if (narrow()) $('side').classList.add('shut'); chatShow(id);
+  if (!chat) return;
+  if (id === CG.ARRANGE_CHAT && !reorg) return reorgStart(type);
+  if (reorg && id && id !== CG.ARRANGE_CHAT) setView('default');   // another chat: the preview is left
+  if (reorg) id = CG.ARRANGE_CHAT;
+  chatOpen = true; $('chat').hidden = false; stage.classList.add('chatting'); if (narrow()) $('side').classList.add('shut'); chatShow(id);
   if (type && matchMedia('(pointer:fine)').matches) (chatItem(id) ? chatIn : $('chatClose')).focus({ preventScroll: true });
 }
-function chatClose() { chatOpen = false; $('chat').hidden = true; stage.classList.remove('chatting'); chatBar(); }
+function chatHide() { chatOpen = false; $('chat').hidden = true; stage.classList.remove('chatting'); chatBar(); }
+function chatClose() { chatHide(); if (reorg) setView('default'); }
 function chatSide() {                      // after side(): follow the selection, and offer the chat in the form
-  $('side').querySelector('.chatrow')?.remove(); if (!chat) return; const x = chatItem(sel), h = $('side').querySelector('h2');
+  $('side').querySelector('.chatrow')?.remove(); if (!chat || reorg) return; const x = chatItem(sel), h = $('side').querySelector('h2');
   if (x && h && (/^(Function|Type)$/.test(h.textContent) || x.kind === 'class' && h.textContent === boxTitle(x))) (h.nextElementSibling?.matches('.sub') ? h.nextElementSibling : h).after(el('div', { class: 'acts chatrow' }, btn('Agent Chat', () => chatStart(x.id))));
   if (sel !== chatSel) { chatSel = sel; if (chatOpen && x) { chatShow(x.id); if (narrow()) $('side').classList.add('shut'); } }
 }
 async function chatSend() {
-  const id = chatNode, text = chatIn.value; if (!text.trim() || chatSending) return; chatSending = true; $('chatSend').disabled = true;
+  const id = chatNode, text = chatIn.value, on = reorg && id === CG.ARRANGE_CHAT ? CG.aboutLine([draft.graph, g], [...about]) : ''; if (!text.trim() || chatSending) return; chatSending = true; $('chatSend').disabled = true;
   try {                                    // the server has to know the node, so save first, waiting out a save already under way
     for (let i = 0; busy && i < 100; i++) await new Promise(r => setTimeout(r, 50));
     if (!await settle() || busy) throw new Error('your last change isn’t saved yet');
-    const r = await post('/chat/send', { node: id, text }); if (!r.ok) throw new Error(r.body.error);
+    const r = await post('/chat/send', { node: id, text: on ? `${text}\n\n${on}` : text }); if (!r.ok) throw new Error(r.body.error); if (on) reorgPick(null);
     if (drafts.get(id) === text) drafts.delete(id); if (chatNode === id && chatIn.value === text) chatIn.value = ''; chatList.scrollTop = chatList.scrollHeight;
   } catch (e) { toast(`Not sent: ${e instanceof TypeError ? 'the editor can’t be reached' : e.message}`); }
   chatSending = false; $('chatSend').disabled = false;
@@ -945,6 +965,49 @@ $('chatForm').onsubmit = e => { e.preventDefault(); chatSend(); };
 $('chat').addEventListener('keydown', e => { if (e.key !== 'Escape' || e.isComposing) return; e.preventDefault(); e.stopPropagation(); $('chatClose').click(); });
 document.addEventListener('visibilitychange', () => { if (chatOpen) chatRender(); });
 document.addEventListener('close', () => { if (chatOpen) chatRender(); }, true);   // a dialog was in the way
+
+// ---------- agent reorganization ----------
+// The canvas shows the draft arrangement, read-only; the chat beside it refines it round by round.
+function reorgStart(type = true) {
+  if (!chat) return; if ($('fn').open) $('fn').close(); cmpWith = 'proposals'; planOpen = false; only(null); rounds = 0;
+  setView('compare', true, true); chatStart(CG.ARRANGE_CHAT, type); fit();
+}
+function roundNote(m) {                    // one answer that changed the draft: its number, where it stands and what it did
+  const waiting = g.proposals.some(p => p.id === m.proposal), lines = waiting ? CG.roundLines(g, m.proposal) : [];
+  const stands = waiting ? 'In the draft' : { accepted: 'Accepted', rejected: 'Rejected', applied: 'Applied' }[m.outcome] || 'No longer waiting';
+  return el('div', { class: 'round' }, el('small', { class: 'outcome ' + (waiting ? '' : m.outcome), textContent: `Round ${CG.roundOf(chat.messages, m)}: ${stands}` }),
+    lines.length ? el('details', {}, el('summary', { textContent: 'What changed' }), el('ul', {}, lines.map(t => el('li', { textContent: t })))) : null);
+}
+function reorgPick(id, add) {              // what the next message is about
+  if (!id) about.clear(); else if (add) about.delete(id) || about.add(id); else about = new Set([id]);
+  for (const d of [...onBoxes.values(), ...onCards.values()]) d.classList.toggle('sel', isSel(d.dataset.id || d.dataset.box));
+  drawWires(); reorgBar();
+}
+function reorgBar() {                      // the toolbar button, the bar over the messages and the “About” chip
+  $('stage').classList.toggle('reorg', reorg);
+  const b = $('reorgBtn'), waiting = g.proposals.filter(CG.isArrangement).length, s = n => n === 1 ? '' : 's';
+  if (b) { b.replaceChildren('Agent Reorganization', ...(waiting ? [el('span', { class: 'count', textContent: waiting, 'aria-hidden': 'true' })] : [])); b.setAttribute('aria-pressed', String(reorg)); b.setAttribute('aria-label', waiting ? `Agent Reorganization, ${waiting} round${s(waiting)} waiting` : 'Agent Reorganization'); }
+  const on = reorg && !!draft, n = on ? draft.proposals.length : 0, broken = on ? draft.errors.length : 0;
+  $('reorg').hidden = !on; const named = on && about.size ? CG.aboutLine([draft.graph, g], [...about]) : ''; $('reorgAbout').hidden = !named; $('reorgAbout').firstElementChild.textContent = named.replace(/ \(id [^)]*\)/g, '');
+  if (!on) return;
+  const sum = (n ? `${n} round${s(n)} waiting: ${CG.draftSummary(g, draft)}.` : 'No draft yet. This is the view as it is.') + (broken ? ` ${broken} round${s(broken)} can’t be applied now.` : '');
+  if ($('reorgSum').textContent !== sum) $('reorgSum').textContent = sum;   // said aloud only when it changes
+  $('reorgBeforeBtn').setAttribute('aria-pressed', String(reorgBefore)); $('reorgDraftBtn').setAttribute('aria-pressed', String(!reorgBefore));
+  for (const id of ['reorgBeforeBtn', 'reorgDraftBtn', 'reorgAccept']) $(id).disabled = !n;
+  for (const id of ['reorgUndo', 'reorgDiscard']) $(id).disabled = !n && !broken;
+}
+function reorgFocus() { if ($('chat').contains(document.activeElement) && !document.activeElement.disabled) return; (matchMedia('(pointer:fine)').matches ? chatIn : $('chatClose')).focus({ preventScroll: true }); }
+function reorgAccept() {                   // every round at once, as one step of Undo
+  const { graph, ids } = CG.acceptDraft(g); if (!ids.length) return; g = graph; reorgBefore = false; commit(); reprops(); ids.forEach(id => chatOutcome(id, 'accepted')); toast('Layout accepted. Undo takes it back'); reorgFocus();
+}
+function reorgUndo() { const last = g.proposals.filter(CG.isArrangement).at(-1); if (!last) return; reject(last.id); reorgFocus(); }
+function reorgDiscard() {
+  const ids = g.proposals.filter(CG.isArrangement).map(p => p.id); if (!ids.length) return;
+  g.proposals = g.proposals.filter(p => !ids.includes(p.id)); commit(); reprops(); ids.forEach(id => chatOutcome(id, 'rejected')); toast('Draft discarded. Undo brings it back'); reorgFocus();
+}
+$('reorgAccept').onclick = reorgAccept; $('reorgUndo').onclick = reorgUndo; $('reorgDiscard').onclick = reorgDiscard;
+$('reorgBeforeBtn').onclick = () => { reorgBefore = true; draw(); }; $('reorgDraftBtn').onclick = () => { reorgBefore = false; draw(); };
+$('reorgAbout').lastElementChild.onclick = () => { reorgPick(null); chatIn.focus(); };
 
 // ---------- rebuild ----------
 // The person plans a rebuild: the graph as it was is kept, every connection that changed is drawn faded next to the
@@ -1094,6 +1157,7 @@ function planBar() {
 }
 async function planClick() {
   if (!plan && !await planStart()) return;
+  if (reorg) setView('default');
   if (narrow() && chatOpen) chatClose();
   planOpen = true; hits = new Set(); setTool('select'); select(null, 'force');
 }

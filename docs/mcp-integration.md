@@ -129,6 +129,10 @@ After updating CodeGraph, restart running editors (`codegraph`) and agent sessio
 
 7. Accept and adjust the proposals, then press **Submit to agent**. See [Rebuilds](#rebuilds).
 
+### Refine it by chat
+
+The editor has an **Agent Reorganization** button for doing this round by round; see [the guide](guide.md#agent-reorganization). Your agent gets each message about the Default view through `wait_for_chat` (or `codegraph listen`), with the draft as it stands, and answers with `reply_in_chat`. There only `arrange` ops are accepted, and they are always proposed, also with `--apply`.
+
 ### Large projects
 
 With hundreds or thousands of functions, `get_layout` answers with a summary: the groups with counts, what is in no group by file or folder, and the strongest connections. Grouping then starts from files and folders:

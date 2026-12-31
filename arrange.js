@@ -611,7 +611,48 @@
 
   const findBox = (g, ref) => resolve(index(g), ref, holdsGroups, 'group or module');
 
+  // ---------- the draft of an agent reorganization ----------
+  // The draft is every waiting proposal that only arranges, applied in order, whoever made it. Design edits are left out.
+  const ARRANGE_CHAT = ':arrange';
+  const isArrangement = p => list(p.ops).length > 0 && p.ops.every(o => o?.op === 'arrange');
+  function arrangeDraft(g) {
+    let graph = g;
+    const proposals = [], errors = [];
+    for (const p of g.proposals.filter(isArrangement)) {
+      try { graph = CG.apply(graph, p.ops); proposals.push(p); }
+      catch (e) { errors.push({ id: p.id, message: e.message }); }
+    }
+    return { proposals, graph, errors };
+  }
+  // The graph with the whole draft accepted. Other proposals go on waiting.
+  function acceptDraft(g) {
+    const { proposals, graph } = arrangeDraft(g), ids = proposals.map(p => p.id);
+    return { ids, graph: { ...graph, proposals: g.proposals.filter(p => !ids.includes(p.id)) } };
+  }
+  function draftSummary(g, draft) {
+    const groups = draft.graph.boxes.filter(isGroup).length;
+    const [moved] = CG.compareNotes({ base: g, to: draft.graph, union: g, marks: new Map() });
+    return `${groups} group${groups === 1 ? '' : 's'}, ${moved ? moved.slice(0, -1) : 'nothing changes place'}`;
+  }
+  // what a chat message is about, as the agent reads it; the graphs are searched in turn
+  function aboutLine(graphs, ids) {
+    const found = ids.map(id => graphs.map(g => CG.byId(g, id)).find(Boolean)).filter(Boolean);
+    return found.length ? 'About: ' + found.map(i => `${kindName(i)} “${i.name}” (id ${i.id})`).join('; ') : '';
+  }
+  // rounds are numbered by the agent's answers that changed something
+  const roundOf = (messages, m) => messages.filter(x => x.node === ARRANGE_CHAT && x.from === 'agent' && x.proposal).findIndex(x => x.id === m.id) + 1;
+  // what one waiting round does, on top of the rounds before it
+  function roundLines(g, id) {
+    let graph = g;
+    for (const p of g.proposals.filter(isArrangement)) {
+      if (p.id === id) return p.ops.flatMap(o => arrangeLines(graph, o));
+      try { graph = CG.apply(graph, p.ops); } catch { /* it takes no part in the draft */ }
+    }
+    return [];
+  }
+
   CG.OPS.arrange = arrange;
+  Object.assign(CG, { ARRANGE_CHAT, isArrangement, arrangeDraft, acceptDraft, draftSummary, aboutLine, roundOf, roundLines });
   Object.assign(CG, { arrangeLines, layoutOf, findBox, fileIn, tidyPath, underPath });
 })(typeof module !== 'undefined' ? require('./views.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');
