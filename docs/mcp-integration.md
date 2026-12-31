@@ -73,7 +73,7 @@ When you run `codegraph`, it also starts MCP at `http://localhost:4177/mcp`. Cli
 
 | Tool | Description |
 |---|---|
-| `get_overview` | Lists all files, functions with signatures, types, and data-flow wiring, with their tags. Start here. |
+| `get_overview` | Lists all files, functions with signatures, types, and data-flow wiring, with their tags. Start here. A large graph is summarised by file or folder with counts and function names; `file` (a file or folder) gives the signatures. |
 | `get_function` | Full detail for one function: description, all methods, outline, calls, callers, arrows, file. |
 | `get_layout` | How the Default view is arranged: modules, groups and classes with their contents, what is in no group, how the groups connect, and a guide to arranging it. A large graph is summarised; `inside` (a group or module) or `file` (a file or folder) lists members with ids. |
 | `get_problems` | Problems in the graph and structural review findings. |
@@ -117,7 +117,7 @@ After updating CodeGraph, restart running editors (`codegraph`) and agent sessio
 
    > Group this project by stage of the pipeline. Tell me what principle you used.
 
-3. The agent reads `get_layout` and sends one `arrange` proposal. In the editor, press **proposals**, then **Show on the canvas** to look at it. **Accept** it, or reject it and say what to change. Further requests, such as "move the parsers into Loading", work the same way.
+3. The agent reads `get_layout` and sends one `arrange` proposal. In the editor, press **proposals**, then **Show on the canvas** to look at it. **Accept** it, or reject it and say what to change. Further requests, such as "move the parsers into Loading", work the same way. New groups, and others that have to be placed, sit in the order the agent lists them, left to right then down. On a graph of more than 60 functions, a proposal that also edits the design is drawn with only what changed, so send the arrangement on its own.
 4. When the picture is right, talk about the refactor:
 
    > Compare the groups with the files. Where do they disagree? I want each group to live in its own file.

@@ -129,14 +129,25 @@
       const E = CG.unitEdges(g), used = new Set(g.edges.flatMap(e => [e.from.node, e.to.node])), ns = g.nodes.filter(n => used.has(n.id)), cb = new Map(ns.map(n => [n.id, fnCard(g, n, 0, 0, n.methods, '', o)])), pos = layers(ns.map(n => n.id), g.edges.map(e => [e.from.node, e.to.node]), id => cb.get(id), 130, 40); cb.forEach((c, id) => Object.assign(c, pos.get(id))); const boxes = arrange(g, 'flow', [...cb.values()], o); return { boxes, tab: 'flow', cards: [...cb.values()], wires: wiresFor(g, id => cb.get(id)).filter(w => w.kind === 'data') };
     },
     compare(g, o) {
-      const U = o.union || g, K = o.marks; if (K && U.nodes.length > 60) {      // large graph: only what changed, plus its neighbours
+      const U = o.union || g, K = o.marks; if (changedOnly(U, K)) {      // large graph: only what changed, plus its neighbours
         const main = U.nodes.filter(n => K.has(n.id)), M = new Set(main.map(n => n.id)), E = [...callPairs(U).map(c => [c.from.id, c.to.id]), ...U.edges.map(e => [e.from.node, e.to.node])].filter(([a, b]) => M.has(a) || M.has(b)), near = [...new Set(E.flat())].filter(i => !M.has(i)), cb = new Map([...main.map(n => [n.id, fnCard(U, n, 0, 0)]), ...near.map(i => [i, mini(U, nodeOf(U, i))])]), pos = layers([...cb.keys()], E, i => cb.get(i)); cb.forEach((c, i) => Object.assign(c, pos.get(i))); const y = Math.max(0, ...[...cb.values()].map(c => c.y + c.h)) + 40, ty = U.types.filter(t => K.has(t.id)).map(t => typeCard(U, t, 0, 0)); pack(ty, 1100, 20); ty.forEach(t => { t.y += main.length ? y : 0; });
         return { boxes: [], cards: [...cb.values(), ...ty], wires: wiresFor(U, i => cb.get(i)).filter(w => w.ends.some(i => M.has(i))) };
       }
-      const s = V.default(U); s.edit = false; s.boxes.forEach(b => { b.edit = false; }); return s; }
+      const s = V.default(U); s.edit = false; s.boxes.forEach(b => { b.edit = false; if (K?.has(b.id)) b.mark = K.get(b.id); }); return s; }
   };
 
   // ---------- compare ----------
+  // A large graph is cut down to what changed, unless only boxes did: then there'd be nothing to show.
+  const changedOnly = (U, K) => !!K && U.nodes.length > 60 && [U.nodes, U.types, U.edges].some(l => l.some(i => K.has(i.id)));
+  // What the lists of added, changed and removed don't say: things only changing place.
+  function compareNotes({ base, to, union, marks }) {
+    const was = new Map([...base.nodes, ...base.types].map(i => [i.id, i])), moved = l => l.filter(i => { const o = was.get(i.id); return o && (o.x !== i.x || o.y !== i.y); }).length;
+    const counts = [[moved(to.nodes), 'function'], [moved(to.types), 'type']].filter(([n]) => n);
+    if (!counts.length) return [];
+    const one = counts.length === 1 && counts[0][0] === 1, out = [`${counts.map(([n, w]) => `${n} ${w}${n > 1 ? 's' : ''}`).join(' and ')} change${one ? 's' : ''} place.`];
+    if (changedOnly(union, marks)) out.push('The drawing shows only what changed, so not the new arrangement. It is seen best by reviewing it on its own, with the design edits accepted or rejected first.');
+    return out;
+  }
   const strip = i => { const { x, y, w, h, parent, z, color, opacity, tags, ...r } = clone(i); if (r.methods) r.methods.forEach(m => { delete m.status; m.inputs.concat(m.outputs).forEach(p => delete p.id); CG.steps(m.outline, s => delete s.id); }); return r; };
   function diff(a, b) {                    // from a to b
     const D = [], say = (id, mark, kind, name, what) => D.push({ id, mark, kind, name, what }), cmp = (x, y, kind, label) => { const A = new Map(x.map(i => [i.id, i])), B = new Map(y.map(i => [i.id, i])); for (const [id, i] of A) if (!B.has(id)) say(id, 'removed', kind, label(a, i), []); for (const [id, i] of B) { const o = A.get(id); if (!o) { say(id, 'added', kind, label(b, i), []); continue; } const p = strip(o), q = strip(i), w = []; for (const k of Object.keys(q)) if (k !== 'methods' && JSON.stringify(p[k]) !== JSON.stringify(q[k])) w.push(k === 'name' ? `renamed from ${p.name}` : k); if (q.methods) { const pm = new Map(p.methods.map(m => [m.id, m])); q.methods.forEach(m => { const z = pm.get(m.id); if (!z) return w.push('new method'); for (const k of Object.keys(m)) if (JSON.stringify(z[k]) !== JSON.stringify(m[k])) w.push(k); }); if (p.methods.some(m => !q.methods.some(z => z.id === m.id))) w.push('method removed'); } if (w.length) say(id, 'changed', kind, label(b, i), [...new Set(w)]); } };
@@ -493,6 +504,6 @@
     return best;
   }
 
-  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, filterFiles, filterTree, isHidden, setShown, onlyShown, onlyValue, statusOf, filterSections, filterCount, showKeys, filterScene, toReveal, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, plan, layers, packRows: pack, closeGaps });
+  Object.assign(CG, { crowded, shownWires, dropAt, rightPress, menuFor, freeSpot, keepInside, inRect, shiftItems, dropItems, dropTargets, groupItems, ungroup, resetTab, within, moveSet, groupMembers, tally, removal, groupRect, filterFiles, filterTree, isHidden, setShown, onlyShown, onlyValue, statusOf, filterSections, filterCount, showKeys, filterScene, toReveal, curvePts, curveBox, curveDist, scene: (g, view, o = {}) => (V[view] || V.default)(g, o), diff, compareNotes, plan, layers, packRows: pack, closeGaps });
 })(typeof module !== 'undefined' ? require('./gen.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

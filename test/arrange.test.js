@@ -215,6 +215,61 @@ test('a thousand functions are arranged quickly', () => {
   noOverlaps(h);
 });
 
+// ---------- order ----------
+test('groups sit in the order listed, however the wires run between them', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  const nodes = ids.map((id, i) => fn(id, i * 400, 0));
+  // against the listed order, and round in a circle
+  const edges = [edge('e', 'd'), edge('d', 'c'), edge('c', 'b'), edge('b', 'a'), edge('a', 'e'), edge('g', 'f')];
+  const g = make({ nodes, edges });
+  const reading = (h, names) => names.map(n => h.boxes.find(b => b.name === n)).sort((a, b) => a.y - b.y || a.x - b.x).map(b => b.name);
+  const names = ['1. load', '2. clean', '3. fit', '4. plot', '5. save'];
+  const flatly = CG.apply(g, [{ op: 'arrange', groups: names.map((name, i) => ({ name, members: [ids[i]] })) }]);
+  assert.deepEqual(reading(flatly, names), names);
+  // loose cards in the same container come after the boxes
+  const all = CG.apply(g, [{ op: 'arrange', move_rest: true, groups: names.map((name, i) => ({ name, members: [ids[i]] })) }]);
+  assert.deepEqual(reading(all, names), names);
+  const bottom = Math.max(...all.boxes.map(b => b.y + b.h));
+  assert.ok(all.nodes.filter(n => n.id === 'f' || n.id === 'g').every(n => n.y >= bottom));
+
+  const inner = ['z', 'y', 'x', 'w'];
+  const nested = CG.apply(g, [{ op: 'arrange', groups: [{ name: 'Outer' }, ...inner.map((name, i) => ({ name, inside: 'Outer', members: [ids[i]] }))] }]);
+  assert.deepEqual(reading(nested, inner), inner);
+});
+
+// ---------- the compare view ----------
+function compared(ops) {
+  const nodes = Array.from({ length: 80 }, (_, i) => fn('f' + i, (i % 10) * 340, Math.floor(i / 10) * 240));
+  const g = make({ nodes, boxes: [box('Old', 0, 3000, 400, 300)], types: [{ id: 't1', name: 'Data', x: 0, y: 2500 }] }), to = CG.apply(g, ops);
+  const cmp = { ...CG.diff(g, to), base: g, to };
+  return { cmp, scene: CG.scene(to, 'compare', { union: cmp.union, marks: cmp.marks }) };
+}
+
+test('an arrangement of a large graph is drawn whole in the compare view', () => {
+  const made = compared([{ op: 'arrange', groups: [{ name: 'New', members: ['f1', 'f2', 'Data'] }] }]);
+  assert.equal(made.scene.cards.length, 81);
+  assert.deepEqual(made.scene.boxes.map(b => [b.title, b.mark]).sort(), [['New', 'added'], ['Old', undefined]]);
+  assert.equal(made.cmp.marks.get(made.cmp.to.boxes.find(b => b.name === 'New').id), 'added');
+  assert.deepEqual(CG.compareNotes(made.cmp), ['2 functions and 1 type change place.']);
+
+  const into = compared([{ op: 'arrange', groups: [{ name: 'Old', members: ['f1'] }] }]);
+  assert.equal(into.scene.cards.length, 81);
+  assert.deepEqual(into.cmp.list.filter(d => d.kind !== 'box'), []);
+  assert.deepEqual(CG.compareNotes(into.cmp), ['1 function changes place.']);
+
+  const gone = compared([{ op: 'arrange', remove_groups: ['Old'] }]);
+  assert.equal(gone.scene.cards.length, 81);
+  assert.deepEqual(CG.compareNotes(gone.cmp), []);
+});
+
+test('with design edits as well, only what changed is drawn, and the panel says so', () => {
+  const mixed = compared([{ op: 'update_function', function: 'f5', description: 'Other.' }, { op: 'arrange', groups: [{ name: 'New', members: ['f1'] }] }]);
+  assert.deepEqual(mixed.scene.cards.map(c => c.id), ['f5']);
+  const notes = CG.compareNotes(mixed.cmp);
+  assert.equal(notes[0], '1 function changes place.');
+  assert.match(notes[1], /only what changed.*on its own/);
+});
+
 // ---------- files ----------
 const inFile = (id, file, x, y, more = {}) => fn(id, x, y, { file, ...more });
 const filedGraph = () => make({

@@ -27,6 +27,7 @@ const ARRANGE_GUIDE = `## How to arrange
 - Group by what the code does (a job, a stage, a concept), not by copying the file list. Read get_overview, and get_function where a name doesn’t tell.
 - Large project: start from folders and files with \`files\` (it takes what is in no group there), nest a group per subject, then move single functions with \`members\`. Use get_overview with \`file\` for one file at a time, and get_layout with \`inside\` or \`file\` for ids.
 - Aim for 3 to 9 top-level groups with about 3 to 12 things each; nest when larger. Name groups in the project’s own words, with one line saying what belongs there.
+- Groups sit in the order listed, left to right then down, so list them in the order the work runs.
 - Keep things that call or feed each other together: compare the inside and between counts before and after. Put a type with the functions that make or use it most. Give shared helpers a group of their own.
 - Leave the groups the person made as they are unless they ask. Don’t leave stragglers without saying so. Use move_rest only when reorganising the whole view, such as the first grouping of a freshly read project.
 - Colour by meaning, or not at all.
@@ -126,7 +127,7 @@ const EDITS = {
       inside: str('Group or module to nest this group in'),
       members: { ...strs, description: 'Ids or names of functions, Class.method, types, classes, modules or groups to move in. What is already there stays' },
       files: { ...strs, description: 'Files or folders, such as analysis/ or analysis/fit' + CG.lang(LANGS[0]).ext + '. Takes every function, type and class there that is in no group and not named elsewhere. The longest path wins. Paths are relative as for `file`' }
-    })), description: 'Groups to make or change' },
+    })), description: 'Groups to make or change. They sit in the order listed, left to right then down, so list them in the order the work runs' },
     remove_groups: { ...strs, description: 'Groups to dissolve. What they held stays where it is' },
     ungroup: { ...strs, description: 'Things to take out of their groups' },
     move_rest: { type: 'boolean', description: 'Also lay out what isn’t mentioned. Only when reorganising the whole view' }
@@ -152,7 +153,7 @@ function toolDefs({ apply = false, pinned = false } = {}) {
   };
 
   return [
-    reader('get_overview', 'List files, functions with signatures, types and flows. Start here.', { file: { ...FILE, description: 'Only this file. ' + FILE.description } }),
+    reader('get_overview', 'List files, functions with signatures, types and flows. Start here. A large graph is summarised: call again with file for signatures.', { file: { ...FILE, description: 'Only this file or folder. ' + FILE.description } }),
     reader('get_function', 'Full detail of one function: description, methods, outline, calls, callers, arrows and file.', { function: F }, ['function']),
     reader('get_layout', 'How the Default view is arranged: modules, groups and classes with what is in them, what is in no group, and how the groups connect. Then how to arrange it. Call when the person asks to organise, group or rearrange the view, before arrange. A large graph is summarised: then ask with inside or file.', { inside: str('Only the members of this group or module (id or name), with ids'), file: { ...FILE, description: 'Only what is in this file or folder, with ids. ' + FILE.description } }),
     reader('get_problems', 'Problems in the graph, and structural review findings.'),
@@ -277,16 +278,77 @@ function findFunction(g, ref) {
 }
 
 const tagNote = i => i.tags?.length ? ` [tags: ${i.tags.join(', ')}]` : '';
-function overview(g, file) {
-  const byFile = {};
+const typeLine = t => `${t.name} (${t.kind}${t.super ? ' <: ' + t.super : ''}): ${t.kind === 'enum' ? t.values.join(', ') : t.kind === 'alias' ? t.target : ports(t.fields.map(f => ({ ...f, star: '' })))}${tagNote(t)}`;
+
+// every method with its signature, under its file, then the types; `wanted` picks the files
+function listing(g, wanted, typesFor = () => g.types, classes = g.boxes.filter(b => b.kind === 'class')) {
+  const byFile = {}, listed = [];
   for (const { n, m } of CG.units(g)) {
+    const file = CG.fileOf(g, n, m);
+    if (!wanted(file)) continue;
+    listed.push(m);
     const about = (n.description ? ' - ' + n.description.split('\n')[0].slice(0, 140) : '') + tagNote(n);
-    (byFile[CG.fileOf(g, n, m)] ||= []).push(`${sig(g, n, m)} [${n.id}] ${m.status || 'not started'}${about}`);
+    (byFile[file] ||= []).push(`${sig(g, n, m)} [${n.id}] ${m.status || 'not started'}${about}`);
   }
-  const types = g.types.map(t => `${t.name} (${t.kind}${t.super ? ' <: ' + t.super : ''}): ${t.kind === 'enum' ? t.values.join(', ') : t.kind === 'alias' ? t.target : ports(t.fields.map(f => ({ ...f, star: '' })))}${tagNote(t)}`);
-  const classes = g.boxes.filter(b => b.kind === 'class' && b.tags?.length).map(b => b.name + tagNote(b));
-  const files = Object.entries(byFile).filter(([f]) => !file || f === file).map(([f, l]) => `## ${f}\n${l.join('\n')}`);
-  return `${g.name}: ${g.description}\n\n${files.join('\n\n')}\n\n## Types\n${types.join('\n')}${classes.length ? `\n\n## Tagged classes\n${classes.join('\n')}` : ''}`;
+  const types = typesFor(listed).map(typeLine);
+  const tagged = classes.filter(b => b.tags?.length).map(b => b.name + tagNote(b));
+  const files = Object.entries(byFile).map(([f, l]) => `## ${f}\n${l.join('\n')}`);
+  return `${g.name}: ${g.description}\n\n${files.join('\n\n')}\n\n## Types\n${types.join('\n')}${tagged.length ? `\n\n## Tagged classes\n${tagged.join('\n')}` : ''}`;
+}
+
+// Past this, the listing of a whole graph is more than a client takes.
+const LARGE = 60000, SUMMARY = 24000;
+
+function overview(g, path) {
+  const inPath = file => path === undefined || CG.underPath(file, path);
+  const all = listing(g, () => true);
+  if (all.length <= LARGE) return path === undefined ? all : listing(g, inPath);
+  return path === undefined ? overviewSummary(g) : overviewPart(g, path);
+}
+
+// One file or folder of a large graph: only the types that live there or are named in what is listed.
+function overviewPart(g, path) {
+  const here = i => CG.underPath(CG.fileIn(g, i), path);
+  const named = methods => {
+    const used = new Set();
+    for (const p of methods.flatMap(m => [...m.inputs, ...m.outputs])) { const t = CG.tryType(p.type); if (t) CG.names(t, used); }
+    return g.types.filter(t => here(t) || used.has(t.name));
+  };
+  const text = listing(g, file => CG.underPath(file, path), named, g.boxes.filter(b => b.kind === 'class' && here(b)));
+  if (text.length <= LARGE) return text;
+  return upTo(text.split('\n'), LARGE, n => `Cut here: ${n} more lines. Call get_overview with a narrower file (a folder inside this one, or a single file), or get_function for one function.`);
+}
+
+// What is where in a large graph: counts for each file or folder, and as many function names as fit.
+function overviewSummary(g) {
+  const classOf = n => CG.classOf(g, n);
+  const functions = g.nodes.map(n => ({ file: CG.fileOf(g, n, n.methods[0]), name: (classOf(n) ? classOf(n).name + '.' : '') + n.name, done: n.methods.every(m => m.status) }));
+  const types = [...g.types, ...g.boxes.filter(b => b.kind === 'class')].map(t => CG.fileIn(g, t));
+  const key = fileKeys([...functions.map(f => f.file), ...types], 150);
+  const places = new Map();
+  const at = file => {
+    const k = key(file);
+    if (!places.has(k)) places.set(k, { names: [], done: 0, types: 0 });
+    return places.get(k);
+  };
+  for (const f of functions) { const p = at(f.file); p.names.push(f.name); if (f.done) p.done++; }
+  for (const file of types) at(file).types++;
+
+  const folders = [...places.keys()].some(k => k.endsWith('/'));
+  const head = `${g.name}: ${short(g.description, 1500)}\n\nA large graph, so this is a summary: ${count(functions.length, 'function')}, ${count(types.length, 'type')}. Call get_overview again with file (a file or folder) for signatures and ids.${folders ? ' Each is counted once, in the deepest folder listed; file on a folder takes all under it.' : ''}`;
+  const rows = [...places].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, p]) => ({ title: `## ${k}: ${count(p.names.length, 'function')} (${p.done} implemented), ${count(p.types, 'type')}`, names: p.names, shown: 0 }));
+
+  // The room left for names is shared: short lists first, so what they leave goes to the long ones.
+  let room = SUMMARY - head.length - rows.reduce((a, r) => a + r.title.length + 30, 0);
+  const length = r => r.names.join(', ').length;
+  [...rows].sort((a, b) => length(a) - length(b)).forEach((r, i) => {
+    const share = Math.max(0, Math.floor(room / (rows.length - i)));
+    let used = 0;
+    while (r.shown < r.names.length && used + r.names[r.shown].length + 2 <= share) used += r.names[r.shown++].length + 2;
+    room -= used;
+  });
+  const lines = rows.map(r => r.shown ? `${r.title}\n${some(r.names, r.shown)}` : r.title);
+  return `${head}\n\n${upTo(lines, SUMMARY - head.length, n => `and ${n} more places`)}`;
 }
 
 function functionDetail(g, ref) {
@@ -367,13 +429,13 @@ function boxSummary(g, kids, room) {
 }
 
 // How to name the places of loose things: files, or folders when there are too many files.
-function fileKeys(files) {
-  if (new Set(files).size <= 80) return f => f;
+function fileKeys(files, most = 80) {
+  if (new Set(files).size <= most) return f => f;
   let key, depth = Math.max(...files.map(f => f.split('/').length));
   do {
     const d = --depth;
     key = f => { const parts = f.split('/'); return parts.length > 1 ? parts.slice(0, Math.min(d, parts.length - 1)).join('/') + '/' : f; };
-  } while (depth > 1 && new Set(files.map(key)).size > 80);
+  } while (depth > 1 && new Set(files.map(key)).size > most);
   return key;
 }
 
@@ -585,7 +647,7 @@ function callTool(state, name, args = {}) {
   }
   if (name === 'get_overview') {
     const { file } = clean(args, []);
-    return covers(state, store) + overview(g, file && fileTag(store.root, g, file, g.language));
+    return covers(state, store) + overview(g, file === undefined ? undefined : pathTag(store.root, g, file));
   }
   if (name === 'get_function') return functionDetail(g, clean(args, ['function']).function);
   if (name === 'get_problems') return problems(g);

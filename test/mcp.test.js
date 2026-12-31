@@ -183,6 +183,40 @@ test('a large graph is summarised, listed in parts, and arranged by file', async
   assert.match(await sized({ inside: 'Seven', file: 'package/part_7/module_1.py' }), /\(in Seven\)/);
 });
 
+test('get_overview lists a small graph whole, and summarises a large one', t => {
+  require('../languages/index.js');
+  const CG = require('../arrange.js'), { callTool, createState } = require('../mcp.js');
+  const project = (dir, count, files) => {
+    run(['init'], { cwd: dir });
+    const nodes = Array.from({ length: count }, (_, i) => ({ id: 'n_' + i, name: 'quite_a_long_function_name_' + i, description: 'Does a thing that takes some words to say.', file: `package/part_${i % files}/module.py`, inputs: [{ id: 'i' + i, name: 'x', type: i === 0 ? 'Used' : 'int' }], status: i % 2 ? 'implemented' : '' }));
+    const types = [{ id: 't_1', name: 'Used', file: 'elsewhere.py' }, { id: 't_2', name: 'Local', file: 'package/part_0/module.py' }, { id: 't_3', name: 'Unrelated', file: 'elsewhere.py' }];
+    write(dir, 'graph.json', JSON.stringify(CG.pack(CG.normalize({ ...CG.normalize(graph(dir)), nodes, types }))));
+    const state = createState({ root: dir });
+    return args => callTool(state, 'get_overview', args);
+  };
+
+  const small = project(tempDir(t), 30, 3), whole = small({});
+  assert.match(whole, /## package\/part_1\/module\.py\nquite_a_long_function_name_1\(x: int\)/);
+  assert.match(whole, /## Types\nUsed[\s\S]*Unrelated/);
+  assert.match(small({ file: 'package/part_0/' }), /part_0\/module\.py[\s\S]*Unrelated/);
+  assert.doesNotMatch(small({ file: 'package/part_0' }), /part_1/);
+
+  for (const [count, files] of [[2000, 40], [3000, 400]]) {
+    const big = project(tempDir(t), count, files), summary = big({});
+    assert.ok(summary.length <= 25000, String(summary.length));
+    assert.match(summary, /so this is a summary[\s\S]*Call get_overview again with file/);
+    assert.match(summary, files > 150 ? new RegExp(`## package/: ${count} functions \\(${count / 2} implemented\\), 1 type`) : /## package\/part_1\/module\.py: 50 functions \(50 implemented\), 0 types\nquite_a_long_function_name_1, .*, and \d+ more/);
+    assert.doesNotMatch(summary, /n_1\b|x: int/);
+
+    const part = big({ file: 'package/part_0' });
+    assert.match(part, /quite_a_long_function_name_0\(x: Used\)/);
+    assert.match(part, /## Types\nUsed[^\n]*\nLocal[^\n]*$/);
+    const folder = big({ file: 'package' });
+    assert.ok(folder.length <= 60300, String(folder.length));
+    assert.match(folder, /Cut here: \d+ more lines\. Call get_overview with a narrower file/);
+  }
+});
+
 test('arrange applies at once with --apply', async t => {
   const dir = tempDir(t);
   run(['init'], { cwd: dir });

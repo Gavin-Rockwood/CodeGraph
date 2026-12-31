@@ -243,7 +243,8 @@
     const note = id => order.has(id) || order.set(id, order.size);
     for (const e of entries) { note(e.box.id); e.members.forEach(m => note(m.id)); }
     out.forEach(note);
-    return { entries, removed, made, dest, moved, settled, order, moveRest: !!op.move_rest };
+    const turn = new Map(entries.map((e, i) => [e.box.id, i]));
+    return { entries, removed, made, dest, moved, settled, order, turn, moveRest: !!op.move_rest };
   }
 
   function checkCycles(ix, dest) {
@@ -346,10 +347,14 @@
 
   // -> the place of each block, from the cluster's top-left corner
   function cluster(blocks, edges, gap) {
+    // Listed groups keep the order given, as wires between whole groups often run both ways. Other boxes follow them.
+    const boxes = blocks.some(b => b.turn !== undefined) ? blocks.filter(b => b.box).sort((a, b) => (a.turn ?? Number.MAX_SAFE_INTEGER) - (b.turn ?? Number.MAX_SAFE_INTEGER)) : [];
+    blocks = blocks.filter(b => !boxes.includes(b));
     const here = new Set(blocks.map(b => b.id));
     const among = edges.filter(([a, b]) => here.has(a) && here.has(b));
     const linked = new Set(among.flat());
     const sections = [
+      [boxes, l => rows(l, gap)],
       [blocks.filter(b => !b.type && linked.has(b.id)), l => flow(l, among, gap)],
       [blocks.filter(b => !b.type && !linked.has(b.id)), l => rows(l, gap)],
       [blocks.filter(b => b.type), l => rows(l, gap)]
@@ -448,7 +453,7 @@
     toPlace.sort((a, b) => (rank(a) === rank(b) ? a.y - b.y || a.x - b.x : rank(a) - rank(b)));
     const gap = box ? GAP : TOP_GAP;
     const prints = new Map(toPlace.map(i => [i.id, now(i)]));
-    const spots = toPlace.length ? cluster(toPlace.map(i => ({ id: i.id, type: isType(i), w: prints.get(i.id).w, h: prints.get(i.id).h })), edges.get(box ? box.id : null) || [], gap) : new Map();
+    const spots = toPlace.length ? cluster(toPlace.map(i => ({ id: i.id, type: isType(i), box: ix.boxes.has(i.id), turn: p.turn.get(i.id), w: prints.get(i.id).w, h: prints.get(i.id).h })), edges.get(box ? box.id : null) || [], gap) : new Map();
 
     const held = stays.map(now), bound = held.length ? union(held) : null;
     const at = box
