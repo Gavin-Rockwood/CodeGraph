@@ -16,6 +16,7 @@ let sel = null, chosen = new Set(), tool = 'select', view = { x: 30, y: 90, k: .
 let vname = 'default', overlay = store.get('codegraph:overlay') || 'language', lang = CG.langIds()[0], focusId = null, toggled = new Set(), cmpWith = 'proposals', cmp = null, hits = new Set();
 // Agent Reorganization is the Compare drawing of the draft arrangement, with the chat open beside it.
 let reorg = false, reorgBefore = false, draft = null, rounds = 0, about = new Set();
+let drafted = null, fitted = '';           // which draft was last drawn, and where Fit last left the view
 let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g), focusFrom = null;   // focusFrom: the view Focus was opened from, and its pan and zoom
 let foldKey = null, foldMap = new Map(), foldT = -1e9;   // which cards are folded: view state, kept per project in this browser
 let filterKey = null, filterSet = new Set();             // what Default hides, kept the same way
@@ -217,6 +218,7 @@ function marks(o) {                        // the cross-language circle and the 
 function paintWires() {
   const r = devicePixelRatio || 1, k = view.k, W = Math.round(SW * r), H = Math.round(SH * r); if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H); ctx.setTransform(r * k, 0, 0, r * k, r * view.x, r * view.y); ctx.miterLimit = 4;
+  if (overviewing()) return;                 // zoomed out, only the lines between groups are drawn, by overview()
   const flat = k < .3 || moving || !!act?.moved && (act.kind === 'wire' || act.kind === 'move' || act.kind === 'arrange'), x0 = -view.x / k - 16, y0 = -view.y / k - 16, x1 = (SW - view.x) / k + 16, y1 = (SH - view.y) / k + 16;
   const vis = pre.filter(({ box: b }) => b.x1 > x0 && b.x0 < x1 && b.y1 > y0 && b.y0 < y1), rest = vis.filter(o => !o.on), by = new Map();
   for (const o of rest) by.get(o.key)?.push(o) || by.set(o.key, [o]);
@@ -227,7 +229,7 @@ function paintWires() {
 }
 const repaint = () => { frameId ||= requestAnimationFrame(frame); };
 function drawWires() { prepWires(); repaint(); }
-const edgeAt = p => pre.findLast(o => o.id && p.x > o.box.x0 - 9 && p.x < o.box.x1 + 9 && p.y > o.box.y0 - 9 && p.y < o.box.y1 + 9 && CG.curveDist(o.pts, p) <= 9)?.id;
+const edgeAt = p => overviewing() ? undefined : pre.findLast(o => o.id && p.x > o.box.x0 - 9 && p.x < o.box.x1 + 9 && p.y > o.box.y0 - 9 && p.y < o.box.y1 + 9 && CG.curveDist(o.pts, p) <= 9)?.id;
 const retheme = () => { rgb.clear(); if (scene) drawWires(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme); new MutationObserver(retheme).observe(document.documentElement, { attributeFilter: ['data-theme'] });
 new ResizeObserver(() => { SW = $('stage').clientWidth; SH = $('stage').clientHeight; last = null; if (scene) { cancelAnimationFrame(frameId); frame(); } }).observe($('stage'));   // at once, because resizing clears the canvas
@@ -254,7 +256,7 @@ function boxLook(d, b) {                    // a group's own colour and opacity;
   d.classList.toggle('custom', custom); d.classList.toggle('solid', a > 35);   // on a strong background the title gets a backing
   return d;
 }
-const drawBox = b => { const d = el('div', { class: `box ${b.kind}${b.edit ? ' ed' : ''}${b.tab || b.item ? ' drag' : ''}${b.ghost ? ' ghost' : b.mark ? ' ' + b.mark : ''}${isSel(b.id) || isSel(b.item) ? ' sel' : ''}`, style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`, 'data-box': b.id || '', 'data-key': b.key }, el('div', { class: 'tag' }, ['class', 'module', 'group'].includes(b.kind) && el('small', { textContent: nodeLabel(b.kind, b.lang).toLowerCase() }), b.title || 'unnamed'), b.edit && el('div', { class: 'rs', 'data-rs': b.id })); if (b.item) d.dataset.item = b.item; return boxLook(d, b); };
+const drawBox = b => { const d = el('div', { class: `box ${b.kind}${b.edit ? ' ed' : ''}${b.tab || b.item ? ' drag' : ''}${b.ghost ? ' ghost' : b.mark ? ' ' + b.mark : ''}${isSel(b.id) || isSel(b.item) ? ' sel' : ''}`, style: `left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px`, 'data-box': b.id || '', 'data-key': b.key }, el('div', { class: 'tag' }, ['class', 'module', 'group'].includes(b.kind) && el('small', { textContent: nodeLabel(b.kind, b.lang).toLowerCase() }), b.title || 'unnamed'), b.edit && el('div', { class: 'rs', 'data-rs': b.id })); if (b.item) d.dataset.item = b.item; if (reorg) overviewBox(d, b.id); return boxLook(d, b); };
 function mountCard(c) {                    // a card's element; one that can be arranged in this tab carries its item key
   const d = drawCard(c, info.bad, info.two); if (c.item) { d.dataset.item = c.item; if (isSel(c.item)) d.classList.add('sel'); } d.small = lite(); return d;
 }
@@ -293,7 +295,7 @@ function recull() { cullItems(); if (scene.cards.length > 1000) drawHalo(); }
 function frame() {                         // one paint however many events arrived
   frameId = 0; if (!scene) return;
   if (lite() !== shownLite || big() && far()) recull(); else if (pending) cullItems();
-  paintWires(); if (pending) repaint();
+  paintWires(); overview(); if (pending) repaint();
 }
 function stopped() { moving = false; if (!scene) return; if (big()) recull(); repaint(); }   // the view has stopped: dashes come back
 const refOf = p => ({ node: p.dataset.node, port: p.dataset.port, fn: !!p.dataset.fn, calls: p.dataset.calls, out: p.dataset.out === '1' });
@@ -338,18 +340,19 @@ function draw() {
   clearTimeout(drawT); drawT = 0; env = CG.envOf(g); checkLater(); planSync(); if (vname === 'compare') cmp = compareTo(); if (vname === 'default') revealSelected(); scene = mkScene(); pruneChosen(); cards = new Map(scene.cards.map(c => [c.key, c])); multi = CG.languages(g).length > 1; tint = overlayMap(); $('stage').classList.toggle('edit', !!scene.edit); drawHalo(); drawItems(); drawWires(); drawView();
   focusOption(); $('title').textContent = titleText(); $('undo').disabled = !undo.length; $('redo').disabled = !redo.length; $('propBtn').hidden = !g.proposals.length; $('propBtn').textContent = `${g.proposals.length} proposal${g.proposals.length > 1 ? 's' : ''}`;
   const empty = !scene.cards.length && !scene.boxes.length; $('hint').hidden = !empty; $('hint').textContent = !empty ? '' : scene.all && (scene.all.length || g.boxes.length) ? 'The filter hides everything. Choose Show all to bring it back.' : vname === 'default' ? `Pick ${nodeLabel('function', lang)} and tap the canvas to add your first node, or right-click it and choose Add. Pick ${andList([...boxKinds(), 'group'].map(k => nodeLabel(k, LANG(lang).nodes[k]?.tool ? lang : boxLang(k))), ' or ')} and drag to draw a box around nodes.` : vname === 'flow' ? 'No data arrows yet. Connect an output to an input in the default view.' : 'Nothing to show in this view yet.';
-  chatDraw(); planDrawn(); filterBar(); reorgBar();
+  chatDraw(); planDrawn(); filterBar(); reorgBar(); refit();
 }
 function toast(m) { if (m === 'A new proposal arrived' && Date.now() < toast.keep) return; const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3600); }
 function bounds() { flushDraw(); const all = [...scene.boxes, ...scene.cards]; return all.length ? { x0: Math.min(...all.map(i => i.x)), y0: Math.min(...all.map(i => i.y)), x1: Math.max(...all.map(i => i.x + i.w)), y1: Math.max(...all.map(i => i.y + i.h)) } : null; }
-function fit() { const b = bounds(), r = clearArea(); if (!b) { view = { x: 40, y: 80, k: 1 }; return drawView(); } const top = $('tools').offsetHeight + 24, k = Math.max(reorg ? .02 : .06, Math.min(1.1, (r.width - 40) / (b.x1 - b.x0), (r.height - top - 74) / (b.y1 - b.y0))); view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: top + Math.max(0, (r.height - top - 70 - (b.y1 - b.y0) * k) / 2) - b.y0 * k }; drawView(); }
+function fit() { const b = bounds(), r = clearArea(); if (!b) { view = { x: 40, y: 80, k: 1 }; return drawView(); } const top = $('tools').offsetHeight + 24, k = Math.max(reorg ? .004 : .06, Math.min(1.1, (r.width - 40) / (b.x1 - b.x0), (r.height - top - 74) / (b.y1 - b.y0))); view = { k, x: (r.width - (b.x1 - b.x0) * k) / 2 - b.x0 * k, y: top + Math.max(0, (r.height - top - 70 - (b.y1 - b.y0) * k) / 2) - b.y0 * k }; fitted = viewAt(); drawView(); }
+const viewAt = () => `${view.x} ${view.y} ${view.k}`;
 function clearArea() {                     // the stage, less what the reorganization chat covers
   const r = $('stage').getBoundingClientRect(); if (!reorg || !chatOpen) return r; const c = $('chat').getBoundingClientRect();
   return narrow() ? { width: r.width, height: c.top - r.top } : { width: c.left - r.left, height: r.height };
 }
 function home() { fit(); const b = bounds(); if (view.k >= .5 || !b) return; view.k = vname === 'default' && g.nodes.length < 40 ? .72 : Math.max(view.k, .5); view.x = 26 - b.x0 * view.k; view.y = $('tools').offsetHeight + 34 - b.y0 * view.k; drawView(); }
 function center(id) { flushDraw(); const spot = () => { const w = scene.wires.find(w => w.id === id); return scene.cards.find(c => c.id === id) || scene.boxes.find(b => b.id === id) || w && { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2, w: 0, h: 0 }; }; let c = spot(); if (!c && vname === 'default' && uncover(id)) c = spot(); if (!c) return false; const r = $('stage').getBoundingClientRect(); view.k = Math.max(view.k, .7); view.x = r.width / 2 - (c.x + c.w / 2) * view.k; view.y = narrow() ? $('tools').offsetHeight + 50 - c.y * view.k : r.height / 2 - (c.y + Math.min(c.h, 200) / 2) * view.k; drawView(); return true; }
-function zoomAt(k, cx, cy) { k = Math.max(.05, Math.min(2.5, k)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawView(); }
+function zoomAt(k, cx, cy) { k = Math.max(reorg ? .004 : .05, Math.min(2.5, k)); view.x = cx - (cx - view.x) * k / view.k; view.y = cy - (cy - view.y) * k / view.k; view.k = k; drawView(); }
 
 // ---------- views ----------
 const VIEWS = [['default', 'Default'], ['file', 'Files'], ['focus', 'Focus'], ['call', 'Calls'], ['type', 'Types'], ['deps', 'Dependencies'], ['compare', 'Compare'], ['flow', 'Data flow']], OVER = [['none', 'Nothing'], ['language', 'Language'], ['file', 'File'], ['status', 'Build status'], ['review', 'Review']];
@@ -426,7 +429,7 @@ stage.addEventListener('pointerdown', e => {
   else if (item) { act.kind = 'arrange'; act.id = item; act.shift = e.shiftKey; act.many = chosen.has(item); act.keys = act.many ? [...chosen].filter(k => isItem(k) || tabGroup(k)) : [item]; act.before = JSON.stringify(g.views || null); act.dx = act.dy = 0; act.was = new Map(scene.boxes.filter(b => b.tab).map(b => [b.id, { x: b.x, y: b.y, w: b.w, h: b.h }])); }
   else if (node && node.dataset.id && ed) { act.kind = 'move'; act.id = node.dataset.id; const n = CG.byId(g, act.id); dragSet([n], e.shiftKey); } else if (node && scene.files && nodeOf(g, node.dataset.id)) { act.kind = 'refile'; act.id = node.dataset.id; act.key = node.dataset.key; act.el = node; }
   else if (rs) { act.kind = 'size'; act.b = CG.byId(g, rs.dataset.rs); act.id = act.b.id; act.w = act.b.w; act.h = act.b.h; } else if (tag && ed) { act.kind = 'move'; act.id = tag.parentNode.dataset.box; const b = CG.byId(g, act.id); dragSet([b, ...inside(b)], e.shiftKey); }
-  else { act.kind = 'pan'; act.edge = edge; act.box = edge ? null : t.closest('.box')?.dataset.box; act.card = node?.dataset; } if (['pan', 'open', 'fold'].includes(act.kind)) { act.vx = view.x; act.vy = view.y; }
+  else { act.kind = 'pan'; act.edge = edge; act.box = edge ? null : t.closest('.box,.lbl')?.dataset.box; act.card = node?.dataset; } if (['pan', 'open', 'fold'].includes(act.kind)) { act.vx = view.x; act.vy = view.y; }
 });
 function dragSet(items, shift) {             // what a drag of act.id moves: all of the selection, when it is part of one
   act.shift = shift; act.many = chosen.has(act.id); if (act.many) items = CG.moveSet(g, chosen);
@@ -969,7 +972,7 @@ document.addEventListener('close', () => { if (chatOpen) chatRender(); }, true);
 // ---------- agent reorganization ----------
 // The canvas shows the draft arrangement, read-only; the chat beside it refines it round by round.
 function reorgStart(type = true) {
-  if (!chat) return; if ($('fn').open) $('fn').close(); cmpWith = 'proposals'; planOpen = false; only(null); rounds = 0;
+  if (!chat) return; if ($('fn').open) $('fn').close(); cmpWith = 'proposals'; planOpen = false; only(null); rounds = 0; drafted = null;
   setView('compare', true, true); chatStart(CG.ARRANGE_CHAT, type); fit();
 }
 function roundNote(m) {                    // one answer that changed the draft: its number, where it stands and what it did
@@ -1008,6 +1011,52 @@ function reorgDiscard() {
 $('reorgAccept').onclick = reorgAccept; $('reorgUndo').onclick = reorgUndo; $('reorgDiscard').onclick = reorgDiscard;
 $('reorgBeforeBtn').onclick = () => { reorgBefore = true; draw(); }; $('reorgDraftBtn').onclick = () => { reorgBefore = false; draw(); };
 $('reorgAbout').lastElementChild.onclick = () => { reorgPick(null); chatIn.focus(); };
+
+// Zoomed out so far that titles can’t be read, the draft is drawn as a map: filled boxes, names at a fixed size
+// on their own layer, and lines between the top-level groups only.
+const OVERVIEW = 11 / 15;                  // below this a box’s 15px title is under 11px on screen
+const overviewing = () => reorg && view.k < OVERVIEW;
+let mapOf = null, mapped = null;           // what the map needs from the scene, worked out once per scene
+const measure = document.createElement('canvas').getContext('2d'), widths = new Map();
+function textWidth(s, size) {
+  const key = size + s; let w = widths.get(key);
+  if (w === undefined) { measure.font = `700 ${size}px Geist,system-ui,sans-serif`; widths.set(key, w = measure.measureText(s).width); }
+  return w;
+}
+function mapData() {
+  if (mapOf === scene) return mapped; mapOf = scene;
+  const to = cmp.to, boxes = CG.overviewBoxes(to, scene.boxes.filter(b => b.id));
+  const colour = new Map(to.boxes.filter(b => b.color).map(b => [b.id, b.color[0] === '#' ? b.color : `var(--box-${b.color})`]));
+  return mapped = { boxes, at: new Map(boxes.map(b => [b.id, b])), colour, links: CG.layoutOf(to).links };
+}
+function overviewBox(d, id) {              // how a box is filled on the map: its depth and the group’s own colour
+  const m = mapData(), b = m.at.get(id); if (!b) return;
+  d.dataset.depth = Math.min(3, b.depth); if (m.colour.has(id)) d.style.setProperty('--own', m.colour.get(id));
+}
+function overview() {
+  const on = overviewing(), layer = $('over');
+  $('stage').classList.toggle('overview', on); layer.hidden = !on; if (!on) return;
+  const m = mapData(), clear = clearArea(), area = { x0: 4, y0: $('tools').offsetHeight + 14, x1: clear.width - 4, y1: clear.height - 4 };
+  $('boxes').style.setProperty('--px', 1 / view.k + 'px');
+  const labels = CG.chooseLabels(m.boxes, view, area, textWidth), mid = b => ({ x: (b.x + b.w / 2) * view.k + view.x, y: (b.y + b.h / 2) * view.k + view.y });
+  const picked = new Set([...about].map(id => m.at.get(id)?.top).filter(Boolean));
+  const lines = CG.groupLines(m.links, picked).map(l => ({ ...l, p: m.at.has(l.a) && mid(m.at.get(l.a)), q: m.at.has(l.b) && mid(m.at.get(l.b)) })).filter(l => l.p && l.q);
+  $('overLines').replaceChildren(...lines.sort((a, b) => a.hot - b.hot).map(l => S('line', { x1: l.p.x, y1: l.p.y, x2: l.q.x, y2: l.q.y, class: l.hot ? 'hot' : picked.size ? 'dim' : '' }, { strokeWidth: l.width + 'px' })));
+  const taken = [...labels], counts = lines.filter(l => l.hot).reverse().flatMap(l => {
+    const text = String(l.count), at = CG.spotOnLine(l.p, l.q, textWidth(text, 12) + 12, 18, taken);
+    return at ? [el('div', { class: 'num', style: `left:${at.x}px;top:${at.y}px;width:${at.w}px`, textContent: text })] : [];
+  });
+  $('overNames').replaceChildren(...counts, ...labels.map(l => {
+    const d = el('div', { class: `lbl${l.depth ? '' : ' top'}${isSel(l.id) ? ' sel' : ''}`, style: `left:${l.x}px;top:${l.y}px;width:${l.w}px;height:${l.h}px;font-size:${l.size}px;line-height:${l.h - 3}px`, title: l.full, textContent: l.text, 'data-box': l.id });
+    if (m.colour.has(l.id)) d.style.setProperty('--own', m.colour.get(l.id));
+    return d;
+  }));
+}
+// A new round, or Before and Draft, fits again unless the person has moved the view since the last Fit.
+function refit() {
+  const now = reorg && draft ? `${reorgBefore} ${draft.proposals.map(p => p.id)}` : null, was = drafted; drafted = now;
+  if (was !== null && now !== null && was !== now && fitted === viewAt()) fit();
+}
 
 // ---------- rebuild ----------
 // The person plans a rebuild: the graph as it was is kept, every connection that changed is drawn faded next to the

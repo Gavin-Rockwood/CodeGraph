@@ -653,6 +653,78 @@
 
   CG.OPS.arrange = arrange;
   Object.assign(CG, { ARRANGE_CHAT, isArrangement, arrangeDraft, acceptDraft, draftSummary, aboutLine, roundOf, roundLines });
+  // The zoomed-out reorganization drawing: names that can be read, and only the lines between top-level groups.
+  // For each drawn box: how deeply it is nested, its top-level box and how many functions it holds.
+  function overviewBoxes(g, drawn) {
+    const by = new Map(g.boxes.map(b => [b.id, b]));
+    const chain = id => { const out = []; for (let b = by.get(id); b && !out.includes(b); b = by.get(b.parent)) out.push(b); return out; };
+    const count = new Map();
+    for (const n of g.nodes) for (const b of chain(n.parent)) count.set(b.id, (count.get(b.id) || 0) + 1);
+    return drawn.map(b => {
+      const up = chain(b.id);
+      return { id: b.id, name: b.title || 'unnamed', x: b.x, y: b.y, w: b.w, h: b.h, depth: Math.max(0, up.length - 1), top: up.at(-1)?.id || b.id, count: count.get(b.id) || 0 };
+    });
+  }
+  const meets = (a, b, gap) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+  // Which names to write, in screen pixels. `area` is the part of the screen nothing covers, `width` measures text.
+  // Top-level names go first and may stick out of their box; a nested one is written only where it fits inside.
+  function chooseLabels(items, view, area, width) {
+    const out = [], pad = 14, least = 64;
+    const free = r => !out.some(o => meets(r, o, 2));
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+    for (const b of [...items].sort((a, c) => a.depth - c.depth || c.w * c.h - a.w * a.h)) {
+      const x = b.x * view.k + view.x, y = b.y * view.k + view.y, x1 = x + b.w * view.k, y1 = y + b.h * view.k;
+      // the part of the box on screen, so a large one keeps its name while panning
+      const l = Math.max(x, area.x0), t = Math.max(y, area.y0), r = Math.min(x1, area.x1), m = Math.min(y1, area.y1);
+      if (r <= l || m <= t) continue;
+      const size = b.depth ? 13 : 16, h = size + 8, full = `${b.name} · ${b.count}`;
+      const need = s => Math.ceil(width(s, size)) + pad;
+      let tries;
+      if (b.depth) {
+        const w = Math.min(need(full), r - l - 4);
+        if (m - t < h || w < Math.min(need(full), least)) continue;
+        tries = [[full, w, l + 2, t + 2], [full, w, (l + r - w) / 2, (t + m - h) / 2]];
+      } else {
+        // whole with its count, then the name alone, then cut short
+        const forms = [[full, need(full)], [b.name, need(b.name)], [b.name, Math.min(need(b.name), Math.max(least, r - l))]];
+        tries = forms.flatMap(([s, w]) => {
+          const mid = (l + r - w) / 2, rows = [t + 2, (t + m - h) / 2, m - h - 2, t - h - 3, m + 3];
+          for (let i = 1; i <= 3; i++) rows.push(t + 2 + i * (h + 3), t - h - 3 - i * (h + 3));
+          return rows.flatMap(row => [[s, w, l + 2, row], [s, w, mid, row], [s, w, r - w - 2, row]]);
+        });
+      }
+      for (const [text, w, px, py] of tries) {
+        const at = { x: clamp(px, area.x0, area.x1 - w), y: clamp(py, area.y0, area.y1 - h), w, h };
+        if (!free(at)) continue;
+        out.push({ ...at, id: b.id, depth: b.depth, size, text, full });
+        break;
+      }
+    }
+    return out;
+  }
+  // The busiest lines between top-level groups, either direction counted together. Those of a picked group come
+  // first and are marked. `links` is layoutOf(g).links.
+  function groupLines(links, picked, most = 24) {
+    const by = new Map();
+    for (const { from, to, count } of links) {
+      const [a, b] = from.id < to.id ? [from.id, to.id] : [to.id, from.id], key = a + ' ' + b;
+      if (!by.has(key)) by.set(key, { a, b, count: 0 });
+      by.get(key).count += count;
+    }
+    const all = [...by.values()].sort((p, q) => q.count - p.count), top = all[0]?.count || 1;
+    const hot = l => picked.has(l.a) || picked.has(l.b);
+    return [...all.filter(hot), ...all.filter(l => !hot(l))].slice(0, most).map(l => ({ ...l, hot: hot(l), width: 1 + 5 * Math.sqrt(l.count / top) }));
+  }
+  // where on a line its count can be written without covering a name; the spot is then taken
+  function spotOnLine(p, q, w, h, taken) {
+    for (const t of [.5, .38, .62, .26, .74]) {
+      const at = { x: p.x + (q.x - p.x) * t - w / 2, y: p.y + (q.y - p.y) * t - h / 2, w, h };
+      if (!taken.some(o => meets(at, o, 1))) { taken.push(at); return at; }
+    }
+    return null;
+  }
+
+  Object.assign(CG, { overviewBoxes, chooseLabels, groupLines, spotOnLine });
   Object.assign(CG, { arrangeLines, layoutOf, findBox, fileIn, tidyPath, underPath });
 })(typeof module !== 'undefined' ? require('./views.js') : CG);
 if (typeof module !== 'undefined') module.exports = require('./core.js');

@@ -124,12 +124,24 @@ main{flex:1;display:flex;min-height:0;position:relative}
 #reorgAbout{display:flex;align-items:center;gap:4px;flex:none;margin:6px 8px 0;padding:0 2px 0 10px;border:1px solid var(--hot);border-radius:16px;align-self:flex-start;max-width:calc(100% - 16px);font-size:13px}#reorgAbout[hidden],#reorg[hidden]{display:none}#reorgAbout span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#reorgAbout button{min-height:30px;padding:0 8px;color:var(--mute)}
 #stage.reorg~#side{display:none}#stage.reorg #chat{top:12px;height:auto}#stage.reorg #key{display:none}.msg .round details{font-size:13px}.msg .round summary{cursor:pointer}.msg .round ul{margin:4px 0;padding-left:18px}
 #tools .count{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--hot);color:#160700;font-size:12px;line-height:18px;text-align:center}
+#stage.overview{background-image:none}
+#over,#over svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}#over[hidden]{display:none}
+#over line{stroke:var(--ink);stroke-opacity:.28;stroke-linecap:round}#over line.dim{stroke-opacity:.1}#over line.hot{stroke:var(--hot);stroke-opacity:.85}
+#over .lbl,#over .num{position:absolute;box-sizing:border-box;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--card);color:var(--ink);font-weight:700;border-radius:6px}
+#over .lbl{padding:0 5px;border:1.5px solid var(--own,var(--line));pointer-events:auto;cursor:pointer}#over .lbl.top{border-width:2px;border-color:var(--own,var(--ink))}#over .lbl.sel{box-shadow:0 0 0 3px var(--hot)}
+#over .num{font-size:12px;line-height:16px;border:1px solid var(--hot)}
+#stage.overview #world .box{--fill:9%;border:calc(var(--px,1px)*1.5) solid var(--own,var(--c));border-radius:calc(var(--px,1px)*6);background:color-mix(in srgb,var(--own,var(--c)) var(--fill),var(--bg))}
+#stage.overview #world .box[data-depth="1"]{--fill:24%}#stage.overview #world .box[data-depth="2"]{--fill:42%}#stage.overview #world .box[data-depth="3"]{--fill:60%}
+#stage.overview #world .box.sel{box-shadow:0 0 0 calc(var(--px,1px)*3) var(--hot)}#stage.overview #world .box>*{display:none}
+#stage.overview #nodes .node{background:color-mix(in srgb,var(--mute) 34%,var(--card));border:0;border-radius:3px;box-shadow:none}#stage.overview #nodes .node>*{display:none}
+#stage.overview #nodes .node.sel{background:var(--hot)}#stage.overview #nodes .node.hit{background:var(--chg)}
 @media(max-width:1200px){#stage.chatting #key{display:none}}
 @media(max-width:860px){#tools button{padding:0 9px}#key{max-width:46vw}#chat{left:0;right:0;bottom:0;width:auto;height:68%;border-width:1px 0 0;border-radius:14px 14px 0 0}#stage.chatting #toast{bottom:auto;top:110px}#stage.reorg #chat{top:auto;height:60%}}
 </style>
 <main>
   <div id="stage" tabindex="0" aria-label="Graph canvas">
     <div id="world"><svg id="halo" aria-hidden="true"></svg><div id="boxes"></div></div><canvas id="wires" aria-hidden="true"></canvas><div id="world2"><div id="nodes"></div><div id="handles"></div><div id="ghost" hidden></div></div>
+    <div id="over" hidden><svg id="overLines" aria-hidden="true"></svg><div id="overNames"></div></div>
     <div id="hint" hidden></div>
     <div id="tools" role="toolbar" aria-label="Tools"></div>
     <div id="filter" role="dialog" aria-labelledby="filterH" hidden>

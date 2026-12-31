@@ -153,6 +153,7 @@ An agent can group a project for you: tell it how you want it grouped, and accep
 In the editor that `codegraph` serves on your computer, **Agent Reorganization** (beside **Filter** in the Default view) lets you do this by chat, round by round. Attach an agent as for [Agent Chat](#work-with-an-ai-agent), then say how you want the view organized.
 
 - The canvas shows a preview of the whole layout, with new groups marked. You can pan and zoom; nothing can be edited there, and nothing is saved to the view yet.
+- Zoomed out, the preview is a map: filled boxes with each group’s name and number of functions at a readable size, and lines between the top-level groups only, thicker where more connects them. Select a group to see its lines and their counts. Zoom in for the names of nested groups, then the cards and wires.
 - Each answer is one more round on top of the last. **Before** and **Draft** switch between the view as saved and the preview.
 - Click a group or card (Shift+click for several) to say what the next message is about, as in “split this one”.
 - **Accept layout** takes every round as one step, so one **Undo** takes it back. **Undo last round** rejects the newest and **Discard draft** all of them.

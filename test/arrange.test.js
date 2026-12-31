@@ -474,3 +474,39 @@ test('the draft is the waiting arrangements in order, without design edits', () 
   const messages = [{ id: 'm1', node: ':arrange', from: 'person' }, { id: 'm2', node: ':arrange', from: 'agent', proposal: 'p1' }, { id: 'm3', node: ':arrange', from: 'agent' }, { id: 'm4', node: ':arrange', from: 'agent', proposal: 'p3' }];
   assert.equal(CG.roundOf(messages, messages[3]), 2);
 });
+
+test('the zoomed-out map counts what each box holds and writes only names that can be read', () => {
+  const box = (id, x, y, w, h, parent) => ({ id, title: id, x, y, w, h, parent });
+  const drawn = [box('Big', 0, 0, 4000, 3000), box('Small', 6000, 0, 400, 300), box('In', 100, 700, 2000, 1500, 'Big'), box('Tiny', 3000, 2500, 200, 200, 'Big')];
+  const g = { boxes: drawn, nodes: ['In', 'In', 'Big', 'Tiny', 'Small', ''].map((parent, i) => ({ id: 'n' + i, parent })) };
+  const items = CG.overviewBoxes(g, drawn);
+  assert.deepEqual(items.map(b => [b.id, b.depth, b.top, b.count]), [['Big', 0, 'Big', 4], ['Small', 0, 'Small', 1], ['In', 1, 'Big', 2], ['Tiny', 1, 'Big', 1]]);
+
+  const area = { x0: 0, y0: 0, x1: 1000, y1: 800 }, width = s => s.length * 8;
+  const at = view => CG.chooseLabels(items, view, area, width);
+  const apart = list => list.every((a, i) => list.slice(i + 1).every(b => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y));
+  const far = at({ x: 20, y: 60, k: .05 });      // Big is 200px wide, Small 20px, the nested ones smaller still
+  assert.deepEqual(far.map(l => l.text), ['Big · 4', 'Small · 1', 'In · 2']);
+  assert.ok(far[1].w > 400 * .05, 'a top-level name may stick out of its box');
+  assert.ok(far[0].size > far[2].size && far.every(l => l.full.includes(' · ')) && apart(far));
+  const near = at({ x: 20, y: 60, k: .15 });
+  assert.ok(near.some(l => l.id === 'In'), 'nested names appear on zooming in');
+  assert.ok(!near.some(l => l.id === 'Tiny'), 'but not where they don’t fit');
+  const panned = at({ x: -300, y: 60, k: .15 }).find(l => l.id === 'Big');
+  assert.ok(panned.x >= 0 && panned.x < 20, 'a box partly off screen keeps its name on screen');
+  assert.ok(apart(at({ x: 20, y: 60, k: .004 })), 'crowded names never overlap');
+  assert.deepEqual(at({ x: 5000, y: 60, k: .05 }), []);
+});
+
+test('the zoomed-out map keeps the busiest lines between top-level groups, those of a picked one first', () => {
+  const link = (a, b, count) => ({ from: { id: a }, to: { id: b }, count });
+  const links = [link('a', 'b', 9), link('b', 'a', 7), link('c', 'd', 4), link('a', 'c', 1)];
+  const all = CG.groupLines(links, new Set());
+  assert.deepEqual(all.map(l => [l.a, l.b, l.count, l.hot]), [['a', 'b', 16, false], ['c', 'd', 4, false], ['a', 'c', 1, false]]);
+  assert.ok(all[0].width > all[1].width && all[1].width > all[2].width);
+  assert.deepEqual(CG.groupLines(links, new Set(['c']), 2).map(l => [l.a, l.b, l.hot]), [['c', 'd', true], ['a', 'c', true]]);
+  const taken = [{ x: 40, y: -10, w: 20, h: 20 }];
+  const spot = CG.spotOnLine({ x: 0, y: 0 }, { x: 100, y: 0 }, 10, 10, taken);
+  assert.ok(spot.x + spot.w < 40, 'a count steps along its line to stay off a name');
+  assert.equal(taken.length, 2);
+});
