@@ -270,6 +270,22 @@ test('with design edits as well, only what changed is drawn, and the panel says 
   assert.match(notes[1], /only what changed.*on its own/);
 });
 
+test('the preview of an arrangement draws functions with many methods as tall as arranging took them to be', () => {
+  const method = (id, k) => ({ id: id + 'm' + k, inputs: [{ id: id + k + 'i', name: 'x', type: 'int' }], outputs: [{ id: id + k + 'o', name: 'y', type: 'int' }] });
+  const many = (id, i) => ({ id, name: id, x: i * 400, y: 0, methods: Array.from({ length: 6 }, (_, k) => method(id, k)) });
+  const g = make({ nodes: ['a', 'b', 'c', 'd', 'e', 'f'].map(many), language: 'julia' });
+  const to = CG.apply(g, [{ op: 'arrange', move_rest: true, groups: [{ name: 'One', members: ['a', 'b', 'c'] }] }]);
+  const preview = after => { const d = CG.diff(g, after); return CG.scene(after, 'compare', { union: d.union, marks: d.marks }); };
+  const { cards } = preview(to);
+  const over = cards.flatMap((a, i) => cards.slice(i + 1).filter(b => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).map(b => a.id + b.id));
+  assert.deepEqual(over, []);
+  assert.ok(cards.every(c => c.geo.folded && !c.can));
+
+  // a design edit shows every method
+  const edited = preview(CG.apply(to, [{ op: 'update_function', function: 'a', description: 'Other.' }]));
+  assert.ok(edited.cards.every(c => !c.geo.folded && !c.can));
+});
+
 // ---------- files ----------
 const inFile = (id, file, x, y, more = {}) => fn(id, x, y, { file, ...more });
 const filedGraph = () => make({

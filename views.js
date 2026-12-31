@@ -133,12 +133,14 @@
         const main = U.nodes.filter(n => K.has(n.id)), M = new Set(main.map(n => n.id)), E = [...callPairs(U).map(c => [c.from.id, c.to.id]), ...U.edges.map(e => [e.from.node, e.to.node])].filter(([a, b]) => M.has(a) || M.has(b)), near = [...new Set(E.flat())].filter(i => !M.has(i)), cb = new Map([...main.map(n => [n.id, fnCard(U, n, 0, 0)]), ...near.map(i => [i, mini(U, nodeOf(U, i))])]), pos = layers([...cb.keys()], E, i => cb.get(i)); cb.forEach((c, i) => Object.assign(c, pos.get(i))); const y = Math.max(0, ...[...cb.values()].map(c => c.y + c.h)) + 40, ty = U.types.filter(t => K.has(t.id)).map(t => typeCard(U, t, 0, 0)); pack(ty, 1100, 20); ty.forEach(t => { t.y += main.length ? y : 0; });
         return { boxes: [], cards: [...cb.values(), ...ty], wires: wiresFor(U, i => cb.get(i)).filter(w => w.ends.some(i => M.has(i))) };
       }
-      const s = V.default(U); s.edit = false; s.boxes.forEach(b => { b.edit = false; if (K?.has(b.id)) b.mark = K.get(b.id); }); return s; }
+      // with no changed function to show, cards are as tall as arranging took them to be; nothing here can be unfolded
+      const s = V.default(U, K && !marked(U, K) ? { folds: new Map() } : {}); s.edit = false; s.cards.forEach(c => { delete c.can; }); s.boxes.forEach(b => { b.edit = false; if (K?.has(b.id)) b.mark = K.get(b.id); }); return s; }
   };
 
   // ---------- compare ----------
   // A large graph is cut down to what changed, unless only boxes did: then there'd be nothing to show.
-  const changedOnly = (U, K) => !!K && U.nodes.length > 60 && [U.nodes, U.types, U.edges].some(l => l.some(i => K.has(i.id)));
+  const marked = (U, K) => [U.nodes, U.types, U.edges].some(l => l.some(i => K.has(i.id)));
+  const changedOnly = (U, K) => !!K && U.nodes.length > 60 && marked(U, K);
   // What the lists of added, changed and removed don't say: things only changing place.
   function compareNotes({ base, to, union, marks }) {
     const was = new Map([...base.nodes, ...base.types].map(i => [i.id, i])), moved = l => l.filter(i => { const o = was.get(i.id); return o && (o.x !== i.x || o.y !== i.y); }).length;
