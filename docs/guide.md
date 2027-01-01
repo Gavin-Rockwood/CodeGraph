@@ -63,7 +63,7 @@ The graph holds only the code in `src`, and is saved as `codegraph_src.json` bes
 
 With several things selected in the Default view, drag any one of them to move them all, or use **Group them** or **Delete** in the panel on the right (on a narrow screen, press the **selected** button in the toolbar to open it). Deleting functions asks you first.
 
-A **function card** has its inputs on the left and its outputs on the right. **Data arrows** join an output to an input and are checked for matching types. **Call arrows** are dashed and show which functions may call which. **Boxes** hold classes, Julia modules and groups.
+A **function card** has its inputs on the left and its outputs on the right. **Data arrows** join an output to an input and are checked for matching types. **Call arrows** are dashed and show which functions may call which. **Boxes** hold classes, Julia modules and groups. Dragging a box by its title moves everything in it, types included; a card belongs to the smallest box around its centre.
 
 A function with several methods can be collapsed with the arrow in its header. With four or more it starts collapsed. **Close gaps**, in the project panel, moves cards up into the space that frees.
 

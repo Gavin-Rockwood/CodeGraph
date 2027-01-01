@@ -233,10 +233,11 @@ const CG = (() => {
   const shownH = (g, n) => card(g, n, n.methods, n.methods.length >= MANY).h;   // height as first drawn
   const isType = i => ['record', 'abstract', 'enum', 'alias'].includes(i?.kind);
 
+  const area = b => b.w * b.h;
+  const ownerAt = (g, x, y, min = 0, self) => g.boxes.filter(b => b !== self && area(b) > min && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => area(a) - area(b))[0]?.id || null;
   function reparent(g) {                   // smallest box around an item's centre owns it
-    const area = b => b.w * b.h, at = (x, y, min, self) => g.boxes.filter(b => b !== self && area(b) > min && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => area(a) - area(b))[0]?.id || null;
-    for (const b of g.boxes) b.parent = at(b.x + b.w / 2, b.y + b.h / 2, area(b), b);
-    for (const n of g.nodes) { const s = anchorOf(g, n); n.parent = at(n.x + s.w / 2, n.y + s.h / 2, 0); }
+    for (const b of g.boxes) b.parent = ownerAt(g, b.x + b.w / 2, b.y + b.h / 2, area(b), b);
+    for (const n of g.nodes) { const s = anchorOf(g, n); n.parent = ownerAt(g, n.x + s.w / 2, n.y + s.h / 2); }
     prune(g);
   }
   function prune(g) {                      // drop arrows, calls and placed calls whose ends are gone
@@ -593,6 +594,6 @@ const CG = (() => {
         { id: 'n_fit', name: 'fit_resonances', file: 'analysis/fitting.py', description: 'Fit every dip and return the shapes in order of frequency.', x: 1180, y: 220, methods: [{ id: 'm1', inputs: [p('i1', 'trace', 'Spectrum'), p('i2', 'dips', 'list[index]')], outputs: [p('o1', 'shapes', 'list[LineShape]')], calls: ['n_one'], outline: [{ id: 's1', text: 'start an empty list', out: 'shapes: list[LineShape]' }, { id: 's2', kind: 'for', text: 'dip in dips', body: [{ id: 's3', kind: 'call', call: 'n_one', args: { trace: 'trace', dip: 'dip' }, out: 'shape' }, { id: 's4', text: 'append shape to shapes' }] }, { id: 's5', kind: 'return', text: 'shapes, sorted by f0_hz' }] }] }],
       edges: [{ id: 'e1', from: { node: 'n_conf', port: 'o1' }, to: { node: 'n_acq', port: 'i1' } }, { id: 'e2', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_find', port: 'i1' } }, { id: 'e3', from: { node: 'n_acq', port: 'o1' }, to: { node: 'n_fit', port: 'i1' } }, { id: 'e4', from: { node: 'n_find', port: 'o1' }, to: { node: 'n_fit', port: 'i2' } }] });
   }
-  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, cleanTags, setTags, BOX_COLORS, boxOrder, moveBox, cleanSource, graphFile, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
+  return { parseType, tryType, canon, show, names, key, fits, T, parseParam, envOf, withVars, HEAD, ROW, MANY, NODE_W, TYPE_W, PRIM, CONTAINER, ABSTRACT, addLanguage, addReader, orList, lang: getLang, langIds, langOfFile, addBridge, bridge, bridges, arrowGap, snake, pascal, uid, clone, nodeOf, byId, chain, classOf, langOf, modulesOf, groupName, languages, cleanFile, fileOf, typeFile, tagOf, typeLangs, inputsOf, findPort, sigText, methodLabel, card, typeH, sizeOf, anchorOf, shownH, isType, ownerAt, reparent, prune, units, unitEdges, topo, canConnect, steps, findStep, outNames, scope, autoArgs, validate, clash, allTypes, typeDeps, sortedTypes, deps, cycles, review, uuid, blank, newPort, newStep, newMethod, newNode, newField, newType, newBox, cleanTags, setTags, BOX_COLORS, boxOrder, moveBox, cleanSource, graphFile, normalize, pack, placeTypes, OPS, apply, withProposals, describeOp, convert, example };
 })();
 if (typeof module !== 'undefined') module.exports = CG;
