@@ -52,6 +52,7 @@ The graph holds only the code in `src`, and is saved as `codegraph_src.json` bes
 | Pan | Drag an empty spot, or scroll with a trackpad |
 | Zoom | Use a mouse wheel, pinch, or hold Ctrl or Cmd and scroll. **Fit** shows everything |
 | See or edit something | Click it. Its form opens on the right |
+| Give the graph more room | Press the strip with the arrow beside the panel on the right to collapse it, and again to open it. It stays as you left it |
 | Open a function's outline | Double-click its card, or click **Outline** or **Open** on it |
 | Find a function, type or file | **Find**, or Ctrl/Cmd+K |
 | Show only some things | In the Default view, press **Filter** and tick what to keep, or press **Only** beside one. **Show all** brings everything back |

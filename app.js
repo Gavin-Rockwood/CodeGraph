@@ -21,6 +21,7 @@ let undo = [], redo = [], lastTag = null, lastJson = JSON.stringify(g), focusFro
 let foldKey = null, foldMap = new Map(), foldT = -1e9;   // which cards are folded: view state, kept per project in this browser
 let filterKey = null, filterSet = new Set();             // what Default hides, kept the same way
 const narrow = () => innerWidth <= 860;
+let sideFolded = store.get('codegraph:side') === 'folded';   // the details panel, collapsed on a wide screen
 
 // ---------- history ----------
 function commit(tag) {                     // call after every change to g
@@ -610,6 +611,11 @@ function menuKey() {                       // the keyboard's way in: for the sel
 }
 
 // ---------- inspector ----------
+function foldSide(on, keep = true) {       // keep: false at startup, when there is no graph yet to fill the panel from
+  sideFolded = on; document.querySelector('main').classList.toggle('folded', on); const b = $('sideBtn'), t = on ? 'Open the panel' : 'Collapse the panel'; b.setAttribute('aria-expanded', !on); b.title = t; b.setAttribute('aria-label', t);
+  if (keep) { store.set('codegraph:side', on ? 'folded' : 'open'); if (!on) side(); }
+}
+$('sideBtn').onclick = () => foldSide(!sideFolded); foldSide(sideFolded, false);
 function side(open) {                      // open: true, false, 'force' (also on a phone with nothing selected), or an array of panel content
   if (reorg) { $('side').classList.add('shut'); return; }
   const s = $('side'), top = s.dataset.for === String(sel) ? s.scrollTop : 0, x = sel && find(sel); s.dataset.for = sel; if (open === false && sel === null && planOpen && plan && !narrow()) open = true; if (open !== undefined) s.classList.toggle('shut', !open || (sel === null && narrow() && open !== 'force' && !Array.isArray(open)));
@@ -849,7 +855,7 @@ function watch() {                         // pick up edits made on another devi
 }
 async function settle() { clearTimeout(timer); if (dirty) await flush(); return !dirty; } const unsaved = () => toast('Your last change isn’t saved yet');
 $('projBtn').onclick = () => {
-  const ids = mode === 'disk' ? [] : Object.keys(projects).sort((a, b) => projects[b].updated - projects[a].updated); $('projList').replaceChildren(...ids.map(id => el('button', { textContent: projects[id].name + (id === pid ? ' (open)' : ''), onclick: async () => { if (id !== pid) { if (!await settle()) return unsaved(); try { open(id, CG.normalize(await readDoc(id, projects[id]))); } catch (e) { return toast(e.message || 'That project couldn’t be opened'); } } else { planOpen = false; sel = null; select(null, 'force'); } $('proj').close(); } })), mode === 'disk' ? el('p', { class: 'sub', textContent: g.source ? `Editing ${graphName()}, the graph of ${g.source}/ only.` : 'Editing graph.json in the folder the command-line tool was started in.' }) : el('button', { textContent: `Example: ${CG.example().name}`, onclick: async () => { if (!await settle()) return unsaved(); open(null, CG.example()); $('proj').close(); } }));
+  const ids = mode === 'disk' ? [] : Object.keys(projects).sort((a, b) => projects[b].updated - projects[a].updated); $('projList').replaceChildren(...ids.map(id => el('button', { textContent: projects[id].name + (id === pid ? ' (open)' : ''), onclick: async () => { if (id !== pid) { if (!await settle()) return unsaved(); try { open(id, CG.normalize(await readDoc(id, projects[id]))); } catch (e) { return toast(e.message || 'That project couldn’t be opened'); } } else { planOpen = false; sel = null; if (sideFolded && !narrow()) foldSide(false); select(null, 'force'); } $('proj').close(); } })), mode === 'disk' ? el('p', { class: 'sub', textContent: g.source ? `Editing ${graphName()}, the graph of ${g.source}/ only.` : 'Editing graph.json in the folder the command-line tool was started in.' }) : el('button', { textContent: `Example: ${CG.example().name}`, onclick: async () => { if (!await settle()) return unsaved(); open(null, CG.example()); $('proj').close(); } }));
   $('projH').textContent = mode === 'disk' ? 'Project' : 'Projects'; $('delProj').hidden = !pid || mode === 'disk'; for (const b of [...newButtons, $('dupProj'), $('imJson')]) b.hidden = mode === 'disk'; convertButtons(); $('delProj').textContent = 'Delete this project'; $('delProj').dataset.sure = ''; $('exJson').hidden = !downloads; $('baseBtn').textContent = g.baseline ? 'Replace the baseline' : 'Save a baseline to compare with'; $('proj').showModal();
 };
 async function start(graph, note) { if (!await settle()) return unsaved(); open(null, graph); save(); $('proj').close(); side('force'); if (note) toast(note); }
@@ -1208,7 +1214,7 @@ async function planClick() {
   if (!plan && !await planStart()) return;
   if (reorg) setView('default');
   if (narrow() && chatOpen) chatClose();
-  planOpen = true; hits = new Set(); setTool('select'); select(null, 'force');
+  planOpen = true; hits = new Set(); setTool('select'); if (sideFolded && !narrow()) foldSide(false); select(null, 'force');
 }
 function planPick(item) {                  // centre a change and ring it; the panel stays
   const ids = [item.id, item.oldId].filter(Boolean);
@@ -1284,7 +1290,7 @@ function planRender() {
   planLow.replaceChildren(...[planFoot()].flat(9).filter(Boolean));
   planLabel.hidden = planBinRow.hidden = plan.state !== 'planning'; planBin.disabled = planBusy; if (planIn.value !== planNote) planIn.value = planNote;
   if (had) planBox.querySelector(`[data-k="${CSS.escape(had)}"]`)?.focus({ preventScroll: true });
-  if (plan.state === 'done' && !$('side').classList.contains('shut')) { store.set(readKey(), plan.id); $('planBtn').classList.remove('unread'); }
+  if (plan.state === 'done' && !$('side').classList.contains('shut') && (narrow() || !sideFolded)) { store.set(readKey(), plan.id); $('planBtn').classList.remove('unread'); }
 }
 $('planBtn').onclick = planClick;
 

@@ -122,7 +122,7 @@ main{flex:1;display:flex;min-height:0;position:relative}
 #reorg{flex:none;padding:0 12px 8px;border-bottom:1px solid var(--line)}#reorg p{margin:0 0 6px;font-size:13.5px}#reorg .acts{margin:0;gap:4px}#reorg button{min-height:34px;padding:0 10px;font-size:13.5px}#reorg button:disabled{opacity:.45}
 #reorg .flip{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}#reorg .flip button{border:0;border-radius:0}#reorg .flip button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #reorgAbout{display:flex;align-items:center;gap:4px;flex:none;margin:6px 8px 0;padding:0 2px 0 10px;border:1px solid var(--hot);border-radius:16px;align-self:flex-start;max-width:calc(100% - 16px);font-size:13px}#reorgAbout[hidden],#reorg[hidden]{display:none}#reorgAbout span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#reorgAbout button{min-height:30px;padding:0 8px;color:var(--mute)}
-#stage.reorg~#side{display:none}#stage.reorg #chat{top:12px;height:auto}#stage.reorg #key{display:none}.msg .round details{font-size:13px}.msg .round summary{cursor:pointer}.msg .round ul{margin:4px 0;padding-left:18px}
+#stage.reorg~#side{display:none}#stage.reorg~#sideBtn{display:none}#stage.reorg #chat{top:12px;height:auto}#stage.reorg #key{display:none}.msg .round details{font-size:13px}.msg .round summary{cursor:pointer}.msg .round ul{margin:4px 0;padding-left:18px}
 #tools .count{display:inline-block;min-width:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--hot);color:#160700;font-size:12px;line-height:18px;text-align:center}
 #stage.overview{background-image:none}
 #over,#over svg{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}#over[hidden]{display:none}
@@ -190,8 +190,12 @@ aside textarea,dialog textarea{min-height:76px;resize:vertical;display:block}.mo
 #plan .acts{margin-top:10px}#plan>.acts{margin-top:6px}#plan .summary{margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}#plan .plain li{font:13px/1.45 var(--mono);overflow-wrap:anywhere;margin-bottom:4px}
 #plan .agent{font-weight:600;margin:0 0 8px}#plan .agent[data-state=working]{color:var(--chg)}#plan .agent[data-state=listening],#plan .agent[data-state=answered]{color:var(--add)}
 #plan .say{display:flex;align-items:center;gap:6px}#plan .say q{flex:1;font-weight:500}#plan .later{color:var(--hotink);font-size:13.5px}
-@media(max-width:860px){aside{position:absolute;z-index:3;left:0;right:0;bottom:0;width:auto;max-height:64%;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0003;padding-top:8px}aside.shut{display:none}#closeSide{display:block;float:right;border:1px solid var(--line)}}
+#sideBtn{width:24px;flex:none;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 0 0;border-radius:0;border-left:1px solid var(--line);background:var(--card);color:var(--mute)}#sideBtn:hover{background:var(--bg);color:var(--ink)}#sideBtn:focus-visible{outline-offset:-2px}
+#sideBtn i::before{content:"›";font-style:normal;font-size:20px}main.folded #sideBtn i::before{content:"‹"}#sideBtn span{display:none;writing-mode:vertical-rl;font-size:13px}main.folded #sideBtn span{display:block}
+@media(min-width:861px){main.folded #side{display:none}}
+@media(max-width:860px){#sideBtn{display:none}aside{position:absolute;z-index:3;left:0;right:0;bottom:0;width:auto;max-height:64%;border:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -4px 20px #0003;padding-top:8px}aside.shut{display:none}#closeSide{display:block;float:right;border:1px solid var(--line)}}
 </style>
+  <button id="sideBtn" type="button" aria-controls="side"><i aria-hidden="true"></i><span>Details</span></button>
   <aside id="side" class="shut" aria-label="Details"></aside>
   <datalist id="typelist"></datalist><datalist id="taglist"></datalist>
   <div id="menu" role="menu" hidden></div><datalist id="filelist"></datalist>
