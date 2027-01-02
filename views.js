@@ -1,6 +1,6 @@
 // Views: different arrangements of the same graph. Each returns a scene of boxes, cards and wires to draw.
 (CG => {
-  const { nodeOf, classOf, langOf, fileOf, typeFile, chain, card, typeH, sizeOf, inputsOf, findPort, units, NODE_W, TYPE_W, clone, methodLabel, languages, allTypes, tryType, names, envOf, fits, deps, cycles, sigText, canon } = CG;
+  const { nodeOf, classOf, langOf, fileOf, typeFile, chain, card, typeH, sizeOf, inputsOf, findPort, units, NODE_W, TYPE_W, clone, methodLabel, languages, allTypes, tryType, names, envOf, fits, deps, cycles, sigText, canon, ownerAt } = CG;
   const MINI = 220, MH = 48;
   const typeCard = (g, t, x = t.x, y = t.y) => ({ key: t.id, id: t.id, kind: 'type', t, x, y, w: TYPE_W, h: t.kind === 'class' ? 64 : typeH(t) });
   const foldedIn = (o, n, ms) => !!o?.folds && ms.length > 1 && (o.folds.get(n.id) ?? ms.length >= CG.MANY);   // no `folds`: nothing folds
@@ -200,15 +200,15 @@
   }
   function moveSet(g, ids) {               // the selected things and all that is inside selected boxes, each once
     const all = everything(g), kids = new Map(), out = new Set();
-    for (const i of [...g.boxes, ...g.nodes]) if (i.parent) (kids.get(i.parent) || kids.set(i.parent, []).get(i.parent)).push(i);
+    const under = (p, i) => p && (kids.get(p) || kids.set(p, []).get(p)).push(i);
+    for (const i of [...g.boxes, ...g.nodes]) under(i.parent, i);
+    for (const t of g.types) { const s = sizeOf(g, t); under(ownerAt(g, t.x + s.w / 2, t.y + s.h / 2), t); }   // types store no parent
     const add = i => { if (!i || out.has(i)) return; out.add(i); (kids.get(i.id) || []).forEach(add); };
     for (const id of ids) add(all.get(id));
     return [...out];
   }
   function groupMembers(g, id) {           // everything inside a group box; null when id is anything else
-    const box = g.boxes.find(b => b.id === id); if (box?.kind !== 'group') return null;
-    const within = t => { const s = CG.anchorOf(g, t); return holds(box, { x: t.x + s.w / 2, y: t.y + s.h / 2, w: 0, h: 0 }); };   // types have no parent
-    return new Set([...moveSet(g, [id]), ...g.types.filter(within)].map(i => i.id));
+    return g.boxes.find(b => b.id === id)?.kind === 'group' ? new Set(moveSet(g, [id]).map(i => i.id)) : null;
   }
   function tally(g, ids) {                 // '2 functions, 1 type, 1 box'
     const all = everything(g), n = { function: 0, type: 0, box: 0 };

@@ -32,6 +32,17 @@ test('what moves: the selection and everything inside selected boxes, each once'
   assert.equal(CG.moveSet(g, ['out'])[0], g.boxes[0]);   // the live objects
 });
 
+test('types move with the smallest box around their centre, each once', () => {
+  const t = (id, x, y) => ({ id, name: id, x, y });
+  const g = graph([box('out', 0, 0, 900, 700), box('in', 20, 40, 400, 300)], [], [t('top', 500, 400), t('deep', 40, 80), t('away', 2000, 0)]);
+  assert.deepEqual(ids(CG.moveSet(g, ['out', 'top'])), ['deep', 'in', 'out', 'top']);
+  assert.deepEqual(ids(CG.moveSet(g, ['in'])), ['deep', 'in']);
+  assert.ok(g.types.every(i => !('parent' in i)));
+  const h = graph([box('big', 0, 0, 900, 700), box('small', 750, 0, 400, 300)], [], [t('shared', 740, 80), t('own', 40, 80)]);   // 'shared' has its centre in both
+  assert.deepEqual(ids(CG.moveSet(h, ['big'])), ['big', 'own']);
+  assert.deepEqual(ids(CG.moveSet(h, ['small'])), ['shared', 'small']);
+});
+
 test('the count by kind', () => {
   const g = graph([box('k', 0, 0, 300, 200)], [fn('a', 1000, 0), fn('b', 2000, 0)], [{ id: 't', name: 'T', x: 3000, y: 0 }]);
   assert.equal(CG.tally(g, ['a', 'b', 't', 'k']), '2 functions, 1 type, 1 box');
